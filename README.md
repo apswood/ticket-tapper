@@ -1,0 +1,45 @@
+# Ticket Fares Tapper
+
+Standalone UK rail fare calculator and commuter ticket comparison desk ([fares.apswood.uk](https://fares.apswood.uk/)), built as a zero-dependency web app for **Cloudflare Workers Static Assets** in the [apswood.uk](https://www.apswood.uk/) family (alongside [Pantheon](https://pantheon.apswood.uk/)).
+
+## What is included
+
+- **Fare calculator (`#calculator`)**: Compares four strategies (Direct Rail, Split PAYG + Rail / Start-Finish Short, Day Travelcard Z1-6, and Contactless / Oyster PAYG with daily and Mon-Sun weekly capping) across 31 core stations (WCML, ECML, and London Zones 1-3), 107 Zones 1-3 London National Rail stations (`NR:<Name>` with March 2026 NR+Tube mixed-mode tariffs, TfL FareTo hub PAYG fares, and nearby Tube saving tips within 1.2 km), and 69 verified corridor fares, with exact `FLOOR(x, 0.05)` railcard clamping, a live route corridor diagram, strategy cost bars, a 1-5 day weekly cap curve, dynamic NRCoT 16.1/16.2 & railcard rules, BR Fares / National Rail deep links, saved routes, and shareable URLs.
+- **MKC-EUS benchmark (`#benchmark`)**: Complete Milton Keynes Central to London Euston reference table, Hemel Hempstead and Watford Junction baselines, Break of Journey filter, and practical boundary rules.
+- **Fares database (`#fares`)**: Searchable, filterable, sortable directory of all 69 fares with live effective prices recalculated for your active railcard and travel window.
+- **Stations and caps (`#stations`)**: All 31 stations across WCML, ECML, and London Zones 1-3 with Oyster and Contactless boundaries plus a Mon-Sun weekly cap chart.
+- **TfL zone lookup (`#zones`)**: Searchable directory of 659 London Tube, Overground, Elizabeth line, DLR, Tram, and National Rail stations with Zone 1 PAYG tariffs, line filters, and 1-click loading into the Fare Calculator.
+
+## Commands
+
+```bash
+# Run fare calculation unit tests (verifies exact spreadsheet parity)
+npm test
+
+# Run static hygiene and CSP/asset checks
+npm run check
+
+# Preview locally with Cloudflare Workers runtime
+npm run dev
+
+# Dry-run Cloudflare Workers packaging
+npm run deploy:dry-run
+
+# Deploy to Cloudflare Workers Static Assets
+npm run deploy
+```
+
+## Deployment
+
+Every pull request runs `.github/workflows/ci.yml` (unit tests, static hygiene checks, and `gitleaks` secret scan).
+
+Every push to `main` (or manual `workflow_dispatch` trigger) runs `.github/workflows/deploy.yml`, which gates deployment behind `npm test` and `npm run check` before deploying static assets to Cloudflare Workers via `cloudflare/wrangler-action@v4` (reading `wrangler.jsonc`).
+
+### Required GitHub Secrets
+
+Add these two repository secrets under **Settings -> Secrets and variables -> Actions**:
+
+- `CLOUDFLARE_API_TOKEN`: A Cloudflare Account API Token with `Account -> Workers Scripts -> Edit` permission, scoped to the target account.
+- `CLOUDFLARE_ACCOUNT_ID`: Your Cloudflare Account ID.
+
+After the first deployment succeeds, attach `fares.apswood.uk` under the `ticket-tapper` Worker's **Settings -> Domains & Routes** in the Cloudflare Dashboard.
