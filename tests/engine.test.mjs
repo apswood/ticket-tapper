@@ -64,8 +64,8 @@ test('Lazy TfL lookup: safe before ensureTflZonesLoaded() and loads 659 stations
 });
 
 test('Dataset integrity: FARES_META, exact counts, and valid station references', () => {
-  assert.equal(STATIONS.length, 54);
-  assert.equal(FARES_DB.length, 258);
+  assert.equal(STATIONS.length, 73);
+  assert.equal(FARES_DB.length, 383);
   assert.equal(FARES_META.lastVerified, 'Dec 2026');
   assert.equal(FARES_META.tariffPeriod, '2026');
   assert.equal(FARES_META.fareCount, FARES_DB.length);
@@ -81,12 +81,29 @@ test('Dataset integrity: FARES_META, exact counts, and valid station references'
     assert.ok(stationNames.has(fare.destination), `Unknown fare destination: ${fare.destination}`);
     assert.ok(fare.lowOrder <= fare.highOrder, `Invalid order on fare #${fare.id}`);
     assert.ok(Number.isFinite(fare.baseAdultFare) && fare.baseAdultFare > 0, `Invalid price on fare #${fare.id}`);
-    assert.ok(['WCML', 'ECML', 'MML', 'BML', 'TL'].includes(fare.route), `Unexpected route on fare #${fare.id}`);
+    assert.ok(['WCML', 'ECML', 'MML', 'BML', 'TL', 'SWML', 'PDL', 'WRL'].includes(fare.route), `Unexpected route on fare #${fare.id}`);
   }
   // Appended MML/BML/TL rows start at id 87 so VERIFIED_SINGLE_FARES and MKC ids are unchanged
   assert.ok(FARES_DB.slice(0, 86).every((f) => f.route === 'WCML' || f.route === 'ECML'));
   assert.equal(FARES_DB[86].route, 'MML');
-  for (const r of ['WCML', 'ECML', 'MML', 'BML', 'TL']) assert.ok(ROUTE_META[r], `Missing ROUTE_META.${r}`);
+  for (const r of ['WCML', 'ECML', 'MML', 'BML', 'TL', 'SWML', 'PDL', 'WRL']) assert.ok(ROUTE_META[r], `Missing ROUTE_META.${r}`);
+  // South Western rows are appended after the TL rows so earlier ids are unchanged
+  assert.equal(FARES_DB[258].route, 'SWML');
+});
+
+test('Automated FARES_DB completeness: every non-terminus SWML/PDL/WRL station has Anytime and off-peak fares and the right caps', () => {
+  const nonTermini = STATIONS.filter((s) => ['SWML', 'PDL', 'WRL'].includes(s.route) && s.order >= 2);
+  assert.equal(nonTermini.length, 18);
+  for (const stn of nonTermini) {
+    const direct = FARES_DB.filter(
+      (f) => f.route === stn.route && f.lowOrder === 1 && f.highOrder === stn.order && !f.includesTravelcard
+    );
+    assert.ok(direct.some((f) => f.travelWindow === 'Anytime' && f.operator !== 'PAYG'), `Missing Anytime fare for ${stn.name}`);
+    assert.ok(direct.some((f) => f.travelWindow === 'Off-Peak'), `Missing off-peak fare for ${stn.name}`);
+    assert.ok(direct.every((f) => f.destination === 'London Waterloo'), `Non-Waterloo fare for ${stn.name}`);
+    if (stn.contactlessValid) assert.ok(stn.paygWeeklyCap > 0, `Missing PAYG cap for ${stn.name}`);
+    else assert.equal(stn.paygWeeklyCap, null);
+  }
 });
 
 test('Automated FARES_DB completeness: every non-terminus MML/BML station has Anytime and off-peak fares', () => {
@@ -1091,7 +1108,8 @@ test('MISMATCH route (WCML to ECML) returns null options and TfL Zone (1-6) guid
   assert.equal(res.route, 'MISMATCH');
   assert.equal(res.winner, null);
   assert.ok(res.options.every((o) => o.daily === null && o.weekly === null));
-  assert.match(res.verdict, /same route \(WCML, ECML, MML or BML\).*or a TfL Zone \(1–6\)/);
+  assert.equal(res.verdict, 'These stations are on different lines.');
+  assert.match(res.practicalNote, /same line.*TfL Zone/);
 });
 
 test('sameStation returns null options and identical-station verdict', () => {
@@ -1497,4 +1515,116 @@ test('Victoria / London Bridge to WCML/ECML fall back to a TfL Zone 1 cross-Lond
 
   const legacy = evaluateJourney({ ...base, from: 'NR:Victoria', to: 'Welwyn Garden City' });
   assert.equal(legacy.route, 'ECML');
+});
+
+test('SWML: Waterloo main line picks the cheapest route-restricted fare', () => {
+  const wok = evaluateJourney({ ...base, from: 'Woking', to: 'London Waterloo' });
+  assert.equal(wok.route, 'SWML');
+  assert.equal(wok.options[0].daily, 23.6);
+  assert.equal(wok.options[3].daily, null); // Woking is outside Contactless PAYG
+
+  // Weybridge: 'Via Surbiton' (£17.60) beats any permitted (£19.80)
+  const wyb = evaluateJourney({ ...base, from: 'Weybridge', to: 'London Waterloo' });
+  assert.equal(wyb.options[0].daily, 17.6);
+  assert.equal(wyb.options[0].operator, 'Via Surbiton');
+
+  // Basingstoke peak: via Woking £54.60 (any permitted £64.80); Hook is 30p cheaper
+  const bsk = evaluateJourney({ ...base, from: 'Basingstoke', to: 'London Waterloo', travelWindow: 'Weekday Peak' });
+  assert.equal(bsk.options[0].daily, 54.6);
+  assert.equal(bsk.options[0].operator, 'Via Woking');
+  const hok = evaluateJourney({ ...base, from: 'Hook', to: 'London Waterloo', travelWindow: 'Weekday Peak' });
+  assert.equal(hok.options[0].daily, 54.3);
+
+  // Evening Out counts as Super Off-Peak and as a weekend fare
+  const fle = evaluateJourney({ ...base, from: 'Fleet', to: 'London Waterloo', travelWindow: 'Weekend' });
+  assert.equal(fle.options[0].daily, 23.0);
+  assert.equal(fle.corridor.contactlessLastOrder, 2);
+
+  const season = evaluateJourney({ ...base, from: 'Woking', to: 'London Waterloo', travelWindow: 'Weekday Peak', daysLabel: '5+ days' });
+  assert.equal(season.seasonComparison.sevenDay.weekly, 106.5);
+});
+
+test('PDL: Guildford resolves to the Portsmouth Direct line via Woking', () => {
+  const gld = evaluateJourney({ ...base, from: 'Guildford', to: 'London Waterloo' });
+  assert.equal(gld.route, 'PDL');
+  assert.equal(gld.options[0].daily, 27.2);
+  assert.deepEqual(gld.corridor.stations.map((s) => s.crs), ['WAT', 'SUR', 'WAL', 'WYB', 'WOK', 'GLD']);
+
+  const wokGld = evaluateJourney({ ...base, from: 'Woking', to: 'Guildford' });
+  assert.equal(wokGld.route, 'PDL');
+  assert.equal(wokGld.winner.id, 'split'); // finish short on the Guildford–Waterloo ticket
+
+  const mismatch = evaluateJourney({ ...base, from: 'Basingstoke', to: 'Guildford' });
+  assert.equal(mismatch.route, 'MISMATCH');
+});
+
+test('WRL: Reading via Staines is cheaper than any permitted, and PAYG ends at Virginia Water / Reading', () => {
+  const off = evaluateJourney({ ...base, from: 'Reading', to: 'London Waterloo' });
+  assert.equal(off.route, 'WRL');
+  assert.equal(off.options[0].daily, 25.1);
+  assert.equal(off.options[0].operator, 'Via Staines');
+  assert.equal(off.options[3].daily, 29.4); // contactless any permitted 2 x £14.70
+  assert.equal(off.corridor.contactlessLastOrder, 5);
+
+  const peak = evaluateJourney({ ...base, from: 'Reading', to: 'London Waterloo', travelWindow: 'Weekday Peak' });
+  assert.equal(peak.options[0].daily, 44.5);
+
+  const sop = evaluateJourney({ ...base, from: 'Reading', to: 'London Waterloo', travelWindow: 'Weekday Super Off-Peak' });
+  assert.equal(sop.options[0].daily, 19.8);
+
+  const sns = evaluateJourney({ ...base, from: 'Staines', to: 'London Waterloo', travelWindow: 'Weekday Peak', daysLabel: '5+ days' });
+  assert.equal(sns.options[3].weekly, 109.0);
+  assert.equal(sns.options[3].weeklyCap, 110.0);
+
+  const asc = evaluateJourney({ ...base, from: 'Ascot', to: 'London Waterloo' });
+  assert.equal(asc.options[3].daily, null);
+});
+
+test('London Waterloo pairs with other lines as a Zone 1 trip; NR:Waterloo is a legacy alias', () => {
+  const res = evaluateJourney({ ...base, from: 'London Waterloo', to: 'Hemel Hempstead' });
+  assert.equal(res.route, 'WCML');
+  assert.equal(res.fromStn.name, 'TfL Zone 1');
+  assert.ok(res.winner);
+
+  assert.equal(normalizeStationId('NR:Waterloo'), 'London Waterloo');
+  const legacy = evaluateJourney({ ...base, from: 'NR:Waterloo', to: 'Woking' });
+  assert.equal(legacy.route, 'SWML');
+  assert.equal(legacy.options[0].daily, 23.6);
+});
+
+test('Fare anomalies: generated top 5 is current and ranked by saving', async () => {
+  const { computeFareAnomalies } = await import('../public/js/anomalies.js');
+  const { FARE_ANOMALIES } = await import('../public/js/anomalies-data.js');
+  const fresh = computeFareAnomalies();
+  assert.deepEqual(FARE_ANOMALIES, fresh, 'public/js/anomalies-data.js is stale: run `npm run build:anomalies`');
+
+  assert.equal(fresh.meta.stations, STATIONS.length);
+  assert.equal(fresh.meta.pairs, (STATIONS.length * (STATIONS.length - 1)) / 2);
+  assert.equal(fresh.anomalies.length, 5);
+  for (let i = 1; i < fresh.anomalies.length; i++) {
+    assert.ok(fresh.anomalies[i - 1].saving >= fresh.anomalies[i].saving);
+  }
+  for (const a of fresh.anomalies) {
+    assert.equal(a.saving, Math.round((a.direct.daily - a.best.daily) * 100) / 100);
+    assert.ok(a.saving > 0);
+    // Each anomaly reproduces in the calculator
+    const res = evaluateJourney(a.input, { month: 6 });
+    assert.equal(res.winner.daily, a.best.daily);
+  }
+  // Harlington weekend: Flitwick's Super Off-Peak (£19.10) undercuts Harlington's own Off-Peak (£24.40)
+  assert.equal(fresh.anomalies[0].from, 'Harlington');
+  assert.equal(fresh.anomalies[0].saving, 5.3);
+});
+
+test('Fare anomalies: same journey, different routes ranks the widest same-ticket price gaps', async () => {
+  const { FARE_ANOMALIES } = await import('../public/js/anomalies-data.js');
+  const gaps = FARE_ANOMALIES.routeGaps;
+  assert.equal(gaps.length, 5);
+  // Ascot Anytime Day Return: £72.80 any permitted vs £32.60 via Staines
+  assert.equal(gaps[0].station, 'Ascot');
+  assert.equal(gaps[0].dear.fare, 72.8);
+  assert.equal(gaps[0].cheap.fare, 32.6);
+  assert.equal(gaps[0].gap, 40.2);
+  assert.equal(new Set(gaps.map((g) => g.station)).size, gaps.length);
+  for (let i = 1; i < gaps.length; i++) assert.ok(gaps[i - 1].gap >= gaps[i].gap);
 });

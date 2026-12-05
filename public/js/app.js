@@ -154,7 +154,7 @@ async function readUrlState() {
   const raw = window.location.hash.replace(/^#/, '');
   if (!raw) return;
   const [viewPart, queryPart] = raw.split('?');
-  if (['calculator', 'benchmark', 'fares', 'stations', 'zones'].includes(viewPart)) {
+  if (['calculator', 'benchmark', 'fares', 'stations', 'anomalies', 'zones'].includes(viewPart)) {
     state.view = viewPart;
   }
   if (!queryPart) return;
@@ -291,7 +291,7 @@ function populateControls() {
   if (faresCount) faresCount.textContent = `${FARES_META.fareCount} fares`;
   const stationsSub = $('stations-sub');
   if (stationsSub) {
-    stationsSub.textContent = `${FARES_META.stationCount} stations across WCML, ECML, MML, BML and TfL Zones 1–6 with Oyster boundaries (Watford Junction, Potters Bar, Radlett, Gatwick Airport) and Contactless boundaries (Bletchley, Hitchin, Harlington, Gatwick Airport).`;
+    stationsSub.textContent = `${FARES_META.stationCount} stations across WCML, ECML, MML, BML, SWML, PDL, WRL and TfL Zones 1–6 with Oyster boundaries (Watford Junction, Potters Bar, Radlett, Gatwick Airport, Surbiton, Feltham) and Contactless boundaries (Bletchley, Hitchin, Harlington, Gatwick Airport, Surbiton, Virginia Water, Reading).`;
   }
   const stationsAllBtn = $('stations-all-btn');
   if (stationsAllBtn) stationsAllBtn.textContent = `All ${FARES_META.stationCount}`;
@@ -442,9 +442,7 @@ function renderCorridor(result) {
 
   if (route === 'MISMATCH') {
     titleEl.textContent = 'Route corridor (select stations on one line)';
-    container.innerHTML = `<div class="empty-state">Origin (${escapeHtml(fromStn.crs)}) and destination (${escapeHtml(
-      toStn.crs
-    )}) are on different lines. Choose two stations on one line (WCML, ECML, MML or BML), an MML and a BML station for a Thameslink through trip, or a TfL Zone (1–6).</div>`;
+    container.innerHTML = `<div class="empty-state">${escapeHtml(fromStn.crs)} and ${escapeHtml(toStn.crs)} are on different lines.</div>`;
     return;
   }
 
@@ -1230,7 +1228,7 @@ function renderStations() {
   $('stations-count').textContent = `${rows.length} stations`;
   $('stations-chart-title').textContent =
     filter === 'ALL'
-      ? 'Mon–Sun Contactless weekly cap across WCML, ECML, MML, BML and TfL Zones 1–6'
+      ? 'Mon–Sun Contactless weekly cap across WCML, ECML, MML, BML, SWML, PDL, WRL and TfL Zones 1–6'
       : filter === 'CROSS'
         ? 'Mon–Sun Contactless weekly cap for TfL Zones 1–6'
         : `Mon–Sun Contactless weekly cap along ${filter}`;
@@ -1372,7 +1370,7 @@ function renderZonesLookup() {
             <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}" data-use-target="from" aria-label="Set ${escapeHtml(s.name)} as From station">From</button>
             <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}" data-use-target="to" aria-label="Set ${escapeHtml(s.name)} as To station">To</button>
           </div>`
-        : `<span class="strategy-na" title="Calculator covers TfL Zones 1–6, WCML, ECML, MML and BML">Zone ${escapeHtml(s.zone)}</span>`;
+        : `<span class="strategy-na" title="Calculator covers TfL Zones 1–6, WCML, ECML, MML, BML, SWML, PDL and WRL">Zone ${escapeHtml(s.zone)}</span>`;
 
       return `
         <tr>
@@ -1440,7 +1438,7 @@ function renderStationSearchResults(which) {
   const container = $(`results-${which}`);
   if (!q) {
     searchEl.removeAttribute('aria-activedescendant');
-    container.innerHTML = `<div class="quick-zone-empty">Type any WCML, ECML, MML, BML, London NR or Tube station, CRS code, or postcode.</div>`;
+    container.innerHTML = `<div class="quick-zone-empty">Type any WCML, ECML, MML, BML, SWML, PDL, WRL, London NR or Tube station, CRS code, or postcode.</div>`;
     return;
   }
   const matches = searchUnifiedStations(q, 8);
@@ -1489,6 +1487,7 @@ const VIEW_TITLES = {
   benchmark: 'MKC–EUS benchmark',
   fares: 'Fares database',
   stations: 'Stations and caps',
+  anomalies: 'Fare anomalies',
   zones: 'TfL zone lookup',
 };
 
@@ -1512,6 +1511,60 @@ async function loadAndRenderZonesView() {
   if (state.view === 'zones') renderZonesLookup();
 }
 
+// ---------- Fare anomalies (precomputed by scripts/build-anomalies.mjs, loaded on demand) ----------
+let anomaliesData = null;
+async function renderAnomalies() {
+  const tbody = $('anomalies-tbody');
+  if (!anomaliesData) {
+    try {
+      anomaliesData = (await import('./anomalies-data.js?v=2')).FARE_ANOMALIES;
+    } catch {
+      tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">Could not load fare anomalies. Please try again.</div></td></tr>';
+      return;
+    }
+  }
+  const { meta, anomalies } = anomaliesData;
+  $('anomalies-meta').textContent = `Adult · no Railcard · ${meta.evaluations.toLocaleString('en-GB')} journeys checked`;
+  const fare = (o) => `<span class="num">${formatGBP(o.daily)}</span>`;
+  tbody.innerHTML = anomalies
+    .map((a, idx) => {
+      const also = a.alsoFrom.length
+        ? `<div class="anomaly-also">Also from ${a.alsoFrom.map((x) => `${escapeHtml(x.station)} ${formatGBP(x.saving)}`).join(' · ')}</div>`
+        : '';
+      return `
+      <tr>
+        <td class="n"><span class="anomaly-rank">${a.rank}</span></td>
+        <td>
+          <div class="anomaly-journey">${escapeHtml(a.from)} → ${escapeHtml(a.to)}</div>
+          <div class="strategy-route">${escapeHtml(a.routeLabel)} · ${escapeHtml(a.travelWindow)} · ${escapeHtml(a.journeyType)}</div>
+          <span class="pill">${escapeHtml(a.kindLabel)}</span>
+        </td>
+        <td>${fare(a.direct)}<div class="strategy-route">${escapeHtml(a.direct.ticket)}${a.direct.operator ? ` · ${escapeHtml(a.direct.operator)}` : ''}</div></td>
+        <td>${fare(a.best)}<div class="strategy-route">${escapeHtml(a.best.ticket)}${a.best.route ? ` · ${escapeHtml(a.best.route)}` : ''}</div>${also}</td>
+        <td class="n money"><strong class="num">${formatGBP(a.saving)}</strong><div class="strategy-route">${a.pct.toFixed(0)}% less</div></td>
+        <td><button type="button" class="btn compact" data-anomaly-idx="${idx}" aria-label="Open ${escapeHtml(a.from)} to ${escapeHtml(a.to)} in the fare calculator">Open in calculator</button></td>
+      </tr>`;
+    })
+    .join('');
+
+  const gaps = anomaliesData.routeGaps || [];
+  $('route-gaps-tbody').innerHTML = gaps
+    .map(
+      (g) => `
+      <tr>
+        <td class="n"><span class="anomaly-rank">${g.rank}</span></td>
+        <td>
+          <div class="anomaly-journey">${escapeHtml(g.station)} → London</div>
+          <div class="strategy-route">${escapeHtml(g.routeLabel)} · ${escapeHtml(g.ticketType)} · ${escapeHtml(g.travelWindow)}</div>
+        </td>
+        <td><span class="num">${formatGBP(g.dear.fare)}</span><div class="strategy-route">${escapeHtml(g.dear.operator)} · to ${escapeHtml(g.dear.destination)}</div></td>
+        <td><span class="num">${formatGBP(g.cheap.fare)}</span><div class="strategy-route">${escapeHtml(g.cheap.operator)} · to ${escapeHtml(g.cheap.destination)}</div></td>
+        <td class="n money"><strong class="num">${formatGBP(g.gap)}</strong><div class="strategy-route">${g.pct.toFixed(0)}% less</div></td>
+      </tr>`
+    )
+    .join('');
+}
+
 function switchView(viewName, closeDrawer = true) {
   state.view = viewName;
   updateHash();
@@ -1533,6 +1586,7 @@ function switchView(viewName, closeDrawer = true) {
   else if (viewName === 'benchmark') renderBenchmark();
   else if (viewName === 'fares') renderFaresDb();
   else if (viewName === 'stations') renderStations();
+  else if (viewName === 'anomalies') renderAnomalies();
   else if (viewName === 'zones') loadAndRenderZonesView();
 }
 
@@ -2190,6 +2244,14 @@ function bindEvents() {
   $('btn-zones-more').addEventListener('click', () => {
     state.zonesLookup.limit += 100;
     renderZonesLookup();
+  });
+
+  $('anomalies-tbody').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-anomaly-idx]');
+    const a = btn && anomaliesData?.anomalies[Number(btn.dataset.anomalyIdx)];
+    if (!a) return;
+    state.input = { ...state.input, ...a.input };
+    switchView('calculator');
   });
 
   $('zones-tbody').addEventListener('click', (e) => {

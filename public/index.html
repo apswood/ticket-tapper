@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ticket Tapper Fares | UK Rail Fare Comparison Desk (WCML, ECML, MML, Thameslink, BML &amp; TfL Zones 1–6)</title>
+  <title>Ticket Tapper Fares | UK Rail Fare Comparison Desk (WCML, ECML, MML, Thameslink, BML, SWML, PDL, WRL &amp; TfL Zones 1–6)</title>
   <meta name="description" content="Compare Direct Rail, Split/Start-Short, Day Travelcard (Z1-6), Season/Flexi, and Contactless/Oyster PAYG caps across WCML, ECML, Midland Main Line, Thameslink, Brighton Main Line and TfL Zones 1–6 cross-London routes.">
   <meta name="author" content="Andrew Wood">
   <meta name="color-scheme" content="light dark">
@@ -14,18 +14,18 @@
   <link rel="canonical" href="https://fares.apswood.uk/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Ticket Tapper Fares | UK Rail Fare Comparison Desk">
-  <meta property="og:description" content="Compare Direct Rail, Split/Start-Short, Day Travelcard (Z1-6), Season/Flexi, and Contactless/Oyster PAYG caps across WCML, ECML, MML, Thameslink, BML and TfL Zones 1–6.">
+  <meta property="og:description" content="Compare Direct Rail, Split/Start-Short, Day Travelcard (Z1-6), Season/Flexi, and Contactless/Oyster PAYG caps across WCML, ECML, MML, Thameslink, BML, South Western lines from Waterloo and TfL Zones 1–6.">
   <meta property="og:url" content="https://fares.apswood.uk/">
   <meta property="og:image" content="https://fares.apswood.uk/og-image.png">
   <meta property="og:site_name" content="Ticket Tapper Fares">
   <meta property="og:locale" content="en_GB">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Ticket Fares Tapper | UK Rail Fare Comparison Desk">
-  <meta name="twitter:description" content="Compare Direct Rail, Split/Start-Short, Day Travelcard (Z1-6), Season/Flexi, and Contactless/Oyster PAYG caps across WCML, ECML, MML, Thameslink, BML and TfL Zones 1-6.">
+  <meta name="twitter:description" content="Compare Direct Rail, Split/Start-Short, Day Travelcard (Z1-6), Season/Flexi, and Contactless/Oyster PAYG caps across WCML, ECML, MML, Thameslink, BML, South Western lines from Waterloo and TfL Zones 1-6.">
   <meta name="twitter:image" content="https://fares.apswood.uk/og-image.png">
   <script src="./js/theme-init.js"></script>
   <link rel="preload" href="./fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles/app.css?v=17">
+  <link rel="stylesheet" href="./styles/app.css?v=18">
   <link rel="stylesheet" href="./styles/br.css?v=16">
 </head>
 <body>
@@ -73,7 +73,7 @@
       </svg>
           <div class="brand-text">
             <div class="brand-name"><span class="brand-primary"><span>Ticket</span> <span>Tapper</span></span><span class="brand-sub-row"><span class="brand-sub">Fares</span></span></div>
-            <div class="brand-scope"><span class="brand-scope-line">WCML · ECML · MML</span><span class="brand-scope-line">TL · BML · TfL Z1–6</span></div>
+            <div class="brand-scope"><span class="brand-scope-line">WCML · ECML · MML · TL</span><span class="brand-scope-line">BML · SWML · PDL · WRL</span><span class="brand-scope-line">TfL Z1–6</span></div>
           </div>
         </div>
         <button type="button" class="btn ghost sidebar-close" id="menu-close" aria-label="Close navigation menu">Close</button>
@@ -87,6 +87,13 @@
             <path d="M5 5h6M5 8.5h2M9 8.5h2M5 11h2M9 11h2"/>
           </svg>
           <span>Fare calculator</span>
+        </a>
+        <a href="#anomalies" class="nav-item" data-view="anomalies">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 12.5L6 8l2.5 2.5L13.5 4"/>
+            <path d="M10.5 4h3v3"/>
+          </svg>
+          <span>Fare anomalies</span>
         </a>
         <a href="#fares" class="nav-item" data-view="fares">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -125,7 +132,7 @@
           </svg>
           <span class="theme-toggle-label">Night service</span>
         </button>
-        <p class="desk-note">Comparison desk only. Buy tickets from your TOC, National Rail or TfL.</p>
+        <p class="desk-note">Comparison desk only. Buy tickets from your TOC, National Rail or TfL. Prices and NRCoT readings are researched but not guaranteed; <a href="#anomalies">see the disclaimer</a>.</p>
         <div class="stamp" id="sidebar-stamp">BRFares &amp; TfL 2026 · 659 stations</div>
         <div class="provenance">
           <span>Built by <a href="https://www.apswood.uk/">Andrew Wood</a></span>
@@ -473,6 +480,9 @@
               <button type="button" data-route="ECML" aria-pressed="false">ECML</button>
               <button type="button" data-route="MML" aria-pressed="false">MML</button>
               <button type="button" data-route="BML" aria-pressed="false">BML</button>
+              <button type="button" data-route="SWML" aria-pressed="false">SWML</button>
+              <button type="button" data-route="PDL" aria-pressed="false">PDL</button>
+              <button type="button" data-route="WRL" aria-pressed="false">WRL</button>
               <button type="button" data-route="TL" aria-pressed="false">Thameslink</button>
             </div>
             <div class="segmented" id="fares-type-sync" role="group" aria-label="Journey type">
@@ -517,15 +527,18 @@
           <div>
             <p class="eyebrow">Station guide</p>
             <h1>Stations and PAYG caps</h1>
-            <p class="sub" id="stations-sub">54 stations across WCML, ECML, MML, BML and TfL Zones 1–6 with Oyster boundaries (Watford Junction, Potters Bar, Radlett, Gatwick Airport) and Contactless boundaries (Bletchley, Hitchin, Harlington, Gatwick Airport).</p>
+            <p class="sub" id="stations-sub">73 stations across WCML, ECML, MML, BML, SWML, PDL, WRL and TfL Zones 1–6 with Oyster boundaries (Watford Junction, Potters Bar, Radlett, Gatwick Airport, Surbiton, Feltham) and Contactless boundaries (Bletchley, Hitchin, Harlington, Gatwick Airport, Surbiton, Virginia Water, Reading).</p>
           </div>
           <div class="segmented" id="stations-route-filter" role="group" aria-label="Filter corridor">
             <button type="button" data-route="WCML" aria-pressed="true">WCML</button>
             <button type="button" data-route="ECML" aria-pressed="false">ECML</button>
             <button type="button" data-route="MML" aria-pressed="false">MML</button>
             <button type="button" data-route="BML" aria-pressed="false">BML</button>
+            <button type="button" data-route="SWML" aria-pressed="false">SWML</button>
+            <button type="button" data-route="PDL" aria-pressed="false">PDL</button>
+            <button type="button" data-route="WRL" aria-pressed="false">WRL</button>
             <button type="button" data-route="CROSS" aria-pressed="false">TfL Zones 1–6</button>
-            <button type="button" data-route="ALL" aria-pressed="false" id="stations-all-btn">All 54</button>
+            <button type="button" data-route="ALL" aria-pressed="false" id="stations-all-btn">All 73</button>
           </div>
         </div>
 
@@ -565,6 +578,66 @@
         </div>
       </section>
       <!-- ==================== VIEW 5: TFL ZONE LOOKUP ==================== -->
+      <!-- ==================== VIEW: FARE ANOMALIES ==================== -->
+      <section class="view view-stack" id="view-anomalies" data-view-panel="anomalies" hidden>
+        <div class="title-row">
+          <div>
+            <p class="eyebrow">Fare oddities</p>
+            <h1>Top 5 fare anomalies</h1>
+            <p class="sub" id="anomalies-sub">Where the obvious ticket isn't the cheapest one.</p>
+          </div>
+        </div>
+
+        <section class="panel" aria-label="Largest fare anomalies">
+          <header>
+            <h2>Biggest savings</h2>
+            <span class="meta" id="anomalies-meta"></span>
+          </header>
+          <div class="table-wrap">
+            <table class="anomalies-table">
+              <thead>
+                <tr>
+                  <th class="n">#</th>
+                  <th>Journey and when</th>
+                  <th>Cheapest direct fare</th>
+                  <th>Cheaper option</th>
+                  <th class="n">Saving</th>
+                  <th><span class="sr-only">Calculator</span></th>
+                </tr>
+              </thead>
+              <tbody id="anomalies-tbody">
+                <tr><td colspan="6"><div class="empty-state">Loading fare anomalies…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="Same journey, different routes">
+          <header>
+            <h2>Same journey, different routes</h2>
+          </header>
+          <div class="table-wrap">
+            <table class="anomalies-table">
+              <thead>
+                <tr>
+                  <th class="n">#</th>
+                  <th>Station and ticket</th>
+                  <th>Any route / more trains</th>
+                  <th>Restricted route</th>
+                  <th class="n">Difference</th>
+                </tr>
+              </thead>
+              <tbody id="route-gaps-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <aside class="panel disclaimer-panel" id="anomalies-disclaimer" aria-label="Disclaimer">
+          <h2>Disclaimer</h2>
+          <p>The author of this site accepts no responsibility for the accuracy of the prices shown or for the interpretation of the National Rail Conditions of Travel (NRCoT). Every effort has been made, through research, to keep them up to date, but fares and rules change. Always check a ticket's restrictions before you travel: it must be valid on the train you catch, and that train must call at your station. Advance fares, split ticketing and other discounts may give different results. This site is an exploration of the quirks of British rail ticket pricing, using the standard walk-up fares you would typically expect to pay on the day of travel.</p>
+        </aside>
+      </section>
+
       <section class="view view-stack" id="view-zones" data-view-panel="zones" hidden>
         <div class="title-row">
           <div>
@@ -629,6 +702,6 @@
   <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
   <script src="./js/charts.js?v=12" defer></script>
-  <script type="module" src="./js/app.js?v=15"></script>
+  <script type="module" src="./js/app.js?v=17"></script>
 </body>
 </html>
