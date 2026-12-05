@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ticket-tapper-v4';
+const CACHE_NAME = 'ticket-tapper-v7';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -16,6 +16,7 @@ const PRECACHE_ASSETS = [
   '/js/engine.js',
   '/js/tfl-lookup.js',
   '/js/tfl-zones.js',
+  '/js/anomalies-data.js',
 ];
 
 self.addEventListener('install', (event) => {

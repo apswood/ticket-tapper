@@ -135,7 +135,7 @@ const TUBE_LINES = new Set([
 // TfL Stations.csv hubs with on-site National Rail services lacking a national-rail row in PlatformServices.csv
 const EXTRA_NR_TFL_IDS = new Set(['HUBWAT', 'HUBLEW', '940GZZDLSIT']);
 
-// WCML/ECML/MML/BML stations already modelled directly in public/js/data.js STATIONS
+// WCML/ECML/MML/BML/SWML/PDL/WRL stations already modelled directly in public/js/data.js STATIONS
 const MAIN_DATA_EXCLUDED_NORM = new Set([
   'euston',
   'kings cross st pancras',
@@ -143,6 +143,7 @@ const MAIN_DATA_EXCLUDED_NORM = new Set([
   'finsbury park',
   'victoria',
   'london bridge',
+  'waterloo',
 ]);
 
 // London stations.csv names that duplicate an entry already in TfL Stations.csv under another name

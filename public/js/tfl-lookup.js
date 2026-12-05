@@ -93,6 +93,8 @@ const ALIAS_TO_MAIN = new Map([
   ['victoria', 'London Victoria'],
   ['london victoria', 'London Victoria'],
   ['london bridge', 'London Bridge'],
+  ['waterloo', 'London Waterloo'],
+  ['london waterloo', 'London Waterloo'],
   ['east croydon', 'East Croydon'],
   ['moorgate', 'London Moorgate'],
   ['finsbury park', 'Finsbury Park'],
@@ -169,6 +171,8 @@ export const LEGACY_STATION_ALIASES = new Map([
   // Victoria & London Bridge became BML main-line stations (Dec 2026); keep old saved routes / shared URLs working
   ['NR:Victoria', 'London Victoria'],
   ['NR:London Bridge', 'London Bridge'],
+  // Waterloo became the SWML/PDL/WRL main-line terminus (Dec 2026)
+  ['NR:Waterloo', 'London Waterloo'],
 ]);
 
 /** Maps legacy Zone 1–6 station IDs (from saved routes / shared URLs) to TfL Zone 1–6 names. */
@@ -221,7 +225,7 @@ export function getZoneTariff(zoneStr) {
   return { summary: `Zone ${zoneStr} outer PAYG`, cap: 'Check TfL cap' };
 }
 
-/** Maps a TfL station record to a direct Calculator station option when supported (WCML/ECML/MML/BML or Zones 1–6) */
+/** Maps a TfL station record to a direct Calculator station option when supported (WCML/ECML/MML/BML/SWML/PDL/WRL or Zones 1–6) */
 export function mapTflStationToCalculator(stn) {
   if (!stn || !stn.name) return null;
   const lower = stn.name.toLowerCase();
@@ -377,7 +381,7 @@ export function resolveStation(id) {
 }
 
 /**
- * Unified search across all WCML, ECML, MML, BML, London Zone (1–6) calculator stations
+ * Unified search across all WCML, ECML, MML, BML, SWML, PDL, WRL, London Zone (1–6) calculator stations
  * AND (once loaded) all 659 TfL stations (by name, CRS code, line, corridor, or postcode).
  */
 export function searchUnifiedStations(query = '', limit = 8) {
@@ -398,6 +402,8 @@ export function searchUnifiedStations(query = '', limit = 8) {
     let rank = null;
     if (crsL === q || nameL === q || (shortZoneL && shortZoneL === q)) rank = 0;
     else if (nameL.startsWith(q) || crsL.startsWith(q) || (shortZoneL && shortZoneL.startsWith(q))) rank = 1;
+    // "waterloo" / "victoria" should list the London terminus ahead of e.g. NR:Waterloo East
+    else if (s.route !== 'CROSS' && nameL.startsWith('london ') && nameL.slice(7).startsWith(q)) rank = 1;
     else if (nameL.includes(q) || routeL === q || (routeL === 'cross' && 'london underground tfl zone'.includes(q))) rank = 3;
 
     if (rank != null) {

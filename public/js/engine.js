@@ -287,7 +287,7 @@ export function resolveJourneyStations(fromRaw, toRaw) {
   ) {
     route = 'TL';
   } else {
-    // London Victoria / London Bridge paired with a WCML/ECML station: treat as a TfL Zone 1 cross-London trip
+    // London Victoria / London Bridge / London Waterloo paired with a station on another line: treat as a TfL Zone 1 cross-London trip
     const fb = (stn) => (stn.crossFallback ? STATION_BY_NAME.get(stn.crossFallback) : null);
     if (fb(fromStn) && fromStn.order === 1) {
       fromStn = fb(fromStn);
@@ -775,8 +775,8 @@ export function evaluateJourney(input, opts = {}) {
     verdict = 'Select two different stations to compare fares.';
     practicalNote = 'Origin and destination are currently identical.';
   } else if (route === 'MISMATCH') {
-    verdict = 'Start and destination must be on the same route (WCML, ECML, MML or BML), on MML and BML via Thameslink, or a TfL Zone (1–6).';
-    practicalNote = 'Choose two stations on one line (WCML, ECML, MML or BML), an MML and a BML station for a Thameslink through trip, or a TfL Zone (TfL Zone 1–6) to any main-line station.';
+    verdict = 'These stations are on different lines.';
+    practicalNote = 'Pick two stations on the same line, an MML and a BML station (via Thameslink), or a TfL Zone and any main-line station.';
   } else if (validOptions.length === 0) {
     verdict = 'No fares in database for this station pair.';
     practicalNote = 'Use the BR Fares verification link to inspect live National Rail fares for this exact pair.';
