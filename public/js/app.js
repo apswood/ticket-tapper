@@ -1,4 +1,5 @@
 import {
+  FARES_META,
   RAILCARDS,
   TRAVEL_WINDOWS,
   LONDON_ZONES_OPTIONS,
@@ -7,21 +8,28 @@ import {
   STATIONS,
   STATION_BY_NAME,
   JOURNEY_PRESETS,
-  MKC_BASELINES,
-  MKC_COMPARISONS,
   MKC_PRACTICAL_NOTES,
+  buildMkcBaselines,
+  buildMkcComparisons,
+  ROUTE_META,
+  MAIN_ROUTES,
+  stationRoutes,
 } from './data.js?v=5';
-import { evaluateJourney, calcWeeklyCurve, formatGBP } from './engine.js?v=5';
+import { evaluateJourney, calcWeeklyCurve, calcEffectiveFare, formatGBP } from './engine.js?v=5';
 import {
-  TFL_STATIONS,
-  TFL_FEED_DATE,
+  ensureTflZonesLoaded,
+  isTflZonesLoaded,
+  getTflStations,
+  getTflFeedDate,
   searchTflStations,
   searchUnifiedStations,
   resolveStation,
+  normalizeStationId,
   getAllTflLines,
   getZoneTariff,
   mapTflStationToCalculator,
   getZoneChartCounts,
+  isSelectableNrStation,
 } from './tfl-lookup.js?v=5';
 
 // ---------- Application State ----------
@@ -50,15 +58,28 @@ function loadSavedRoutes() {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item) =>
-        item &&
-        typeof item.id === 'string' &&
-        typeof item.label === 'string' &&
-        item.input &&
-        typeof item.input.from === 'string' &&
-        typeof item.input.to === 'string'
-    );
+    return parsed
+      .filter(
+        (item) =>
+          item &&
+          typeof item.id === 'string' &&
+          typeof item.label === 'string' &&
+          item.input &&
+          typeof item.input.from === 'string' &&
+          typeof item.input.to === 'string'
+      )
+      .map((item) => {
+        const from = normalizeStationId(item.input.from);
+        const to = normalizeStationId(item.input.to);
+        if (from === item.input.from && to === item.input.to) return item;
+        const input = { ...item.input, from, to };
+        return {
+          ...item,
+          id: routeKey(input),
+          label: item.label.replace(item.input.from, from).replace(item.input.to, to),
+          input,
+        };
+      });
   } catch {
     return [];
   }
@@ -96,6 +117,9 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 
+// Strategy ids (as strings) whose explanation row the user has expanded
+const openStrategies = new Set();
+
 // Colours come from the stylesheet tokens so charts and diagrams follow the design system.
 const tok = (name, fallback) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -116,8 +140,17 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function announceStatus(msg) {
+  const el = $('sr-status');
+  if (!el) return;
+  el.textContent = '';
+  requestAnimationFrame(() => {
+    el.textContent = msg;
+  });
+}
+
 // ---------- URL Hash / Query Serialization ----------
-function readUrlState() {
+async function readUrlState() {
   const raw = window.location.hash.replace(/^#/, '');
   if (!raw) return;
   const [viewPart, queryPart] = raw.split('?');
@@ -130,6 +163,17 @@ function readUrlState() {
 
   const from = params.get('from');
   const to = params.get('to');
+  const needsTflZones =
+    (typeof from === 'string' && from.startsWith('NR:')) ||
+    (typeof to === 'string' && to.startsWith('NR:'));
+  if (needsTflZones && !isTflZonesLoaded()) {
+    try {
+      await ensureTflZonesLoaded();
+    } catch {
+      // Fall back to core stations if TfL dataset cannot be loaded
+    }
+  }
+
   const resolveParam = (val) => {
     if (!val) return null;
     const direct = resolveStation(val);
@@ -173,11 +217,32 @@ function updateHash() {
 }
 
 // ---------- Populate Static Controls ----------
+let zonesControlsPopulated = false;
+
+function populateZonesControlsOnce() {
+  if (zonesControlsPopulated || !isTflZonesLoaded()) return;
+  zonesControlsPopulated = true;
+  const lineFilter = $('zones-line-filter');
+  if (lineFilter) {
+    const prev = lineFilter.value || 'ALL';
+    lineFilter.innerHTML =
+      '<option value="ALL">All lines</option>' +
+      getAllTflLines()
+        .map((l) => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`)
+        .join('');
+    lineFilter.value = prev;
+  }
+  const feedStamp = $('zones-feed-stamp');
+  if (feedStamp) {
+    const feedDate = getTflFeedDate();
+    feedStamp.textContent = feedDate ? `TfL feed ${feedDate}` : 'TfL feed';
+  }
+}
+
 function populateControls() {
   const groups = [
-    { label: 'London Underground (Zones 1–3)', items: STATIONS.filter((s) => s.route === 'CROSS') },
-    { label: 'WCML (London Euston – Milton Keynes)', items: STATIONS.filter((s) => s.route === 'WCML') },
-    { label: "ECML (London King's Cross – Peterborough)", items: STATIONS.filter((s) => s.route === 'ECML') },
+    { label: 'TfL Zones 1–6 (Tube / DLR / Overground / Elizabeth)', items: STATIONS.filter((s) => s.route === 'CROSS') },
+    ...MAIN_ROUTES.map((r) => ({ label: ROUTE_META[r].long, items: STATIONS.filter((s) => s.route === r) })),
   ];
 
   const stationLabel = (s) => (s.route === 'CROSS' ? s.name : `${s.crs} · ${s.name}`);
@@ -214,14 +279,24 @@ function populateControls() {
     (t) => `<button type="button" data-type="${escapeHtml(t.id)}" aria-pressed="false">${escapeHtml(t.short)}</button>`
   ).join('');
 
-  renderSavedRoutes();
+  const mobileStamp = $('mobile-stamp');
+  if (mobileStamp) mobileStamp.textContent = FARES_META.lastVerified;
+  const sidebarStamp = $('sidebar-stamp');
+  if (sidebarStamp) sidebarStamp.textContent = `BRFares & TfL ${FARES_META.tariffPeriod} · 659 stations`;
+  const faresSub = $('fares-sub');
+  if (faresSub) {
+    faresSub.textContent = `${FARES_META.fareCount} verified fares recalculated live for your selected railcard and travel window.`;
+  }
+  const faresCount = $('fares-count');
+  if (faresCount) faresCount.textContent = `${FARES_META.fareCount} fares`;
+  const stationsSub = $('stations-sub');
+  if (stationsSub) {
+    stationsSub.textContent = `${FARES_META.stationCount} stations across WCML, ECML, MML, BML and TfL Zones 1–6 with Oyster boundaries (Watford Junction, Potters Bar, Radlett, Gatwick Airport) and Contactless boundaries (Bletchley, Hitchin, Harlington, Gatwick Airport).`;
+  }
+  const stationsAllBtn = $('stations-all-btn');
+  if (stationsAllBtn) stationsAllBtn.textContent = `All ${FARES_META.stationCount}`;
 
-  $('zones-line-filter').innerHTML =
-    '<option value="ALL">All lines</option>' +
-    getAllTflLines()
-      .map((l) => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`)
-      .join('');
-  $('zones-feed-stamp').textContent = `TfL feed ${TFL_FEED_DATE}`;
+  renderSavedRoutes();
 }
 
 function syncSelectStationOption(selectEl, value) {
@@ -269,11 +344,26 @@ function syncFavouriteButton() {
 function renderSavedRoutes() {
   const list = $('preset-list');
   if (!list) return;
+  const activeKey = routeKey(state.input);
   if (state.savedRoutes.length === 0) {
-    list.innerHTML = `<p class="saved-routes-empty">No saved routes yet. Star a journey to save it here.</p>`;
+    const starters = JOURNEY_PRESETS.slice(0, 3);
+    list.innerHTML =
+      `<p class="saved-routes-hint">Starter examples. Star any journey to save your own.</p>` +
+      starters
+        .map((p) => {
+          const key = routeKey(p.input);
+          return `
+            <button type="button" class="preset-btn is-starter" data-starter-preset="${escapeHtml(p.id)}" data-route-key="${escapeHtml(
+              key
+            )}" aria-pressed="${String(key === activeKey)}">
+              <span class="preset-title">${escapeHtml(p.label)}<span class="preset-badge">Example</span></span>
+              <span class="preset-sub">${escapeHtml(p.sub)}</span>
+            </button>
+          `;
+        })
+        .join('');
     return;
   }
-  const activeKey = routeKey(state.input);
   list.innerHTML = state.savedRoutes
     .map(
       (r) => `
@@ -311,14 +401,31 @@ function syncInputsToDom() {
     .querySelectorAll('button')
     .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.days === state.input.daysLabel)));
 
+  const daysBadge = $('days-value-badge');
+  if (daysBadge) daysBadge.textContent = state.input.daysLabel;
+
   $('in-type')
     .querySelectorAll('button')
     .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === state.input.journeyType)));
+
+  const faresTypeSync = $('fares-type-sync');
+  if (faresTypeSync) {
+    faresTypeSync
+      .querySelectorAll('button')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === state.input.journeyType)));
+  }
+
+  syncSegmentedThumb($('in-days'));
+  syncSegmentedThumb($('in-type'));
+  syncSegmentedThumb($('chart-mode-toggle'));
 
   const activeKey = routeKey(state.input);
   $('preset-list')
     .querySelectorAll('button[data-saved-route]')
     .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.savedRoute === activeKey)));
+  $('preset-list')
+    .querySelectorAll('button[data-starter-preset]')
+    .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.routeKey === activeKey)));
 
   syncFavouriteButton();
 }
@@ -337,20 +444,20 @@ function renderCorridor(result) {
     titleEl.textContent = 'Route corridor (select stations on one line)';
     container.innerHTML = `<div class="empty-state">Origin (${escapeHtml(fromStn.crs)}) and destination (${escapeHtml(
       toStn.crs
-    )}) are on different lines. Choose two WCML stations, two ECML stations, or a London Zone (1–3).</div>`;
+    )}) are on different lines. Choose two stations on one line (WCML, ECML, MML or BML), an MML and a BML station for a Thameslink through trip, or a TfL Zone (1–6).</div>`;
     return;
   }
 
   if (route === 'CROSS') {
     titleEl.textContent =
       fromStn.isNr || toStn.isNr
-        ? `London NR & Tube (${fromStn.crs} to ${toStn.crs})`
-        : `London Underground (${fromStn.crs} to ${toStn.crs})`;
+        ? `London NR & TfL (${fromStn.crs} to ${toStn.crs})`
+        : `TfL Zones (${fromStn.crs} to ${toStn.crs})`;
   } else {
     titleEl.textContent =
-      corridor.route === 'WCML'
-        ? `WCML corridor (${fromStn.crs} to ${toStn.crs})`
-        : `ECML corridor (${fromStn.crs} to ${toStn.crs})`;
+      corridor.route === 'TL'
+        ? `Thameslink through route (${fromStn.crs} to ${toStn.crs})`
+        : `${ROUTE_META[corridor.route]?.label || corridor.route} corridor (${fromStn.crs} to ${toStn.crs})`;
   }
 
   const n = stations.length;
@@ -361,10 +468,20 @@ function renderCorridor(result) {
   const xOf = (idx) => padX + (idx * (w - padX * 2)) / Math.max(1, n - 1);
 
   const idxOfOrder = (ord) => stations.findIndex((s) => s.order === ord);
-  const loIdx = idxOfOrder(corridor.lowOrder);
-  const hiIdx = idxOfOrder(corridor.highOrder);
-  const oysterIdx = idxOfOrder(corridor.oysterLastOrder);
-  const contactlessIdx = idxOfOrder(corridor.contactlessLastOrder);
+  const stationKey = (s) => (s ? s.id || s.name : '');
+  const fromKey = stationKey(fromStn);
+  const toKey = stationKey(toStn);
+  const idxOfStation = (stn) => {
+    const key = stationKey(stn);
+    const byId = stations.findIndex((s) => stationKey(s) === key);
+    return byId >= 0 ? byId : idxOfOrder(stn.order);
+  };
+  const fromIdx = idxOfStation(fromStn);
+  const toIdx = idxOfStation(toStn);
+  const loIdx = fromIdx >= 0 && toIdx >= 0 ? Math.min(fromIdx, toIdx) : idxOfOrder(corridor.lowOrder);
+  const hiIdx = fromIdx >= 0 && toIdx >= 0 ? Math.max(fromIdx, toIdx) : idxOfOrder(corridor.highOrder);
+  const oysterIdx = corridor.oysterLastOrder == null ? -1 : idxOfOrder(corridor.oysterLastOrder);
+  const contactlessIdx = corridor.contactlessLastOrder == null ? -1 : idxOfOrder(corridor.contactlessLastOrder);
 
   const parts = [];
   parts.push(
@@ -401,10 +518,12 @@ function renderCorridor(result) {
     const bx = (xOf(oysterIdx) + xOf(oysterIdx + 1)) / 2;
     parts.push(`<line x1="${bx}" x2="${bx}" y1="14" y2="54" class="cor-boundary"/>`);
     parts.push(
-      `<text class="cor-boundary-label" x="${bx}" y="11" text-anchor="middle">Oyster limit</text>`
+      `<text class="cor-boundary-label" x="${bx}" y="11" text-anchor="middle">${
+        oysterIdx === contactlessIdx ? 'Oyster & Contactless limit' : 'Oyster limit'
+      }</text>`
     );
   }
-  if (contactlessIdx >= 0 && contactlessIdx < n - 1) {
+  if (contactlessIdx >= 0 && contactlessIdx < n - 1 && contactlessIdx !== oysterIdx) {
     const bx = (xOf(contactlessIdx) + xOf(contactlessIdx + 1)) / 2;
     parts.push(`<line x1="${bx}" x2="${bx}" y1="14" y2="54" class="cor-boundary"/>`);
     parts.push(
@@ -415,17 +534,29 @@ function renderCorridor(result) {
   // Station dots & CRS labels
   stations.forEach((s, i) => {
     const cx = xOf(i);
-    const isEndpoint = s.order === corridor.lowOrder || s.order === corridor.highOrder;
+    const key = stationKey(s);
+    const isEndpoint =
+      (loIdx >= 0 && i === loIdx) ||
+      (hiIdx >= 0 && i === hiIdx) ||
+      key === fromKey ||
+      key === toKey;
     const isBetween = loIdx >= 0 && hiIdx >= 0 && i > loIdx && i < hiIdx;
     const isOverhangEnd = corridor.shortStartOverhang && s.order === corridor.shortStartOverhang.toOrder;
 
     const r = isEndpoint ? 6 : isOverhangEnd ? 4.5 : 3.5;
     const stopClass = isEndpoint ? ' is-end' : isOverhangEnd ? ' is-overhang' : isBetween ? ' is-between' : '';
+    const paygStatus = s.oysterValid
+      ? 'Oyster & Contactless'
+      : s.contactlessValid
+        ? 'Contactless only'
+        : 'Paper / e-ticket only';
 
     parts.push(
-      `<g class="cor-stop${stopClass}" style="--i:${i}"><title>${escapeHtml(s.name)} (${s.crs}) · ${
-        s.oysterValid ? 'Oyster & Contactless' : s.contactlessValid ? 'Contactless only' : 'Paper / e-ticket only'
-      }</title>`
+      `<g class="cor-stop cor-stop-btn${stopClass}" style="--i:${i}" tabindex="0" role="button" data-cor-station="${escapeHtml(
+        key
+      )}" aria-label="${escapeHtml(`${s.name} (${s.crs}), ${paygStatus}`)}"><title>${escapeHtml(s.name)} (${
+        s.crs
+      }) · ${paygStatus}</title>`
     );
     parts.push(`<circle cx="${cx}" cy="${trackY}" r="${r}"/>`);
     parts.push(
@@ -526,17 +657,57 @@ function renderCalcChart(result) {
       ? { value: curve.capValue, label: `Mon–Sun cap £${curve.capValue.toFixed(2)}` }
       : null;
 
+    const lineSeries = curve.series.map((s, idx) => ({
+      ...s,
+      colour: idx === 0 ? tok('--chart-1', '#1f5f7a') : tok('--chart-2', '#7a7366'),
+    }));
+
+    if (Array.isArray(curve.sevenDaySeries)) {
+      lineSeries.push({
+        name: '7-Day Season',
+        values: curve.sevenDaySeries,
+        colour: tok('--positive', '#1b7a46'),
+        dash: true,
+      });
+    }
+    if (Array.isArray(curve.flexiWeekly)) {
+      lineSeries.push({
+        name: 'Flexi Season (8/28d)',
+        values: curve.flexiWeekly,
+        colour: tok('--warning', '#b45309'),
+        dash: true,
+      });
+    }
+
+    const activeX = Math.max(0, Math.min(curve.labels.length - 1, (result.days || 1) - 1));
+
+    let crossover = null;
+    if (curve.capValue != null && curve.series.length > 0) {
+      const paygVals = curve.series[0].values || [];
+      const capIdx = paygVals.findIndex(
+        (v, i) => v != null && v >= curve.capValue - 0.005 && (i === 0 || paygVals[i - 1] < curve.capValue - 0.005)
+      );
+      if (capIdx >= 0) {
+        crossover = {
+          x: capIdx,
+          y: curve.capValue,
+          label: `Weekly cap hit (${curve.labels[capIdx]})`,
+          short: `Cap ${curve.labels[capIdx]}`,
+          colour: tok('--chart-1', '#1f5f7a'),
+        };
+      }
+    }
+
     window.Charts.line(stage, {
       labels: curve.labels,
-      series: curve.series.map((s, idx) => ({
-        ...s,
-        colour: idx === 0 ? tok('--chart-1', '#1f5f7a') : tok('--chart-2', '#7a7366'),
-      })),
+      series: lineSeries,
       height: 212,
       format: gbpFmt,
       tickFormat: gbpTick,
       reference: ref,
       legend: legendSlot,
+      activeX,
+      crossover,
     });
 
     noteEl.textContent = curve.capValue
@@ -554,10 +725,55 @@ function renderCalculator() {
   $('calc-verdict-sub').textContent = res.verdict;
   $('btn-verify-brfares').href = res.links[0].url;
 
-  // Zones hint when a London Zone is selected
+  // Mobile verdict bar
+  const mvStrategy = $('mv-strategy');
+  const mvCost = $('mv-cost');
+  const mvSub = $('mv-sub');
+  if (mvStrategy && mvCost && mvSub) {
+    if (res.walkingEgg) {
+      mvStrategy.textContent = 'Walk (free)';
+      mvCost.textContent = '£0.00';
+      mvSub.textContent = 'On foot · saves 100% vs Tube or rail';
+    } else if (res.winner) {
+      mvStrategy.textContent = res.winner.shortLabel;
+      mvCost.textContent = formatGBP(res.winner.weekly);
+      const period = res.days > 1 ? res.input.daysLabel : '1 trip';
+      mvSub.textContent =
+        res.savingsVsDirect > 0
+          ? `${period} · Saves ${formatGBP(res.savingsVsDirect)} vs Direct`
+          : `${period} · ${formatGBP(res.winner.daily)}/day`;
+    } else {
+      mvStrategy.textContent = 'Cheapest option';
+      mvCost.textContent = '—';
+      mvSub.textContent = res.route === 'MISMATCH' ? 'Stations on different lines' : 'No matching fare';
+    }
+  }
+
+  // Collapsible Journey options summary pills (visible when collapsed on mobile)
+  const summaryPills = $('options-summary-pills');
+  if (summaryPills) {
+    const shortRc =
+      res.input.railcard === 'None'
+        ? 'Adult'
+        : String(res.input.railcard).replace(/\s+Railcard$/i, ' RC');
+    const shortWin = String(res.input.travelWindow || '').replace(/^Weekday\s+/i, '');
+    const zoneOpt = LONDON_ZONES_OPTIONS.find((z) => z.id === res.input.londonZones);
+    const shortZones =
+      res.lowOrder === 0
+        ? 'Cross-London'
+        : res.londonAddon > 0
+          ? zoneOpt?.short || res.input.londonZones
+          : 'No Zones';
+    summaryPills.innerHTML = [shortRc, shortWin, shortZones]
+      .filter(Boolean)
+      .map((txt) => `<span class="options-pill">${escapeHtml(txt)}</span>`)
+      .join('');
+  }
+
+  // Zones hint when a TfL Zone is selected
   $('zones-hint').textContent =
     res.lowOrder === 0
-      ? 'London Zone cross-London tickets include Tube transfer; Zones 1–6 add-on is £0.00.'
+      ? 'TfL Zone cross-London tickets include Tube transfer; Zones 1–6 add-on is £0.00.'
       : res.londonAddon > 0
         ? `Adds £${res.londonAddon.toFixed(2)}/day PAYG to Direct and Short-Start options.`
         : 'Terminus-to-terminus only (no Tube/Bus add-on).';
@@ -589,6 +805,10 @@ function renderCalculator() {
         </button>
       </div>
     `;
+  } else if (res.singleLegWarning && res.singleLegNote) {
+    banner.hidden = false;
+    banner.className = 'notice-banner';
+    banner.innerHTML = `<strong>Single-leg pricing note</strong><p>${escapeHtml(res.singleLegNote)}</p>`;
   } else {
     banner.hidden = true;
     banner.innerHTML = '';
@@ -653,7 +873,21 @@ function renderCalculator() {
 
   // Strategies table & mobile stacked list
   $('strategies-meta').textContent = `${res.input.railcard} · ${res.input.travelWindow} · ${res.input.journeyType}`;
-  $('th-weekly').textContent = res.days > 1 ? `Total (${res.input.daysLabel})` : 'Total (1d)';
+  $('th-weekly').innerHTML = `Total<span class="th-sub">${escapeHtml(res.days > 1 ? res.input.daysLabel : '1 day')}</span>`;
+
+  // Strategy label with zone groups such as "(Z1–6)" kept on one line
+  const strategyLabel = (label) =>
+    escapeHtml(label).replace(/\(Z[^)]*\)/g, (m) => `<span class="strategy-nowrap">${m}</span>`);
+
+  // Whole row / card toggles that strategy's explanation; open ones stay open across recalculations
+  const isOpen = (opt) => openStrategies.has(String(opt.id));
+  const expandAttrs = (opt, role) =>
+    opt.notes
+      ? `data-strategy="${escapeHtml(opt.id)}" tabindex="0"${role ? ` role="${role}"` : ''} aria-expanded="${isOpen(opt)}" title="${isOpen(opt) ? 'Hide' : 'Show'} details"`
+      : '';
+  const chevron = (opt) => (opt.notes ? '<span class="strategy-chevron" aria-hidden="true"></span>' : '');
+  const rowClass = (opt, isWin) =>
+    [isWin ? 'is-winner' : '', opt.notes ? 'is-expandable' : '', isOpen(opt) ? 'is-open' : ''].join(' ').trim();
 
   $('strategies-tbody').innerHTML = res.options
     .map((opt) => {
@@ -669,9 +903,9 @@ function renderCalculator() {
             : '';
 
       return `
-        <tr class="${isWin ? 'is-winner' : ''}">
+        <tr class="${rowClass(opt, isWin)}" ${expandAttrs(opt)}>
           <td>
-            <div class="strategy-name">${escapeHtml(opt.label)}</div>
+            <div class="strategy-name"><span>${strategyLabel(opt.label)}</span>${chevron(opt)}</div>
             ${isWin ? '<div style="margin-top:4px;"><span class="pill pos">Cheapest</span></div>' : ''}
           </td>
           <td>
@@ -679,7 +913,7 @@ function renderCalculator() {
             ${opt.route ? `<div class="strategy-route">${escapeHtml(opt.route)}</div>` : ''}
             ${opt.notes ? `<div class="strategy-note">${escapeHtml(opt.notes)}</div>` : ''}
           </td>
-          <td style="white-space:nowrap; color: var(--muted);">${opt.operator ? escapeHtml(opt.operator) : '—'}</td>
+          <td class="strategy-operator">${opt.operator ? escapeHtml(opt.operator) : '—'}</td>
           <td class="n num">${available ? formatGBP(opt.daily) : '<span class="strategy-na">—</span>'}</td>
           <td class="n num ${available ? 'money' : 'strategy-na'}">
             ${available ? formatGBP(opt.weekly) : '—'}
@@ -694,16 +928,19 @@ function renderCalculator() {
     .map((opt) => {
       const isWin = res.winner && res.winner.id === opt.id;
       const available = opt.weekly != null;
+      const diffVsWin = available && res.winner && !isWin ? opt.weekly - res.winner.weekly : 0;
       return `
-        <div class="strategy-card ${isWin ? 'is-winner' : ''}">
+        <div class="strategy-card ${rowClass(opt, isWin)}" ${expandAttrs(opt, 'button')}>
           <div class="strategy-card-top">
             <div class="strategy-name">
-              <span>${escapeHtml(opt.label)}</span>
+              <span>${strategyLabel(opt.label)}</span>
+              ${chevron(opt)}
               ${isWin ? '<span class="pill pos">Cheapest</span>' : ''}
             </div>
             <div class="strategy-card-price">
               <span class="wk">${available ? formatGBP(opt.weekly) : '—'}</span>
               ${available && res.days > 1 ? `<span class="day">${formatGBP(opt.daily)}/day</span>` : ''}
+              ${!isWin && diffVsWin > 0 ? `<span class="strategy-delta">+${formatGBP(diffVsWin)}</span>` : ''}
             </div>
           </div>
           <div class="${available ? 'strategy-ticket' : 'strategy-na'}" style="margin-top:4px;">${escapeHtml(opt.ticket)}</div>
@@ -714,12 +951,84 @@ function renderCalculator() {
     })
     .join('');
 
+  // Season & Flexi Season callout
+  const seasonEl = $('season-callout');
+  if (seasonEl) {
+    const sc = res.seasonComparison;
+    if (sc) {
+      seasonEl.hidden = false;
+      const badgeHtml = sc.cheaperThanDaily
+        ? `<span class="pill pos">Saves ${formatGBP(sc.savingVsCheapestDaily)} vs daily</span>`
+        : `<span class="pill">Daily tickets cheaper</span>`;
+      const sevenCheaper = sc.cheaperThanDaily && sc.bestSeason?.type === 'sevenDay';
+      const flexiCheaper = sc.cheaperThanDaily && sc.bestSeason?.type === 'flexi';
+      const zoneAddonText =
+        sc.includesLondonZones && sc.londonAddonWeekly > 0
+          ? ` Includes ${formatGBP(sc.londonAddonWeekly)} London Zones add-on.`
+          : '';
+      seasonEl.innerHTML = `
+        <div class="season-callout-head">
+          <div class="season-callout-title">Season &amp; Flexi Season (${escapeHtml(sc.crs)} · ${escapeHtml(sc.operator)})</div>
+          ${badgeHtml}
+        </div>
+        <div class="season-callout-grid">
+          <div class="season-option${sevenCheaper ? ' is-cheaper' : ''}">
+            <div class="season-option-label">${escapeHtml(sc.sevenDay.label)}</div>
+            <div class="season-option-price num">${formatGBP(sc.sevenDay.weekly)} <small>/ wk</small></div>
+            <div class="season-option-meta num">${formatGBP(sc.sevenDay.dailyEquiv)}/day over ${res.days}d</div>
+          </div>
+          <div class="season-option${flexiCheaper ? ' is-cheaper' : ''}">
+            <div class="season-option-label">${escapeHtml(sc.flexi.label)}</div>
+            <div class="season-option-price num">${formatGBP(sc.flexi.weeklyEquiv)} <small>/ ${res.days}d</small></div>
+            <div class="season-option-meta num">${formatGBP(sc.flexi.perDay)}/day · ${formatGBP(sc.flexi.bundle8)} for 8 days</div>
+          </div>
+        </div>
+        <p class="season-callout-note">${escapeHtml(sc.notes)}${escapeHtml(zoneAddonText)}</p>
+      `;
+    } else {
+      seasonEl.hidden = true;
+      seasonEl.innerHTML = '';
+    }
+  }
+
+  // Railcard breakeven callout
+  const rcBreakEl = $('railcard-breakeven');
+  if (rcBreakEl) {
+    const rb = res.railcardBreakeven;
+    if (rb) {
+      rcBreakEl.hidden = false;
+      const dayUnit = rb.tripsToPayBack === 1 ? 'day' : 'days';
+      rcBreakEl.innerHTML = `
+        <div class="railcard-breakeven-copy">
+          <div class="railcard-breakeven-title">${escapeHtml(rb.railcard)} breaks even in ${rb.tripsToPayBack} ${dayUnit}</div>
+          <div class="railcard-breakeven-sub">Saves <span class="num">${formatGBP(rb.savingPerDay)}</span>/day (<span class="num">${formatGBP(rb.savingPerWeek)}</span> for ${escapeHtml(res.input.daysLabel)}) vs Adult (<span class="num">${formatGBP(rb.baselineWeekly)}</span>). Annual card cost <span class="num">${formatGBP(rb.annualCost)}</span>.</div>
+        </div>
+        <div class="railcard-breakeven-stat num">${rb.tripsToPayBack} ${dayUnit}</div>
+      `;
+    } else {
+      rcBreakEl.hidden = true;
+      rcBreakEl.innerHTML = '';
+    }
+  }
+
   // Chart
   renderCalcChart(res);
 
   // Rules & Verification panels
   $('rules-route-tag').textContent = res.route === 'MISMATCH' ? 'Cross-route' : `${res.route} · ${res.fromStn.crs}–${res.toStn.crs}`;
-  $('calc-practical-note').textContent = res.practicalNote;
+  const showMkcBenchmarkLink =
+    res.route === 'WCML' &&
+    (Boolean(res.corridor?.shortStartOverhang) ||
+      (res.winner?.id === 'split' && String(res.options[1]?.route || '').includes('Milton Keynes')));
+  const practicalEl = $('calc-practical-note');
+  const noteParts = [res.practicalNote];
+  if (res.singleLegNote) noteParts.push(res.singleLegNote);
+  const fullPracticalText = noteParts.filter(Boolean).join(' ');
+  if (showMkcBenchmarkLink) {
+    practicalEl.innerHTML = `${escapeHtml(fullPracticalText)} <a href="#benchmark" class="validity-link" data-open-benchmark>MKC–EUS benchmark</a>`;
+  } else {
+    practicalEl.textContent = fullPracticalText;
+  }
 
   const displayRules = res.rules.slice();
   if (displayRules.length < 2) {
@@ -765,7 +1074,10 @@ function renderBenchmark() {
     return `<span class="strategy-na" title="${escapeHtml(note || '')}">—${note ? `<span class="strategy-route">${escapeHtml(note)}</span>` : ''}</span>`;
   };
 
-  $('mkc-baselines-tbody').innerHTML = MKC_BASELINES.map(
+  const baselines = buildMkcBaselines(calcEffectiveFare);
+  const comparisons = buildMkcComparisons(calcEffectiveFare);
+
+  $('mkc-baselines-tbody').innerHTML = baselines.map(
     (b) => `
       <tr>
         <td style="font-weight:500;">${escapeHtml(b.flow)}</td>
@@ -779,7 +1091,7 @@ function renderBenchmark() {
     `
   ).join('');
 
-  const rows = MKC_COMPARISONS.filter((c) => {
+  const rows = comparisons.filter((c) => {
     if (state.mkcBojFilter === 'all') return true;
     if (state.mkcBojFilter === 'barred') return c.bojStatus === 'barred' || c.bojStatus === 'unusable';
     return c.bojStatus === state.mkcBojFilter;
@@ -836,8 +1148,14 @@ function renderBenchmark() {
 // ---------- Render Fares Database View ----------
 function renderFaresDb() {
   const res = evaluateJourney(state.input);
-  $('fares-sub').textContent = `69 verified fares · Effective prices calculated for ${state.input.railcard}, ${state.input.travelWindow}, ${state.input.journeyType}.`;
+  $('fares-sub').textContent = `${res.pricedFares.length} verified fares · Effective prices calculated for ${state.input.railcard}, ${state.input.travelWindow}, ${state.input.journeyType}.`;
   $('fares-rc-sync').value = state.input.railcard;
+  const faresTypeSync = $('fares-type-sync');
+  if (faresTypeSync) {
+    faresTypeSync
+      .querySelectorAll('button')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === state.input.journeyType)));
+  }
 
   const q = state.faresFilter.search.trim().toLowerCase();
   let rows = res.pricedFares.filter((f) => {
@@ -856,10 +1174,20 @@ function renderFaresDb() {
     return state.faresFilter.sortDir === 'asc' ? av - bv : bv - av;
   });
 
+  document.querySelectorAll('.sort-btn[data-sort]').forEach((btn) => {
+    const th = btn.closest('th');
+    if (!th) return;
+    if (btn.dataset.sort === state.faresFilter.sortKey) {
+      th.setAttribute('aria-sort', state.faresFilter.sortDir === 'asc' ? 'ascending' : 'descending');
+    } else {
+      th.setAttribute('aria-sort', 'none');
+    }
+  });
+
   $('fares-count').textContent = `${rows.length} of ${res.pricedFares.length} fares`;
 
   if (rows.length === 0) {
-    $('fares-tbody').innerHTML = `<tr><td colspan="8"><div class="empty-state">No fares match your current search and filter criteria.</div></td></tr>`;
+    $('fares-tbody').innerHTML = `<tr><td colspan="8"><div class="empty-state"><p>No fares match your current search and filter criteria.</p><button type="button" class="btn compact" data-fares-reset style="margin-top:8px;">Reset filters</button></div></td></tr>`;
     return;
   }
 
@@ -898,13 +1226,13 @@ function renderFaresDb() {
 // ---------- Render Stations & Caps View ----------
 function renderStations() {
   const filter = state.stationsRoute;
-  const rows = STATIONS.filter((s) => (filter === 'ALL' ? true : s.route === filter));
+  const rows = STATIONS.filter((s) => (filter === 'ALL' ? true : stationRoutes(s).includes(filter)));
   $('stations-count').textContent = `${rows.length} stations`;
   $('stations-chart-title').textContent =
     filter === 'ALL'
-      ? 'Mon–Sun Contactless weekly cap across WCML, ECML and Zones 1–3'
+      ? 'Mon–Sun Contactless weekly cap across WCML, ECML, MML, BML and TfL Zones 1–6'
       : filter === 'CROSS'
-        ? 'Mon–Sun Contactless weekly cap for London Zones 1–3'
+        ? 'Mon–Sun Contactless weekly cap for TfL Zones 1–6'
         : `Mon–Sun Contactless weekly cap along ${filter}`;
 
   const chartStations = rows.filter((s) => s.paygWeeklyCap != null);
@@ -957,12 +1285,14 @@ function renderStations() {
 
 // ---------- Render TfL Zone Lookup View ----------
 function renderZonesLookup() {
+  if (!isTflZonesLoaded()) return;
+  const allTflStations = getTflStations();
   const { query, zoneGroup, line, limit } = state.zonesLookup;
   const matches = searchTflStations({ query, zoneGroup, line });
   $('zones-count').textContent =
-    matches.length === TFL_STATIONS.length
-      ? `${TFL_STATIONS.length} stations`
-      : `${matches.length} of ${TFL_STATIONS.length} stations`;
+    matches.length === allTflStations.length
+      ? `${allTflStations.length} stations`
+      : `${matches.length} of ${allTflStations.length} stations`;
 
   // Distribution bar chart
   if (state.view === 'zones') {
@@ -982,7 +1312,9 @@ function renderZonesLookup() {
                 ? [4, 5, 6]
                 : zoneGroup === '7+'
                   ? 7
-                  : [0, 1, 2, 3];
+                  : [0, 1, 2, 3, 4, 5, 6];
+
+    const bucketToGroup = ['1', '2', '2/3', '3', '4-6', '4-6', '4-6', '7+'];
 
     window.Charts.bars($('zones-dist-chart'), {
       labels,
@@ -994,6 +1326,20 @@ function renderZonesLookup() {
       xAt: labels.map((_, i) => i),
       format: (v) => `${v} stations`,
       tickFormat: (v) => `${v}`,
+      onSelect: (_datum, idx) => {
+        const targetGroup = bucketToGroup[idx] || 'ALL';
+        state.zonesLookup.zoneGroup = state.zonesLookup.zoneGroup === targetGroup ? 'ALL' : targetGroup;
+        state.zonesLookup.limit = 50;
+        $('zones-group-filter')
+          .querySelectorAll('button')
+          .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.zgroup === state.zonesLookup.zoneGroup)));
+        renderZonesLookup();
+        announceStatus(
+          state.zonesLookup.zoneGroup === 'ALL'
+            ? 'Showing all TfL fare zones.'
+            : `Filtered TfL Zone Lookup to TfL Zone ${state.zonesLookup.zoneGroup}.`
+        );
+      },
     });
   }
 
@@ -1017,13 +1363,16 @@ function renderZonesLookup() {
     .map((s) => {
       const tariff = getZoneTariff(s.zone);
       const mapped = mapTflStationToCalculator(s);
-      const zoneLabel = /tram|outside/i.test(s.zone) ? s.zone : `Zone ${s.zone}`;
-      const pillClass = mapped ? 'pill pos' : 'pill';
-      const actionHtml = mapped
-        ? `<button type="button" class="btn compact" data-use-calc="${escapeHtml(mapped.calcStation)}">${escapeHtml(
-            mapped.actionLabel
-          )}</button>`
-        : `<span class="strategy-na" title="Calculator covers Zones 1–3, WCML, and ECML">Zone ${escapeHtml(s.zone)}</span>`;
+      const nrSelectable = isSelectableNrStation(s);
+      const calcTarget = nrSelectable ? `NR:${s.name}` : mapped ? mapped.calcStation : null;
+      const zoneLabel = /tram|outside/i.test(s.zone) ? s.zone : `TfL Zone ${s.zone}`;
+      const pillClass = calcTarget ? 'pill pos' : 'pill';
+      const actionHtml = calcTarget
+        ? `<div class="zone-use-group">
+            <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}" data-use-target="from" aria-label="Set ${escapeHtml(s.name)} as From station">From</button>
+            <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}" data-use-target="to" aria-label="Set ${escapeHtml(s.name)} as To station">To</button>
+          </div>`
+        : `<span class="strategy-na" title="Calculator covers TfL Zones 1–6, WCML, ECML, MML and BML">Zone ${escapeHtml(s.zone)}</span>`;
 
       return `
         <tr>
@@ -1045,7 +1394,7 @@ function renderZonesLookup() {
 }
 
 // ---------- Inline Station Search Toggle (From & To pickers) ----------
-function setStationSearchMode(which, open) {
+async function setStationSearchMode(which, open, returnFocus = false) {
   const selectEl = $(`in-${which}`);
   const searchEl = $(`search-${which}`);
   const toggleBtn = $(`toggle-search-${which}`);
@@ -1063,35 +1412,57 @@ function setStationSearchMode(which, open) {
     'aria-label',
     open ? `Close ${which} station search` : `Search ${which === 'from' ? 'From' : 'To'} station`
   );
+  searchEl.setAttribute('aria-expanded', String(open));
 
   if (open) {
     searchEl.value = '';
     renderStationSearchResults(which);
     searchEl.focus();
+    if (!isTflZonesLoaded()) {
+      try {
+        await ensureTflZonesLoaded();
+        if (toggleBtn.getAttribute('aria-pressed') === 'true') {
+          renderStationSearchResults(which);
+        }
+      } catch {
+        // Keep core STATIONS search working if TfL dataset fails to load
+      }
+    }
+  } else {
+    searchEl.removeAttribute('aria-activedescendant');
+    if (returnFocus) selectEl.focus();
   }
 }
 
 function renderStationSearchResults(which) {
-  const q = $(`search-${which}`).value.trim();
+  const searchEl = $(`search-${which}`);
+  const q = searchEl.value.trim();
   const container = $(`results-${which}`);
   if (!q) {
-    container.innerHTML = `<div class="quick-zone-empty">Type any WCML, ECML, London NR or Tube station, CRS code, or postcode.</div>`;
+    searchEl.removeAttribute('aria-activedescendant');
+    container.innerHTML = `<div class="quick-zone-empty">Type any WCML, ECML, MML, BML, London NR or Tube station, CRS code, or postcode.</div>`;
     return;
   }
   const matches = searchUnifiedStations(q, 8);
   if (matches.length === 0) {
+    searchEl.removeAttribute('aria-activedescendant');
     container.innerHTML = `<div class="quick-zone-empty">No matching station found for "${escapeHtml(q)}".</div>`;
     return;
   }
   let firstSelectable = true;
+  let activeOptionId = '';
   container.innerHTML = matches
-    .map((m) => {
-      const activeClass = m.calcStation && firstSelectable ? ' is-active' : '';
-      if (m.calcStation && firstSelectable) firstSelectable = false;
+    .map((m, idx) => {
+      const optId = `opt-${which}-${idx}`;
+      const isActive = Boolean(m.calcStation && firstSelectable);
+      if (isActive) {
+        firstSelectable = false;
+        activeOptionId = optId;
+      }
       return `
-        <button type="button" class="quick-zone-item${activeClass}" ${
-          m.calcStation ? `data-pick-station="${escapeHtml(m.calcStation)}"` : 'disabled'
-        }>
+        <button type="button" id="${optId}" role="option" aria-selected="${String(isActive)}" class="quick-zone-item${
+          isActive ? ' is-active' : ''
+        }" ${m.calcStation ? `data-pick-station="${escapeHtml(m.calcStation)}"` : 'disabled aria-disabled="true"'}>
           <span>
             <span class="quick-zone-name">${escapeHtml(m.name)}</span>
             <span class="quick-zone-meta">${escapeHtml(m.meta)}</span>
@@ -1101,11 +1472,14 @@ function renderStationSearchResults(which) {
       `;
     })
     .join('');
+
+  if (activeOptionId) searchEl.setAttribute('aria-activedescendant', activeOptionId);
+  else searchEl.removeAttribute('aria-activedescendant');
 }
 
 function applyStationSearchPick(which, stationName) {
   state.input[which] = stationName;
-  setStationSearchMode(which, false);
+  setStationSearchMode(which, false, true);
   renderCalculator();
 }
 
@@ -1117,6 +1491,26 @@ const VIEW_TITLES = {
   stations: 'Stations and caps',
   zones: 'TfL zone lookup',
 };
+
+async function loadAndRenderZonesView() {
+  if (!isTflZonesLoaded()) {
+    $('zones-count').textContent = 'Loading stations…';
+    $('zones-tbody').innerHTML =
+      '<tr><td colspan="5"><div class="empty-state">Loading TfL station zone directory…</div></td></tr>';
+    try {
+      await ensureTflZonesLoaded();
+    } catch {
+      if (state.view === 'zones') {
+        $('zones-count').textContent = 'Unavailable';
+        $('zones-tbody').innerHTML =
+          '<tr><td colspan="5"><div class="empty-state">Could not load TfL station directory. Please try again.</div></td></tr>';
+      }
+      return;
+    }
+  }
+  populateZonesControlsOnce();
+  if (state.view === 'zones') renderZonesLookup();
+}
 
 function switchView(viewName, closeDrawer = true) {
   state.view = viewName;
@@ -1131,7 +1525,7 @@ function switchView(viewName, closeDrawer = true) {
     else link.removeAttribute('aria-current');
   });
 
-  $('mobile-view-title').textContent = VIEW_TITLES[viewName] || 'Ticket Fares Tapper';
+  $('mobile-view-title').textContent = VIEW_TITLES[viewName] || 'Ticket Tapper Fares';
 
   if (closeDrawer) toggleMobileNav(false);
 
@@ -1139,18 +1533,217 @@ function switchView(viewName, closeDrawer = true) {
   else if (viewName === 'benchmark') renderBenchmark();
   else if (viewName === 'fares') renderFaresDb();
   else if (viewName === 'stations') renderStations();
-  else if (viewName === 'zones') renderZonesLookup();
+  else if (viewName === 'zones') loadAndRenderZonesView();
 }
 
 function toggleMobileNav(open) {
   const sb = $('app-sidebar');
+  const bd = $('sidebar-backdrop');
   const btn = $('menu-open');
-  sb.classList.toggle('open', open);
-  btn.setAttribute('aria-expanded', String(open));
+  const canvas = document.querySelector('.canvas');
+  const wasOpen = sb ? sb.classList.contains('open') : false;
+  if (sb) sb.classList.toggle('open', open);
+  if (bd) bd.classList.toggle('open', open);
+  if (btn) btn.setAttribute('aria-expanded', String(open));
+  if (canvas) canvas.inert = Boolean(open);
+  if (open && !wasOpen) {
+    const target = $('menu-close') || sb?.querySelector('.nav-item');
+    if (target && typeof target.focus === 'function') target.focus();
+  } else if (!open && wasOpen) {
+    if (btn && typeof btn.focus === 'function') btn.focus();
+  }
+}
+
+// ---------- Draggable Sliding Segmented Controls ----------
+function syncSegmentedThumb(container) {
+  if (!container) return;
+  const thumb = container.querySelector('.seg-thumb');
+  const active = container.querySelector('button[aria-pressed="true"]');
+  if (!thumb || !active) return;
+  const w = active.offsetWidth;
+  if (w <= 0) return;
+  thumb.style.width = `${w}px`;
+  thumb.style.transform = `translateX(${active.offsetLeft}px)`;
+}
+
+function initDraggableSegmented(container, onSelect) {
+  if (!container) return;
+  let thumb = container.querySelector('.seg-thumb');
+  if (!thumb) {
+    thumb = document.createElement('span');
+    thumb.className = 'seg-thumb';
+    thumb.setAttribute('aria-hidden', 'true');
+    container.prepend(thumb);
+  }
+  container.classList.add('has-thumb');
+
+  let dragging = false;
+  let activePointerId = null;
+  let lastPickedBtn = null;
+  let suppressNextClick = false;
+
+  const getButtons = () => [...container.querySelectorAll('button')];
+
+  const buttonAtClientX = (clientX) => {
+    const buttons = getButtons();
+    if (buttons.length === 0) return null;
+    let best = buttons[0];
+    let bestDist = Infinity;
+    for (const btn of buttons) {
+      const rect = btn.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right) return btn;
+      const center = rect.left + rect.width / 2;
+      const dist = Math.abs(clientX - center);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = btn;
+      }
+    }
+    return best;
+  };
+
+  const moveThumbToPointer = (clientX, targetBtn) => {
+    const containerRect = container.getBoundingClientRect();
+    const w = targetBtn.offsetWidth;
+    const minX = 3;
+    const maxX = Math.max(minX, containerRect.width - w - 3);
+    const rawX = clientX - containerRect.left - w / 2;
+    const clampedX = Math.min(maxX, Math.max(minX, rawX));
+    thumb.style.width = `${w}px`;
+    thumb.style.transform = `translateX(${clampedX}px)`;
+  };
+
+  container.addEventListener(
+    'click',
+    (e) => {
+      if (!suppressNextClick) return;
+      suppressNextClick = false;
+      e.stopImmediatePropagation();
+    },
+    true
+  );
+
+  container.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const btn = e.target.closest('button') || buttonAtClientX(e.clientX);
+    if (!btn) return;
+    dragging = true;
+    activePointerId = e.pointerId;
+    lastPickedBtn = btn;
+    suppressNextClick = true;
+    container.classList.add('is-dragging');
+    try {
+      container.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture is unsupported
+    }
+    if (btn.getAttribute('aria-pressed') !== 'true') {
+      onSelect(btn);
+    }
+    moveThumbToPointer(e.clientX, btn);
+  });
+
+  container.addEventListener('pointermove', (e) => {
+    if (!dragging || e.pointerId !== activePointerId) return;
+    const btn = buttonAtClientX(e.clientX);
+    if (!btn) return;
+    moveThumbToPointer(e.clientX, btn);
+    if (btn !== lastPickedBtn) {
+      lastPickedBtn = btn;
+      if (btn.getAttribute('aria-pressed') !== 'true') {
+        onSelect(btn);
+      }
+    }
+  });
+
+  const endDrag = (e) => {
+    if (!dragging || (e && e.pointerId !== activePointerId)) return;
+    dragging = false;
+    activePointerId = null;
+    lastPickedBtn = null;
+    container.classList.remove('is-dragging');
+    syncSegmentedThumb(container);
+    setTimeout(() => {
+      suppressNextClick = false;
+    }, 0);
+  };
+
+  container.addEventListener('pointerup', endDrag);
+  container.addEventListener('pointercancel', endDrag);
+
+  container.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const buttons = getButtons();
+    const cur = buttons.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+    if (cur < 0) return;
+    e.preventDefault();
+    const next =
+      e.key === 'ArrowRight'
+        ? (cur + 1) % buttons.length
+        : (cur - 1 + buttons.length) % buttons.length;
+    buttons[next].focus();
+    onSelect(buttons[next]);
+  });
+
+  requestAnimationFrame(() => syncSegmentedThumb(container));
+}
+
+function initSegmentedKeyboard(container) {
+  if (!container) return;
+  container.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+    const buttons = [...container.querySelectorAll('button:not([disabled])')];
+    if (buttons.length === 0) return;
+    const focusedIdx = buttons.indexOf(document.activeElement);
+    const pressedIdx = buttons.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+    const cur = focusedIdx >= 0 ? focusedIdx : pressedIdx >= 0 ? pressedIdx : 0;
+    e.preventDefault();
+    let next = cur;
+    if (e.key === 'ArrowRight') next = (cur + 1) % buttons.length;
+    else if (e.key === 'ArrowLeft') next = (cur - 1 + buttons.length) % buttons.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = buttons.length - 1;
+    buttons[next].focus();
+    buttons[next].click();
+  });
 }
 
 // ---------- Event Listeners ----------
 function bindEvents() {
+  // Click / tap / Enter / Space on a strategy row or card expands its explanation
+  const strategiesPanel = $('strategies-panel');
+  if (strategiesPanel) {
+    const toggleStrategy = (el) => {
+      const id = el.dataset.strategy;
+      const open = !openStrategies.has(id);
+      if (open) openStrategies.add(id);
+      else openStrategies.delete(id);
+      // Keep the table row and the mobile card for this strategy in step
+      strategiesPanel.querySelectorAll('[data-strategy]').forEach((row) => {
+        if (row.dataset.strategy !== id) return;
+        row.classList.toggle('is-open', open);
+        row.setAttribute('aria-expanded', String(open));
+        row.title = open ? 'Hide details' : 'Show details';
+      });
+    };
+
+    strategiesPanel.addEventListener('click', (e) => {
+      const row = e.target.closest('[data-strategy]');
+      if (!row || e.target.closest('a, button, input, select, textarea')) return;
+      // Don't collapse a row while the user is selecting text in it
+      if (String(window.getSelection?.() || '').length) return;
+      toggleStrategy(row);
+    });
+
+    strategiesPanel.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const row = e.target.closest('[data-strategy]');
+      if (!row || row !== e.target) return;
+      e.preventDefault();
+      toggleStrategy(row);
+    });
+  }
+
   // Primary nav
   document.querySelectorAll('.nav-item[data-view]').forEach((el) => {
     el.addEventListener('click', (e) => {
@@ -1160,26 +1753,63 @@ function bindEvents() {
   });
 
   // Mobile nav drawer
-  $('menu-open').addEventListener('click', () => toggleMobileNav(true));
+  $('menu-open').addEventListener('click', () => {
+    const isOpen = $('app-sidebar').classList.contains('open');
+    toggleMobileNav(!isOpen);
+  });
   $('menu-close').addEventListener('click', () => toggleMobileNav(false));
+  const backdrop = $('sidebar-backdrop');
+  if (backdrop) backdrop.addEventListener('click', () => toggleMobileNav(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('app-sidebar').classList.contains('open')) {
+      toggleMobileNav(false);
+    }
+  });
 
-  // Saved routes (localStorage-backed)
-  $('preset-list').addEventListener('click', (e) => {
+  // Saved routes (localStorage-backed) & starter presets
+  $('preset-list').addEventListener('click', async (e) => {
     const removeBtn = e.target.closest('button[data-remove-route]');
     if (removeBtn) {
       const id = removeBtn.dataset.removeRoute;
+      const removed = state.savedRoutes.find((r) => r.id === id);
       state.savedRoutes = state.savedRoutes.filter((r) => r.id !== id);
       persistSavedRoutes();
       renderSavedRoutes();
       syncFavouriteButton();
+      announceStatus(`Removed ${removed ? removed.label : 'route'} from saved routes.`);
+      return;
+    }
+    const starterBtn = e.target.closest('button[data-starter-preset]');
+    if (starterBtn) {
+      const preset = JOURNEY_PRESETS.find((p) => p.id === starterBtn.dataset.starterPreset);
+      if (!preset) return;
+      state.input = { ...preset.input };
+      switchView('calculator');
       return;
     }
     const btn = e.target.closest('button[data-saved-route]');
     if (!btn) return;
     const saved = state.savedRoutes.find((r) => r.id === btn.dataset.savedRoute);
     if (!saved) return;
+    const usesNr =
+      (typeof saved.input.from === 'string' && saved.input.from.startsWith('NR:')) ||
+      (typeof saved.input.to === 'string' && saved.input.to.startsWith('NR:'));
+    if (usesNr && !isTflZonesLoaded()) {
+      try {
+        await ensureTflZonesLoaded();
+      } catch {
+        // Continue with available station data
+      }
+    }
     state.input = { ...saved.input };
     switchView('calculator');
+  });
+
+  $('calc-practical-note').addEventListener('click', (e) => {
+    const link = e.target.closest('a[data-open-benchmark]');
+    if (!link) return;
+    e.preventDefault();
+    switchView('benchmark');
   });
 
   // Calculator inputs
@@ -1204,19 +1834,29 @@ function bindEvents() {
     renderCalculator();
   });
 
+  const selectDaysBtn = (btn) => {
+    if (state.input.daysLabel === btn.dataset.days) return;
+    state.input.daysLabel = btn.dataset.days;
+    renderCalculator();
+  };
   $('in-days').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-days]');
     if (!btn) return;
-    state.input.daysLabel = btn.dataset.days;
-    renderCalculator();
+    selectDaysBtn(btn);
   });
+  initDraggableSegmented($('in-days'), selectDaysBtn);
 
+  const selectTypeBtn = (btn) => {
+    if (state.input.journeyType === btn.dataset.type) return;
+    state.input.journeyType = btn.dataset.type;
+    renderCalculator();
+  };
   $('in-type').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-type]');
     if (!btn) return;
-    state.input.journeyType = btn.dataset.type;
-    renderCalculator();
+    selectTypeBtn(btn);
   });
+  initDraggableSegmented($('in-type'), selectTypeBtn);
 
   $('btn-swap').addEventListener('click', () => {
     setStationSearchMode('from', false);
@@ -1232,8 +1872,8 @@ function bindEvents() {
     const other = which === 'from' ? 'to' : 'from';
     $(`toggle-search-${which}`).addEventListener('click', () => {
       const isOpen = $(`toggle-search-${which}`).getAttribute('aria-pressed') === 'true';
-      if (!isOpen) setStationSearchMode(other, false);
-      setStationSearchMode(which, !isOpen);
+      if (!isOpen) setStationSearchMode(other, false, false);
+      setStationSearchMode(which, !isOpen, isOpen);
     });
 
     $(`search-${which}`).addEventListener('input', () => {
@@ -1241,12 +1881,12 @@ function bindEvents() {
     });
 
     $(`search-${which}`).addEventListener('keydown', (e) => {
+      const searchEl = $(`search-${which}`);
       const container = $(`results-${which}`);
       const items = [...container.querySelectorAll('button[data-pick-station]')];
       if (e.key === 'Escape') {
         e.preventDefault();
-        setStationSearchMode(which, false);
-        $(`in-${which}`).focus();
+        setStationSearchMode(which, false, true);
         return;
       }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -1257,7 +1897,12 @@ function bindEvents() {
           e.key === 'ArrowDown'
             ? (cur + 1 + items.length) % items.length
             : (cur - 1 + items.length) % items.length;
-        items.forEach((el, idx) => el.classList.toggle('is-active', idx === next));
+        items.forEach((el, idx) => {
+          const isNext = idx === next;
+          el.classList.toggle('is-active', isNext);
+          el.setAttribute('aria-selected', String(isNext));
+        });
+        if (items[next].id) searchEl.setAttribute('aria-activedescendant', items[next].id);
         items[next].scrollIntoView({ block: 'nearest' });
         return;
       }
@@ -1274,6 +1919,62 @@ function bindEvents() {
       applyStationSearchPick(which, btn.dataset.pickStation);
     });
   }
+
+  // Dismiss open station search combobox on outside click
+  document.addEventListener('click', (e) => {
+    for (const which of ['from', 'to']) {
+      if ($(`toggle-search-${which}`).getAttribute('aria-pressed') === 'true') {
+        if (!e.target.closest(`.field[data-picker="${which}"]`)) {
+          setStationSearchMode(which, false, false);
+        }
+      }
+    }
+  });
+
+  // Interactive clickable & keyboard-focusable corridor stops
+  const handleCorridorStop = (stopEl) => {
+    const stnKey = stopEl?.dataset?.corStation;
+    if (!stnKey) return;
+    const stn = resolveStation(stnKey);
+    if (!stn) return;
+    const paygInfo = stn.oysterValid
+      ? `Oyster and Contactless valid, weekly cap ${formatGBP(stn.paygWeeklyCap)}`
+      : stn.contactlessValid
+        ? `Contactless only, weekly cap ${formatGBP(stn.paygWeeklyCap)}`
+        : 'Outside TfL Contactless (paper or e-ticket)';
+    if (stnKey === state.input.from || stnKey === state.input.to) {
+      announceStatus(`${stn.name} (${stn.crs}): ${paygInfo}.`);
+      return;
+    }
+    const fromStn = resolveStation(state.input.from);
+    const toStn = resolveStation(state.input.to);
+    const clickedIsLondon = stn.route === 'CROSS' || stn.order === 0;
+    const fromIsLondon = fromStn && (fromStn.route === 'CROSS' || fromStn.order === 0);
+    const toIsLondon = toStn && (toStn.route === 'CROSS' || toStn.order === 0);
+    let target = 'from';
+    if (clickedIsLondon) {
+      target = toIsLondon ? 'to' : fromIsLondon ? 'from' : 'to';
+    } else {
+      target = fromIsLondon && !toIsLondon ? 'to' : 'from';
+    }
+    state.input[target] = stnKey;
+    renderCalculator();
+    announceStatus(`Set ${target === 'from' ? 'From' : 'To'} station to ${stn.name} (${stn.crs}). ${paygInfo}.`);
+  };
+
+  $('corridor-diagram').addEventListener('click', (e) => {
+    const stopEl = e.target.closest('.cor-stop-btn[data-cor-station]');
+    if (!stopEl) return;
+    handleCorridorStop(stopEl);
+  });
+
+  $('corridor-diagram').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const stopEl = e.target.closest('.cor-stop-btn[data-cor-station]');
+    if (!stopEl) return;
+    e.preventDefault();
+    handleCorridorStop(stopEl);
+  });
 
   $('btn-reset-inputs').addEventListener('click', () => {
     state.input = { ...DEFAULT_INPUT };
@@ -1310,6 +2011,11 @@ function bindEvents() {
     btn.dataset.copied = 'true';
     btn.setAttribute('title', feedbackLabel);
     btn.setAttribute('aria-label', feedbackLabel);
+    announceStatus(
+      feedbackLabel === 'Link copied'
+        ? 'Journey link copied to clipboard.'
+        : 'Journey link updated in address bar.'
+    );
     if (copyFeedbackTimer) clearTimeout(copyFeedbackTimer);
     copyFeedbackTimer = setTimeout(() => {
       if (icoCopy) icoCopy.hidden = false;
@@ -1324,7 +2030,9 @@ function bindEvents() {
     const id = routeKey(state.input);
     const existingIdx = state.savedRoutes.findIndex((r) => r.id === id);
     if (existingIdx >= 0) {
+      const removed = state.savedRoutes[existingIdx];
       state.savedRoutes.splice(existingIdx, 1);
+      announceStatus(`Removed ${removed.label} from saved routes.`);
     } else {
       const { label, sub } = formatSavedRouteMeta(state.input);
       state.savedRoutes.unshift({
@@ -1333,6 +2041,7 @@ function bindEvents() {
         sub,
         input: { ...state.input },
       });
+      announceStatus(`Saved ${label} to saved routes.`);
     }
     persistSavedRoutes();
     renderSavedRoutes();
@@ -1340,14 +2049,26 @@ function bindEvents() {
   });
 
   // Chart mode toggle
-  $('chart-mode-toggle').addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-chart-mode]');
-    if (!btn) return;
+  const selectChartModeBtn = (btn) => {
+    if (state.chartMode === btn.dataset.chartMode) return;
     state.chartMode = btn.dataset.chartMode;
     $('chart-mode-toggle')
       .querySelectorAll('button')
       .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.chartMode === state.chartMode)));
+    syncSegmentedThumb($('chart-mode-toggle'));
     renderCalculator();
+  };
+  $('chart-mode-toggle').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-chart-mode]');
+    if (!btn) return;
+    selectChartModeBtn(btn);
+  });
+  initDraggableSegmented($('chart-mode-toggle'), selectChartModeBtn);
+
+  window.addEventListener('resize', () => {
+    syncSegmentedThumb($('in-days'));
+    syncSegmentedThumb($('in-type'));
+    syncSegmentedThumb($('chart-mode-toggle'));
   });
 
   // Benchmark controls
@@ -1365,6 +2086,7 @@ function bindEvents() {
       .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.boj === state.mkcBojFilter)));
     renderBenchmark();
   });
+  initSegmentedKeyboard($('mkc-filter-boj'));
 
   // Fares DB controls
   $('fares-search').addEventListener('input', (e) => {
@@ -1380,6 +2102,19 @@ function bindEvents() {
       .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.route === state.faresFilter.route)));
     renderFaresDb();
   });
+  initSegmentedKeyboard($('fares-route-filter'));
+
+  const faresTypeSync = $('fares-type-sync');
+  if (faresTypeSync) {
+    faresTypeSync.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-type]');
+      if (!btn || state.input.journeyType === btn.dataset.type) return;
+      state.input.journeyType = btn.dataset.type;
+      renderFaresDb();
+    });
+    initSegmentedKeyboard(faresTypeSync);
+  }
+
   $('fares-window-filter').addEventListener('change', (e) => {
     state.faresFilter.window = e.target.value;
     renderFaresDb();
@@ -1387,6 +2122,20 @@ function bindEvents() {
   $('fares-rc-sync').addEventListener('change', (e) => {
     state.input.railcard = e.target.value;
     renderFaresDb();
+  });
+  $('fares-tbody').addEventListener('click', (e) => {
+    const resetBtn = e.target.closest('button[data-fares-reset]');
+    if (!resetBtn) return;
+    state.faresFilter.search = '';
+    state.faresFilter.route = 'ALL';
+    state.faresFilter.window = 'ALL';
+    $('fares-search').value = '';
+    $('fares-window-filter').value = 'ALL';
+    $('fares-route-filter')
+      .querySelectorAll('button')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.route === 'ALL')));
+    renderFaresDb();
+    announceStatus('Fares database filters reset.');
   });
   document.querySelectorAll('.sort-btn[data-sort]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1411,6 +2160,7 @@ function bindEvents() {
       .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.route === state.stationsRoute)));
     renderStations();
   });
+  initSegmentedKeyboard($('stations-route-filter'));
 
   // TfL Zone Lookup controls
   $('zones-search').addEventListener('input', (e) => {
@@ -1429,6 +2179,7 @@ function bindEvents() {
       .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.zgroup === state.zonesLookup.zoneGroup)));
     renderZonesLookup();
   });
+  initSegmentedKeyboard($('zones-group-filter'));
 
   $('zones-line-filter').addEventListener('change', (e) => {
     state.zonesLookup.line = e.target.value;
@@ -1444,13 +2195,14 @@ function bindEvents() {
   $('zones-tbody').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-use-calc]');
     if (!btn) return;
-    state.input.from = btn.dataset.useCalc;
+    const target = btn.dataset.useTarget === 'to' ? 'to' : 'from';
+    state.input[target] = btn.dataset.useCalc;
     switchView('calculator');
   });
 
   // Hash navigation
-  window.addEventListener('hashchange', () => {
-    readUrlState();
+  window.addEventListener('hashchange', async () => {
+    await readUrlState();
     switchView(state.view, false);
   });
 }
@@ -1466,8 +2218,8 @@ function initThemeToggle() {
 
   const syncThemeButtons = () => {
     const isDark = effectiveTheme() === 'dark';
-    const nextAction = isDark ? 'Switch to light mode' : 'Switch to dark mode';
-    const labelText = isDark ? 'Light mode' : 'Dark mode';
+    const nextAction = isDark ? 'Switch to Day service (light mode)' : 'Switch to Night service (dark mode)';
+    const labelText = isDark ? 'Day service' : 'Night service';
     document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
       btn.setAttribute('aria-pressed', String(isDark));
       btn.setAttribute('aria-label', nextAction);
@@ -1513,9 +2265,31 @@ function initThemeToggle() {
   syncThemeButtons();
 }
 
+// ---------- Service Worker Registration ----------
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  const { protocol, hostname } = window.location;
+  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1';
+  if (protocol !== 'https:' && !isLocal) return;
+  const register = () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // Ignore service worker registration errors
+    });
+  };
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register);
+}
+
 // ---------- Boot ----------
+registerServiceWorker();
+const optionsDisclosure = $('calc-options-disclosure');
+if (optionsDisclosure && window.matchMedia && window.matchMedia('(max-width: 960px)').matches) {
+  optionsDisclosure.open = false;
+}
 populateControls();
-readUrlState();
 initThemeToggle();
 bindEvents();
-switchView(state.view, false);
+(async () => {
+  await readUrlState();
+  switchView(state.view, false);
+})();

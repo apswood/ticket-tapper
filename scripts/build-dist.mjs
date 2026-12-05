@@ -1,0 +1,187 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '..');
+const pubDir = path.join(root, 'public');
+const distDir = path.join(root, 'dist');
+
+function sha256Short(bufOrStr) {
+  return crypto.createHash('sha256').update(bufOrStr).digest('hex').slice(0, 8);
+}
+
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function copyDir(src, dest) {
+  fs.mkdirSync(dest, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const srcPath = path.join(src, entry.name);
+    const destPath = path.join(dest, entry.name);
+    if (entry.isDirectory()) {
+      copyDir(srcPath, destPath);
+    } else {
+      fs.copyFileSync(srcPath, destPath);
+    }
+  }
+}
+
+function listAssets(dir, ext) {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isFile() && e.name.endsWith(ext))
+    .map((e) => e.name)
+    .sort();
+}
+
+function addHashToName(filename, hash) {
+  const ext = path.extname(filename);
+  const base = filename.slice(0, -ext.length);
+  return `${base}.${hash}${ext}`;
+}
+
+function rewriteRelativeImports(source, dirName, nameMap) {
+  let out = source;
+  for (const [origName, hashedName] of nameMap.entries()) {
+    // Match './origName' or "./origName?v=..." (both static and dynamic imports)
+    const re = new RegExp(`(['"])(\\.\\/)${escapeRegExp(origName)}(?:\\?v=[^'"\\s]*)?\\1`, 'g');
+    out = out.replace(re, `$1$2${hashedName}$1`);
+
+    // Also match '/dirName/origName' or './dirName/origName' with optional ?v=
+    const rePath = new RegExp(
+      `(['"])(\\.?\\/${escapeRegExp(dirName)}\\/)${escapeRegExp(origName)}(?:\\?v=[^'"\\s]*)?\\1`,
+      'g'
+    );
+    out = out.replace(rePath, `$1$2${hashedName}$1`);
+  }
+  return out;
+}
+
+function rewriteHtmlRefs(html, assetMap) {
+  let out = html;
+  for (const [origRel, hashedRel] of assetMap.entries()) {
+    // origRel is e.g. "js/app.js" or "styles/app.css"
+    const re = new RegExp(
+      `(['"])(\\.?\\/)?${escapeRegExp(origRel)}(?:\\?v=[^'"\\s]*)?\\1`,
+      'g'
+    );
+    out = out.replace(re, (_, quote, prefix = '') => `${quote}${prefix}${hashedRel}${quote}`);
+  }
+  return out;
+}
+
+function build() {
+  if (!fs.existsSync(pubDir)) {
+    throw new Error(`Missing public directory: ${pubDir}`);
+  }
+
+  // 1. Fresh copy of public/ -> dist/
+  fs.rmSync(distDir, { recursive: true, force: true });
+  copyDir(pubDir, distDir);
+
+  const jsDir = path.join(distDir, 'js');
+  const stylesDir = path.join(distDir, 'styles');
+
+  const jsFiles = listAssets(jsDir, '.js').filter((name) => name !== 'sw.js');
+  const cssFiles = listAssets(stylesDir, '.css');
+
+  // Read original sources once
+  const origJsSource = new Map(
+    jsFiles.map((name) => [name, fs.readFileSync(path.join(jsDir, name), 'utf8')])
+  );
+  const origCssSource = new Map(
+    cssFiles.map((name) => [name, fs.readFileSync(path.join(stylesDir, name), 'utf8')])
+  );
+
+  // 2. Iteratively hash & rewrite JS/CSS imports until hashes stabilize
+  let jsNameMap = new Map(jsFiles.map((name) => [name, addHashToName(name, sha256Short(origJsSource.get(name)))]));
+  let cssNameMap = new Map(cssFiles.map((name) => [name, addHashToName(name, sha256Short(origCssSource.get(name)))]));
+
+  let rewrittenJs = new Map();
+  let rewrittenCss = new Map();
+
+  for (let pass = 0; pass < 6; pass++) {
+    let changed = false;
+    const nextJsNameMap = new Map();
+    const nextCssNameMap = new Map();
+
+    for (const name of jsFiles) {
+      const text = rewriteRelativeImports(origJsSource.get(name), 'js', jsNameMap);
+      rewrittenJs.set(name, text);
+      const hashed = addHashToName(name, sha256Short(text));
+      nextJsNameMap.set(name, hashed);
+      if (hashed !== jsNameMap.get(name)) changed = true;
+    }
+
+    for (const name of cssFiles) {
+      const text = rewriteRelativeImports(origCssSource.get(name), 'styles', cssNameMap);
+      rewrittenCss.set(name, text);
+      const hashed = addHashToName(name, sha256Short(text));
+      nextCssNameMap.set(name, hashed);
+      if (hashed !== cssNameMap.get(name)) changed = true;
+    }
+
+    jsNameMap = nextJsNameMap;
+    cssNameMap = nextCssNameMap;
+    if (!changed) break;
+  }
+
+  // Write hashed JS/CSS files and remove unhashed copies in dist/
+  const assetMap = new Map(); // "js/app.js" -> "js/app.<hash>.js"
+  for (const name of jsFiles) {
+    const hashed = jsNameMap.get(name);
+    fs.writeFileSync(path.join(jsDir, hashed), rewrittenJs.get(name), 'utf8');
+    fs.unlinkSync(path.join(jsDir, name));
+    assetMap.set(`js/${name}`, `js/${hashed}`);
+  }
+  for (const name of cssFiles) {
+    const hashed = cssNameMap.get(name);
+    fs.writeFileSync(path.join(stylesDir, hashed), rewrittenCss.get(name), 'utf8');
+    fs.unlinkSync(path.join(stylesDir, name));
+    assetMap.set(`styles/${name}`, `styles/${hashed}`);
+  }
+
+  // 3. Rewrite HTML files in dist/
+  for (const entry of fs.readdirSync(distDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.html')) continue;
+    const htmlPath = path.join(distDir, entry.name);
+    const html = fs.readFileSync(htmlPath, 'utf8');
+    fs.writeFileSync(htmlPath, rewriteHtmlRefs(html, assetMap), 'utf8');
+  }
+
+  // 4. Update precache asset list & cache name in dist/sw.js
+  const swPath = path.join(distDir, 'sw.js');
+  if (fs.existsSync(swPath)) {
+    let sw = fs.readFileSync(swPath, 'utf8');
+    for (const [origRel, hashedRel] of assetMap.entries()) {
+      const re = new RegExp(`(['"])\\/${escapeRegExp(origRel)}(?:\\?v=[^'"\\s]*)?\\1`, 'g');
+      sw = sw.replace(re, `$1/${hashedRel}$1`);
+    }
+    const buildHash = sha256Short([...assetMap.values()].join('|'));
+    sw = sw.replace(
+      /(const\s+CACHE_NAME\s*=\s*['"])([^'"]+)(['"])/,
+      `$1$2-${buildHash}$3`
+    );
+    fs.writeFileSync(swPath, sw, 'utf8');
+  }
+
+  // 5. Append immutable Cache-Control rules for hashed assets in dist/_headers
+  const headersPath = path.join(distDir, '_headers');
+  if (fs.existsSync(headersPath)) {
+    const existing = fs.readFileSync(headersPath, 'utf8').trimEnd();
+    const immutableBlocks = [...assetMap.values()]
+      .sort()
+      .map((hashedRel) => `/${hashedRel}\n  Cache-Control: public, max-age=31536000, immutable`)
+      .join('\n\n');
+    fs.writeFileSync(headersPath, `${existing}\n\n${immutableBlocks}\n`, 'utf8');
+  }
+
+  console.log(`Built dist/ with ${assetMap.size} fingerprinted assets:`);
+  for (const [origRel, hashedRel] of assetMap.entries()) {
+    console.log(`  /${origRel} -> /${hashedRel}`);
+  }
+}
+
+build();

@@ -1,0 +1,24 @@
+{
+  "name": "Ticket Fares Tapper",
+  "short_name": "Fares Tapper",
+  "description": "Compare Direct Rail, Split/Start-Short, Day Travelcard (Z1-6), and Contactless/Oyster PAYG caps across UK rail and London Zones.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#0b132b",
+  "background_color": "#f6f1e7",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

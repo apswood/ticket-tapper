@@ -2,8 +2,49 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const SRC_DIR = process.argv[2] || 'C:\\Users\\apswo\\Downloads\\TfL station data detailed';
-const OUT_FILE = path.resolve(process.cwd(), 'public/js/tfl-zones.js');
+const ROOT_DIR = path.resolve(import.meta.dirname, '..');
+const DEFAULT_SRC_DIR = path.resolve(ROOT_DIR, 'data/tfl-station-data');
+const DEFAULT_OUT_FILE = path.resolve(ROOT_DIR, 'public/js/tfl-zones.js');
+
+function parseCliArgs(argv) {
+  let input = null;
+  let output = null;
+  let help = false;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') {
+      help = true;
+    } else if (arg === '--input' || arg === '-i') {
+      input = argv[++i];
+    } else if (arg.startsWith('--input=')) {
+      input = arg.slice('--input='.length);
+    } else if (arg === '--output' || arg === '-o') {
+      output = argv[++i];
+    } else if (arg.startsWith('--output=')) {
+      output = arg.slice('--output='.length);
+    } else if (!arg.startsWith('-') && !input) {
+      input = arg;
+    }
+  }
+  return { input, output, help };
+}
+
+const cli = parseCliArgs(process.argv.slice(2));
+if (cli.help) {
+  console.log('Usage: node scripts/build-tfl-zones.mjs [--input <dir>] [--output <file>]');
+  console.log('Env vars: TFL_DATA_DIR, TFL_ZONES_OUT');
+  console.log(`Defaults: --input ${DEFAULT_SRC_DIR} --output ${DEFAULT_OUT_FILE}`);
+  process.exit(0);
+}
+
+const SRC_DIR = path.resolve(cli.input || process.env.TFL_DATA_DIR || DEFAULT_SRC_DIR);
+const OUT_FILE = path.resolve(cli.output || process.env.TFL_ZONES_OUT || DEFAULT_OUT_FILE);
+
+if (!fs.existsSync(SRC_DIR)) {
+  console.error(`TfL station data directory not found: ${SRC_DIR}`);
+  console.error('Pass --input <dir> or set TFL_DATA_DIR to the directory containing Platforms.csv, PlatformServices.csv, StationPoints.csv, Stations.csv, FeedInfo.csv, and London stations.csv.');
+  process.exit(1);
+}
 
 function parseCsv(text) {
   const rows = [];
@@ -94,12 +135,14 @@ const TUBE_LINES = new Set([
 // TfL Stations.csv hubs with on-site National Rail services lacking a national-rail row in PlatformServices.csv
 const EXTRA_NR_TFL_IDS = new Set(['HUBWAT', 'HUBLEW', '940GZZDLSIT']);
 
-// WCML/ECML stations already modelled directly in public/js/data.js STATIONS
+// WCML/ECML/MML/BML stations already modelled directly in public/js/data.js STATIONS
 const MAIN_DATA_EXCLUDED_NORM = new Set([
   'euston',
   'kings cross st pancras',
   'moorgate',
   'finsbury park',
+  'victoria',
+  'london bridge',
 ]);
 
 // London stations.csv names that duplicate an entry already in TfL Stations.csv under another name
@@ -306,7 +349,7 @@ const z13NrExclMain = z13Nr.filter((s) => !MAIN_DATA_EXCLUDED_NORM.has(s.normKey
 const z13NrMissingCoords = z13Nr.filter((s) => s.lat == null || s.lon == null);
 
 console.log(`Merged ${merged.length} stations (${tflRows.length} from TfL Stations.csv, feed ${feedInfo.FeedStartDate || 'Oct 2026'})`);
-console.log(`Tube stations: ${tubeStations.length} | Total NR: ${merged.filter((s) => s.isNr).length} | Z1-3 NR: ${z13Nr.length} (${z13NrExclMain.length} excl. WCML/ECML STATIONS) | Missing coords: ${z13NrMissingCoords.length}`);
+console.log(`Tube stations: ${tubeStations.length} | Total NR: ${merged.filter((s) => s.isNr).length} | Z1-3 NR: ${z13Nr.length} (${z13NrExclMain.length} excl. main-line STATIONS) | Missing coords: ${z13NrMissingCoords.length}`);
 console.log('Top zones:', [...byZone.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12));
 
 const verifyNames = ['Putney', 'Wandsworth Town', 'Clapham Junction', 'Earlsfield', 'Balham', 'Wimbledon', 'Vauxhall', 'Stratford'];
@@ -347,5 +390,6 @@ export const TFL_STATIONS = RAW_TFL_STATIONS.map(([name, zone, lines, postcode, 
 }));
 `;
 
+fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
 fs.writeFileSync(OUT_FILE, output, 'utf8');
 console.log(`Wrote ${OUT_FILE} (${(output.length / 1024).toFixed(1)} KiB)`);

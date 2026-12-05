@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Station not found (404) | Ticket Tapper Fares</title>
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0b132b">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preload" href="/fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face {
+      font-family: "Schibsted Grotesk";
+      src: url("/fonts/SchibstedGrotesk-wght.woff2") format("woff2-variations"),
+           url("/fonts/SchibstedGrotesk-wght.woff2") format("woff2");
+      font-weight: 400 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      color-scheme: light dark;
+      --ground: #f6f1e7;
+      --surface: #ffffff;
+      --border: #e4dccb;
+      --ink: #26292b;
+      --muted: #4b5256;
+      --accent: #1f5f7a;
+      --accent-hover: #174a60;
+      --accent-ink: #ffffff;
+      --focus: #9a3b00;
+      --navy: #0b132b;
+      --navy-ink: #c9cfdb;
+      --nse-blue: #0a3fb8;
+      --nse-red: #d4251f;
+      --board-bg: #101214;
+      --board-ink: #ffb000;
+      --shadow: 0 12px 24px -4px rgba(11, 19, 43, 0.1), 0 2px 6px rgba(11, 19, 43, 0.06);
+      --font-head: "Schibsted Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --font-body: Seravek, "Gill Sans Nova", Ubuntu, Calibri, "Segoe UI", Candara, sans-serif;
+      --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ground: #12181d;
+        --surface: #182027;
+        --border: #27333d;
+        --ink: #e9e6df;
+        --muted: #aab3ba;
+        --accent: #7fb8d1;
+        --accent-hover: #97cae0;
+        --accent-ink: #0f1519;
+        --focus: #ffb070;
+        --navy: #091024;
+        --shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      padding: clamp(16px, 4vw, 40px);
+      background: var(--ground);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 1rem;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 24px;
+      background: var(--navy);
+      color: #ffffff;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      flex: 0 0 auto;
+    }
+
+    .brand-text {
+      width: max-content;
+      max-width: 100%;
+    }
+
+    .brand-name {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      width: 100%;
+      font-family: var(--font-head);
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      line-height: 1.05;
+    }
+
+    .brand-primary {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      width: 100%;
+      color: #ffffff;
+    }
+
+    .brand-sub-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 0;
+      width: 100%;
+    }
+
+    .brand-sub-row::after {
+      content: "";
+      flex: 1;
+      height: 2px;
+      border-radius: 0 1px 1px 0;
+      background: linear-gradient(90deg, var(--nse-blue) 0%, var(--nse-blue) 65%, rgba(10, 63, 184, 0.45) 100%);
+    }
+
+    .brand-sub {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 11px 2px 7px;
+      background: var(--nse-red);
+      color: #ffffff;
+      font-family: var(--font-head);
+      font-size: 0.63rem;
+      font-weight: 500;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      line-height: 1.3;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+    }
+
+    .brand-scope {
+      font-size: 0.76rem;
+      color: var(--navy-ink);
+      margin-top: 5px;
+      white-space: nowrap;
+    }
+
+    .brand-scope-line {
+      display: block;
+    }
+
+    .board-code {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--board-bg);
+      color: var(--board-ink);
+      border: 1px solid rgba(255, 176, 0, 0.28);
+      white-space: nowrap;
+    }
+
+    .livery {
+      height: 6px;
+      background: linear-gradient(
+        to bottom,
+        var(--nse-blue) 0 42%,
+        #ffffff 42% 58%,
+        var(--nse-red) 58% 100%
+      );
+    }
+
+    .body {
+      padding: 28px 24px 30px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-family: var(--font-head);
+      font-size: clamp(1.55rem, 1.2rem + 1.4vw, 2rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+
+    p {
+      margin: 0 0 24px;
+      color: var(--muted);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 0 18px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-family: var(--font-head);
+      font-size: 0.94rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color 160ms ease;
+    }
+
+    .btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 3px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .btn {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="banner">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="0.5" y="0.5" width="31" height="31" rx="8" fill="#0b132b" stroke="#ffffff" stroke-opacity="0.16"/>
+          <path d="M4 15.5h11.5l5-7.5H28" stroke="#0a3fb8" stroke-width="3.4" stroke-linejoin="round"/>
+          <path d="M4 19.5h13.6l5-7.5H28" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M4 23.5h15.7l5-7.5H28" stroke="#d4251f" stroke-width="3.4" stroke-linejoin="round"/>
+        </svg>
+        <div class="brand-text">
+          <div class="brand-name"><span class="brand-primary"><span>Ticket</span> <span>Tapper</span></span><span class="brand-sub-row"><span class="brand-sub">Fares</span></span></div>
+          <div class="brand-scope"><span class="brand-scope-line">WCML · ECML · MML</span><span class="brand-scope-line">TL · BML · TfL Z1–6</span></div>
+        </div>
+      </div>
+      <span class="board-code" aria-hidden="true">ERR 404</span>
+    </div>
+    <div class="livery" aria-hidden="true"></div>
+    <div class="body">
+      <h1>Station not found (404)</h1>
+      <p>The page you requested is not on this line. Return to the fare comparison desk to plan your journey across WCML, ECML, and London Zones 1-3.</p>
+      <a class="btn" href="/">Return to fare calculator</a>
+    </div>
+  </main>
+</body>
+</html>

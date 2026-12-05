@@ -13,22 +13,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify:
-    name: Verify tests and site hygiene
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Run fare engine unit tests
-        run: npm test
-      - name: Run static site hygiene checks
-        run: npm run check
+  ci:
+    name: CI checks
+    uses: ./.github/workflows/ci.yml
 
   deploy:
     name: Deploy to Cloudflare Workers
-    needs: verify
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

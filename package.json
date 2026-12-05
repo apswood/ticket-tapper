@@ -3,10 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Ticket Fares Tapper: standalone UK rail fare calculator and commuter ticket comparison desk (WCML, ECML, and London Zones 1-3) for Cloudflare Workers Static Assets.",
+  "description": "Ticket Tapper Fares: standalone UK rail fare calculator and commuter ticket comparison desk (WCML, ECML, MML, Thameslink, BML, and London Zones 1-6) for Cloudflare Workers Static Assets.",
   "scripts": {
     "test": "node --test tests/engine.test.mjs",
     "check": "node scripts/check-site.mjs",
+    "build": "node scripts/build-dist.mjs",
+    "build:zones": "node scripts/build-tfl-zones.mjs",
     "dev": "npx wrangler dev",
     "deploy:dry-run": "npx wrangler deploy --dry-run",
     "deploy": "npx wrangler deploy"

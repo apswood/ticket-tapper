@@ -3,27 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ticket Fares Tapper | UK Rail Fare Comparison Desk (WCML, ECML &amp; London Zones 1–3)</title>
-  <meta name="description" content="Compare Direct Rail, Split/Start-Short, Day Travelcard (Z1-6), and Contactless/Oyster PAYG caps across WCML, ECML, and London Zones 1–3 cross-London routes.">
+  <title>Ticket Tapper Fares | UK Rail Fare Comparison Desk (WCML, ECML, MML, Thameslink, BML &amp; TfL Zones 1–6)</title>
+  <meta name="description" content="Compare Direct Rail, Split/Start-Short, Day Travelcard (Z1-6), Season/Flexi, and Contactless/Oyster PAYG caps across WCML, ECML, Midland Main Line, Thameslink, Brighton Main Line and TfL Zones 1–6 cross-London routes.">
   <meta name="author" content="Andrew Wood">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#0b132b">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="canonical" href="https://fares.apswood.uk/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Ticket Fares Tapper | UK Rail Fare Comparison Desk">
-  <meta property="og:description" content="Compare Direct Rail, Split/Start-Short, Day Travelcard (Z1-6), and Contactless/Oyster PAYG caps across WCML, ECML, and London Zones 1–3.">
+  <meta property="og:title" content="Ticket Tapper Fares | UK Rail Fare Comparison Desk">
+  <meta property="og:description" content="Compare Direct Rail, Split/Start-Short, Day Travelcard (Z1-6), Season/Flexi, and Contactless/Oyster PAYG caps across WCML, ECML, MML, Thameslink, BML and TfL Zones 1–6.">
   <meta property="og:url" content="https://fares.apswood.uk/">
-  <meta property="og:site_name" content="Ticket Fares Tapper">
+  <meta property="og:image" content="https://fares.apswood.uk/og-image.png">
+  <meta property="og:site_name" content="Ticket Tapper Fares">
   <meta property="og:locale" content="en_GB">
-  <script>
-  (function(){try{var t=localStorage.getItem('ticket-tapper-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}})();
-  </script>
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Ticket Fares Tapper | UK Rail Fare Comparison Desk">
+  <meta name="twitter:description" content="Compare Direct Rail, Split/Start-Short, Day Travelcard (Z1-6), Season/Flexi, and Contactless/Oyster PAYG caps across WCML, ECML, MML, Thameslink, BML and TfL Zones 1-6.">
+  <meta name="twitter:image" content="https://fares.apswood.uk/og-image.png">
+  <script src="./js/theme-init.js"></script>
   <link rel="preload" href="./fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles/app.css?v=9">
-  <link rel="stylesheet" href="./styles/br.css?v=9">
+  <link rel="stylesheet" href="./styles/app.css?v=17">
+  <link rel="stylesheet" href="./styles/br.css?v=16">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="mobile-bar">
     <div class="mobile-bar-left">
       <button type="button" class="btn ghost" id="menu-open" aria-label="Open navigation menu" aria-expanded="false" aria-controls="app-sidebar">
@@ -49,9 +55,11 @@
           <path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/>
         </svg>
       </button>
-      <span class="stamp">Nov 2026</span>
+      <span class="stamp" id="mobile-stamp"></span>
     </div>
   </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
 
   <div class="app">
     <aside class="sidebar" id="app-sidebar" aria-label="Primary navigation">
@@ -64,8 +72,8 @@
         <path d="M4 23.5h15.7l5-7.5H28" stroke="#d4251f" stroke-width="3.4" stroke-linejoin="round"/>
       </svg>
           <div class="brand-text">
-            <div class="brand-name"><span class="brand-primary">Ticket Fares</span><br aria-hidden="true"><span class="brand-tapper">Tapper</span></div>
-            <div class="brand-scope">WCML · ECML · Zones 1–3</div>
+            <div class="brand-name"><span class="brand-primary"><span>Ticket</span> <span>Tapper</span></span><span class="brand-sub-row"><span class="brand-sub">Fares</span></span></div>
+            <div class="brand-scope"><span class="brand-scope-line">WCML · ECML · MML</span><span class="brand-scope-line">TL · BML · TfL Z1–6</span></div>
           </div>
         </div>
         <button type="button" class="btn ghost sidebar-close" id="menu-close" aria-label="Close navigation menu">Close</button>
@@ -79,12 +87,6 @@
             <path d="M5 5h6M5 8.5h2M9 8.5h2M5 11h2M9 11h2"/>
           </svg>
           <span>Fare calculator</span>
-        </a>
-        <a href="#benchmark" class="nav-item" data-view="benchmark">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M2.5 12.5h11M4 10V6.5M8 10V3.5M12 10V5.5"/>
-          </svg>
-          <span>MKC–EUS benchmark</span>
         </a>
         <a href="#fares" class="nav-item" data-view="fares">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -123,9 +125,8 @@
           </svg>
           <span class="theme-toggle-label">Night service</span>
         </button>
-        <p class="desk-note">A comparison desk, not a ticket office. Buy tickets from the train company, National Rail or TfL.</p>
-        <div class="stamp">Dataset: BRFares &amp; TfL (2026)</div>
-        <div class="stamp">659 TfL &amp; NR stations · 69 fares</div>
+        <p class="desk-note">Comparison desk only. Buy tickets from your TOC, National Rail or TfL.</p>
+        <div class="stamp" id="sidebar-stamp">BRFares &amp; TfL 2026 · 659 stations</div>
         <div class="provenance">
           <span>Built by <a href="https://www.apswood.uk/">Andrew Wood</a></span>
           <span aria-hidden="true">·</span>
@@ -134,7 +135,7 @@
       </div>
     </aside>
 
-    <main class="canvas">
+    <main class="canvas" id="main-content" tabindex="-1">
       <!-- ==================== VIEW 1: CALCULATOR ==================== -->
       <section class="view" id="view-calculator" data-view-panel="calculator">
         <div class="title-row">
@@ -162,6 +163,17 @@
           </div>
         </div>
 
+        <div class="mobile-verdict-bar" id="mobile-verdict-bar" role="region" aria-label="Cheapest fare summary">
+          <div class="mv-main">
+            <div class="mv-top">
+              <span class="mv-strategy" id="mv-strategy">Cheapest option</span>
+              <span class="mv-cost num" id="mv-cost">-</span>
+            </div>
+            <div class="mv-sub" id="mv-sub">-</div>
+          </div>
+          <a class="mv-jump" href="#strategies-panel">Jump to breakdown</a>
+        </div>
+
         <div class="calc-layout">
           <!-- Left column: Journey Inputs + Official Verification links (balanced with right stack) -->
           <div class="calc-left-col">
@@ -179,7 +191,7 @@
                   </div>
                   <div class="station-picker-row">
                     <select id="in-from" class="input"></select>
-                    <input type="search" id="search-from" class="input" placeholder="Search WCML, ECML, NR, Tube or postcode…" autocomplete="off" hidden aria-label="Search From station">
+                    <input type="search" id="search-from" class="input" placeholder="Search any line, NR, Tube or postcode…" autocomplete="off" hidden aria-label="Search From station" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="results-from">
                     <button type="button" class="btn icon-btn" id="toggle-search-from" aria-label="Search From station" aria-pressed="false" title="Search station or TfL zone">
                       <svg class="ico-search" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <circle cx="7" cy="7" r="4.5"/>
@@ -191,7 +203,7 @@
                     </button>
                   </div>
                   <div class="quick-zone-box" id="results-box-from" hidden>
-                    <div class="quick-zone-results" id="results-from"></div>
+                    <div class="quick-zone-results" id="results-from" role="listbox" aria-label="From station search results"></div>
                   </div>
                 </div>
 
@@ -199,7 +211,7 @@
                   <label for="in-to">To station</label>
                   <div class="station-picker-row">
                     <select id="in-to" class="input"></select>
-                    <input type="search" id="search-to" class="input" placeholder="Search WCML, ECML, NR, Tube or postcode…" autocomplete="off" hidden aria-label="Search To station">
+                    <input type="search" id="search-to" class="input" placeholder="Search any line, NR, Tube or postcode…" autocomplete="off" hidden aria-label="Search To station" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="results-to">
                     <button type="button" class="btn icon-btn" id="toggle-search-to" aria-label="Search To station" aria-pressed="false" title="Search station or TfL zone">
                       <svg class="ico-search" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <circle cx="7" cy="7" r="4.5"/>
@@ -211,45 +223,66 @@
                     </button>
                   </div>
                   <div class="quick-zone-box" id="results-box-to" hidden>
-                    <div class="quick-zone-results" id="results-to"></div>
+                    <div class="quick-zone-results" id="results-to" role="listbox" aria-label="To station search results"></div>
                   </div>
                 </div>
               </div>
 
-              <div class="field">
-                <label for="in-railcard">Railcard</label>
-                <select id="in-railcard" class="input"></select>
-              </div>
+              <details class="calc-options-disclosure" id="calc-options-disclosure" open>
+                <summary class="calc-options-summary">
+                  <span class="calc-options-summary-head">
+                    <span class="calc-options-title">Journey options</span>
+                    <span class="options-summary-pills" id="options-summary-pills"></span>
+                  </span>
+                  <svg class="options-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3.5 5.25L7 8.75l3.5-3.5"/>
+                  </svg>
+                </summary>
+                <div class="calc-options-body">
+                  <div class="field">
+                    <label for="in-railcard">Railcard</label>
+                    <select id="in-railcard" class="input"></select>
+                  </div>
+
+                  <div class="field">
+                    <label for="in-window">Travel window</label>
+                    <select id="in-window" class="input"></select>
+                  </div>
+
+                  <div class="field">
+                    <label for="in-zones">London Zones 1–6 travel</label>
+                    <select id="in-zones" class="input"></select>
+                    <span class="hint" id="zones-hint"></span>
+                  </div>
+                </div>
+              </details>
 
               <div class="field">
-                <label for="in-window">Travel window</label>
-                <select id="in-window" class="input"></select>
-              </div>
-
-              <div class="field">
-                <label for="in-zones">London Zones 1–6 travel</label>
-                <select id="in-zones" class="input"></select>
-                <span class="hint" id="zones-hint"></span>
-              </div>
-
-              <div class="field">
-                <label id="days-label">Days this week (Mon–Sun)</label>
-                <div class="segmented full-row" id="in-days" role="group" aria-labelledby="days-label"></div>
+                <div class="field-head">
+                  <label id="days-label">Days this week</label>
+                  <span class="field-value-badge" id="days-value-badge">Mon–Sun</span>
+                </div>
+                <div class="segmented full-row is-draggable" id="in-days" data-draggable-seg="days" role="group" aria-labelledby="days-label"></div>
               </div>
 
               <div class="field">
                 <label id="type-label">Journey type</label>
-                <div class="segmented full-row" id="in-type" role="group" aria-labelledby="type-label"></div>
+                <div class="segmented full-row is-draggable" id="in-type" data-draggable-seg="type" role="group" aria-labelledby="type-label"></div>
               </div>
             </section>
 
-            <section class="panel rules-mini-panel" aria-label="Active fare rules">
-              <header>
-                <h2>Active fare rules</h2>
-                <span class="meta" id="rules-route-tag">WCML</span>
-              </header>
+            <details class="panel rules-mini-panel rules-disclosure" aria-label="Active fare rules">
+              <summary class="rules-summary">
+                <span class="rules-summary-title">Active fare rules</span>
+                <span class="rules-summary-right">
+                  <span class="meta" id="rules-route-tag">WCML</span>
+                  <svg class="rules-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3.5 5.25L7 8.75l3.5-3.5"/>
+                  </svg>
+                </span>
+              </summary>
               <div class="rule-list" id="calc-rules-list"></div>
-            </section>
+            </details>
           </div>
 
           <!-- Right results workspace -->
@@ -291,13 +324,20 @@
             </section>
 
             <!-- All 4 strategies compared -->
-            <section class="panel" aria-label="All four strategies compared">
+            <section class="panel" id="strategies-panel" aria-label="All four strategies compared">
               <header>
                 <h2>All four strategies compared</h2>
                 <span class="meta" id="strategies-meta">-</span>
               </header>
-              <div class="table-wrap strategy-desktop-wrap">
+              <div class="strategy-desktop-wrap">
                 <table class="strategy-table">
+                  <colgroup>
+                    <col class="col-strategy">
+                    <col class="col-ticket">
+                    <col class="col-operator">
+                    <col class="col-daily">
+                    <col class="col-total">
+                  </colgroup>
                   <thead>
                     <tr>
                       <th>Strategy</th>
@@ -312,6 +352,9 @@
               </div>
               <div class="strategy-mobile-list" id="strategies-mobile"></div>
             </section>
+
+            <section class="season-callout" id="season-callout" aria-label="Season and Flexi Season comparison" hidden></section>
+            <section class="railcard-breakeven" id="railcard-breakeven" aria-label="Railcard breakeven estimate" hidden></section>
           </div>
         </div>
 
@@ -320,7 +363,7 @@
           <section class="panel chart-panel" aria-label="Cost comparison chart">
             <header>
               <h2 id="chart-panel-title">Cost by strategy</h2>
-              <div class="segmented" id="chart-mode-toggle" role="group" aria-label="Chart view">
+              <div class="segmented is-draggable" id="chart-mode-toggle" data-draggable-seg="chart" role="group" aria-label="Chart view">
                 <button type="button" data-chart-mode="strategies" aria-pressed="true">Strategies</button>
                 <button type="button" data-chart-mode="weekly" aria-pressed="false">1–5 days cap</button>
               </div>
@@ -417,17 +460,24 @@
           <div>
             <p class="eyebrow">Fares ledger</p>
             <h1>Fares database</h1>
-            <p class="sub" id="fares-sub">69 verified fares recalculated live for your selected railcard and travel window.</p>
+            <p class="sub" id="fares-sub">Verified fares recalculated live for your selected railcard and travel window.</p>
           </div>
         </div>
 
         <section class="panel">
-          <div class="filter-bar" style="margin-bottom: 14px;">
+          <div class="filter-bar">
             <input type="search" id="fares-search" class="input filter-search" placeholder="Search station, ticket, operator…">
             <div class="segmented" id="fares-route-filter" role="group" aria-label="Route filter">
               <button type="button" data-route="ALL" aria-pressed="true">All routes</button>
               <button type="button" data-route="WCML" aria-pressed="false">WCML</button>
               <button type="button" data-route="ECML" aria-pressed="false">ECML</button>
+              <button type="button" data-route="MML" aria-pressed="false">MML</button>
+              <button type="button" data-route="BML" aria-pressed="false">BML</button>
+              <button type="button" data-route="TL" aria-pressed="false">Thameslink</button>
+            </div>
+            <div class="segmented" id="fares-type-sync" role="group" aria-label="Journey type">
+              <button type="button" data-type="Return (Same Day)" aria-pressed="true">Return</button>
+              <button type="button" data-type="Single (One-Way)" aria-pressed="false">Single</button>
             </div>
             <select id="fares-window-filter" class="input filter-select" aria-label="Filter by fare window">
               <option value="ALL">All ticket windows</option>
@@ -438,7 +488,7 @@
             </select>
             <select id="fares-rc-sync" class="input filter-select" aria-label="Pricing railcard"></select>
             <span class="spacer"></span>
-            <span class="meta num" id="fares-count">69 fares</span>
+            <span class="meta num" id="fares-count"></span>
           </div>
 
           <div class="table-wrap">
@@ -467,13 +517,15 @@
           <div>
             <p class="eyebrow">Station guide</p>
             <h1>Stations and PAYG caps</h1>
-            <p class="sub">31 stations across WCML, ECML, and London Zones 1–3 with Oyster boundaries (Watford Junction, Potters Bar) and Contactless boundaries (Bletchley, Hitchin).</p>
+            <p class="sub" id="stations-sub">54 stations across WCML, ECML, MML, BML and TfL Zones 1–6 with Oyster boundaries (Watford Junction, Potters Bar, Radlett, Gatwick Airport) and Contactless boundaries (Bletchley, Hitchin, Harlington, Gatwick Airport).</p>
           </div>
           <div class="segmented" id="stations-route-filter" role="group" aria-label="Filter corridor">
             <button type="button" data-route="WCML" aria-pressed="true">WCML</button>
             <button type="button" data-route="ECML" aria-pressed="false">ECML</button>
-            <button type="button" data-route="CROSS" aria-pressed="false">Zones 1–3</button>
-            <button type="button" data-route="ALL" aria-pressed="false">All 31</button>
+            <button type="button" data-route="MML" aria-pressed="false">MML</button>
+            <button type="button" data-route="BML" aria-pressed="false">BML</button>
+            <button type="button" data-route="CROSS" aria-pressed="false">TfL Zones 1–6</button>
+            <button type="button" data-route="ALL" aria-pressed="false" id="stations-all-btn">All 54</button>
           </div>
         </div>
 
@@ -521,7 +573,7 @@
             <p class="sub" id="zones-lookup-sub">Search 659 London Underground, Overground, Elizabeth line, DLR, Tram and National Rail stations by name, line or postcode.</p>
           </div>
           <div class="title-actions">
-            <span class="stamp" id="zones-feed-stamp">TfL feed 2026-10-20</span>
+            <span class="stamp" id="zones-feed-stamp">TfL feed</span>
           </div>
         </div>
 
@@ -534,7 +586,7 @@
         </section>
 
         <section class="panel" aria-label="TfL station zone directory">
-          <div class="filter-bar" style="margin-bottom: 14px;">
+          <div class="filter-bar">
             <input type="search" id="zones-search" class="input filter-search" placeholder="Station, line or postcode (e.g. East Putney, SW15)…">
             <div class="segmented" id="zones-group-filter" role="group" aria-label="Filter by fare zone">
               <button type="button" data-zgroup="ALL" aria-pressed="true">All</button>
@@ -574,7 +626,9 @@
     </main>
   </div>
 
-  <script src="./js/charts.js?v=8"></script>
-  <script type="module" src="./js/app.js?v=9"></script>
+  <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="./js/charts.js?v=12" defer></script>
+  <script type="module" src="./js/app.js?v=15"></script>
 </body>
 </html>
