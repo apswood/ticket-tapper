@@ -1,4 +1,24 @@
-/* Ticket Tapper: product layout and domain components */
+/* Ticket Tapper Fares: product layout and domain components */
+
+/* ---------- Mobile above-the-fold verdict bar ---------- */
+.mobile-verdict-bar {
+  display: none;
+}
+
+/* ---------- Collapsible secondary inputs (flat on desktop) ---------- */
+.calc-options-disclosure {
+  display: block;
+}
+
+.calc-options-summary {
+  display: none;
+}
+
+.calc-options-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 
 /* ---------- Calculator workspace ---------- */
 .calc-layout {
@@ -16,10 +36,82 @@
   min-width: 0;
 }
 
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field-value-badge {
+  font-family: var(--font-head);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-wash);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  letter-spacing: 0.01em;
+}
+
+/* Collapsible active fare rules disclosure */
+.rules-disclosure {
+  padding: 0;
+  overflow: hidden;
+}
+
+.rules-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px var(--card-pad);
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--t-quick) var(--ease-out);
+}
+
+.rules-summary::-webkit-details-marker {
+  display: none;
+}
+
+.rules-summary:hover {
+  background: var(--paper);
+}
+
+.rules-summary-title {
+  font-family: var(--font-head);
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.rules-summary-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.rules-chevron {
+  transition: transform 200ms var(--ease-drawer);
+}
+
+.rules-disclosure[open] .rules-chevron {
+  transform: rotate(180deg);
+}
+
+.rules-disclosure .rule-list {
+  padding: 0 var(--card-pad) var(--card-pad);
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+}
+
 .calc-inputs {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .calc-inputs > header { margin-bottom: 0; }
@@ -96,11 +188,36 @@
 }
 
 /* Saved routes sidebar list */
-.saved-routes-empty {
+.saved-routes-empty,
+.saved-routes-hint {
   padding: 6px 14px;
   font-size: var(--fs-small);
   line-height: 1.45;
   color: var(--navy-muted);
+}
+
+.preset-btn.is-starter .preset-title {
+  color: var(--navy-ink);
+}
+
+.preset-btn.is-starter:hover .preset-title,
+.preset-btn.is-starter[aria-pressed="true"] .preset-title {
+  color: #fff;
+}
+
+.preset-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--navy-3);
+  color: var(--navy-muted);
+  font-family: var(--font-head);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
 }
 
 .saved-route-row {
@@ -148,8 +265,21 @@
   .saved-route-remove { opacity: 1; }
 }
 
-/* Inline search picker */
+/* Floating accessible station search combobox */
+.field[data-picker] {
+  position: relative;
+}
+
+.field[data-picker]:focus-within {
+  z-index: 45;
+}
+
 .quick-zone-box {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
@@ -184,7 +314,8 @@
 }
 
 .quick-zone-item:hover:not(:disabled),
-.quick-zone-item.is-active { background: var(--accent-wash); }
+.quick-zone-item.is-active,
+.quick-zone-item[aria-selected="true"] { background: var(--accent-wash); }
 
 .quick-zone-item:disabled { cursor: default; opacity: 0.78; }
 
@@ -450,6 +581,34 @@
 
 .corridor-svg .cor-stop:hover circle { transform: scale(1.35); }
 
+.corridor-svg .cor-stop-btn {
+  cursor: pointer;
+  outline: none;
+}
+
+.corridor-svg .cor-stop-btn:hover circle {
+  transform: scale(1.42);
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.corridor-svg .cor-stop-btn:hover .cor-crs {
+  fill: var(--ink);
+  font-weight: 600;
+}
+
+.corridor-svg .cor-stop-btn:focus-visible circle {
+  transform: scale(1.45);
+  stroke: var(--focus);
+  stroke-width: 3.2;
+  filter: drop-shadow(0 0 3px var(--focus));
+}
+
+.corridor-svg .cor-stop-btn:focus-visible .cor-crs {
+  fill: var(--ink);
+  font-weight: 700;
+}
+
 .corridor-svg .cor-crs {
   font-family: var(--font-head);
   font-size: 11px;
@@ -465,12 +624,128 @@
 }
 
 /* ---------- Strategy comparison ---------- */
+/* Fixed layout + wrapping cells: the table always fits its panel, never scrolls sideways */
+.strategy-desktop-wrap { min-width: 0; }
+
+.strategy-table { table-layout: fixed; }
+
+.strategy-table .col-strategy { width: 22%; }
+.strategy-table .col-operator { width: 17%; }
+.strategy-table .col-daily { width: 11%; }
+.strategy-table .col-total { width: 13%; }
+
+.strategy-table th,
+.strategy-table td { vertical-align: top; }
+
+/* Body cells may break long values anywhere; headings only wrap between words */
+.strategy-table td { overflow-wrap: anywhere; }
+
+.strategy-table th {
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+
+/* Narrow panel (e.g. two-column layout around 1024px): tighter headings so each word fits its column */
+.strategy-desktop-wrap { container-type: inline-size; }
+
+@container (max-width: 560px) {
+  .strategy-table th {
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 0.68rem;
+    letter-spacing: 0.02em;
+  }
+
+  .strategy-table td { padding-left: 6px; padding-right: 6px; }
+
+  /* Keep the first column flush with the panel edge, as at wider sizes */
+  .strategy-table th:first-child,
+  .strategy-table td:first-child { padding-left: 0; }
+
+  .strategy-table th:last-child,
+  .strategy-table td:last-child { padding-right: 8px; }
+
+  .strategy-table .col-strategy { width: 21%; }
+  .strategy-table .col-operator { width: 19%; }
+}
+
 .strategy-table td { padding-top: 14px; padding-bottom: 14px; }
 
-.strategy-table tr.is-winner td { background: var(--accent-wash); }
+.strategy-table .strategy-name { white-space: normal; }
+
+.strategy-operator { color: var(--muted); }
+
+/* Total heading: "Total" with the day count on its own smaller line */
+.th-sub {
+  display: block;
+  font-size: 0.9em;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--faint);
+}
+
+/* Room so totals never touch the panel edge or the Cheapest row shading */
+.strategy-table th:last-child,
+.strategy-table td:last-child { padding-right: 12px; }
+
+.strategy-nowrap { white-space: nowrap; }
+
+/* Whole row / card is clickable: the verbose explanation stays hidden until that row is expanded */
+.strategy-table tr.is-expandable,
+.strategy-card.is-expandable { cursor: pointer; }
+
+.strategy-table tbody tr.is-expandable:not(.is-winner):hover td,
+.strategy-card.is-expandable:not(.is-winner):hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.strategy-table tr.is-expandable.is-winner:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.strategy-table tr.is-expandable:focus-visible,
+.strategy-card.is-expandable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Small chevron after the name: points right when collapsed, down when open */
+.strategy-chevron {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: 2px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform var(--t-ui) var(--ease-out);
+}
+
+.is-open .strategy-chevron { transform: rotate(45deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .strategy-chevron { transition: none; }
+}
+
+.strategy-table .strategy-note,
+.strategy-card .strategy-note { display: none; }
+
+.strategy-table tr.is-open .strategy-note,
+.strategy-card.is-open .strategy-note { display: block; }
+
+/* Cheapest row: paint the highlight on the row, not each cell, so fractional
+   cell widths (e.g. at browser zoom) can't leave seams between cells */
+.strategy-table tr.is-winner { background: var(--accent-wash); }
+
+.strategy-table tr.is-winner td,
+.strategy-table tbody tr.is-winner:hover td { background: transparent; }
 
 .strategy-table tr.is-winner td:first-child {
   padding-left: 14px;
+  background: transparent;
   box-shadow: inset 4px 0 0 var(--accent);
 }
 
@@ -502,6 +777,127 @@
 
 .strategy-mobile-list { display: none; }
 
+/* ---------- Season / Flexi Season & Railcard breakeven callouts ---------- */
+.season-callout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px var(--card-pad);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.season-callout-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.season-callout-title {
+  font-family: var(--font-head);
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.season-callout-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.season-option {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+
+.season-option.is-cheaper {
+  background: var(--notice-pos-bg);
+  border-color: var(--notice-pos-border);
+}
+
+.season-option-label {
+  font-family: var(--font-head);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.season-option-price {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.season-option-meta {
+  font-size: var(--fs-small);
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.season-callout-note {
+  font-size: var(--fs-small);
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.railcard-breakeven {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 13px var(--card-pad);
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--positive);
+  border-radius: var(--radius-card);
+}
+
+.railcard-breakeven-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.railcard-breakeven-title {
+  font-family: var(--font-head);
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.railcard-breakeven-sub {
+  font-size: var(--fs-small);
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.railcard-breakeven-stat {
+  font-family: var(--font-head);
+  font-size: 0.86rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--pill-positive-ink);
+  background: var(--pill-positive-bg);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
 /* ---------- Chart and guidance pair ---------- */
 .calc-bottom-pair {
   display: grid;
@@ -526,6 +922,27 @@
 }
 
 .chart-stage > svg { animation: fade-in var(--t-calm) var(--ease-out) both; }
+
+.chart-stage [tabindex="0"] {
+  cursor: pointer;
+  outline: none;
+}
+
+.chart-stage [tabindex="0"]:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.chart-stage svg [tabindex="0"]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.chart-stage .chart-tip {
+  z-index: 20;
+  box-shadow: var(--shadow-lift);
+}
 
 /* Bars rise from the baseline */
 .chart-stage svg rect[shape-rendering="crispEdges"] {
@@ -621,6 +1038,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+  margin-bottom: 14px;
 }
 
 .filter-bar .filter-search { width: 280px; max-width: 100%; }
@@ -669,6 +1087,27 @@
 
 .sort-btn:hover { color: var(--ink); }
 
+th[aria-sort="ascending"] .sort-btn,
+th[aria-sort="descending"] .sort-btn {
+  color: var(--ink);
+}
+
+th[aria-sort="ascending"] .sort-btn::after,
+th[aria-sort="descending"] .sort-btn::after {
+  display: inline-block;
+  font-size: 0.72em;
+  line-height: 1;
+  color: var(--accent);
+}
+
+th[aria-sort="ascending"] .sort-btn::after {
+  content: "\25B2";
+}
+
+th[aria-sort="descending"] .sort-btn::after {
+  content: "\25BC";
+}
+
 .validity-link {
   display: inline-block;
   padding: 1px 7px;
@@ -701,6 +1140,20 @@
   margin-top: 6px;
   padding-top: 16px;
   border-top: 1px solid var(--rule);
+}
+
+.zone-use-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.zone-use-group .btn.compact {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 0.78rem;
 }
 
 /* ---------- Keyframes ---------- */
@@ -736,6 +1189,171 @@
 }
 
 @media (max-width: 960px) {
+  .mobile-verdict-bar {
+    position: sticky;
+    top: 61px;
+    z-index: 14;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: -8px 0 var(--gap);
+    padding: 10px 14px;
+    border-radius: var(--radius-card);
+    background: var(--board-bg);
+    color: var(--board-ink);
+    box-shadow: var(--shadow-board);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .mv-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .mv-top {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .mv-strategy {
+    font-family: var(--font-head);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--board-ink);
+  }
+
+  .mv-cost {
+    font-family: var(--font-head);
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--board-ink);
+  }
+
+  .mv-sub {
+    font-size: 0.76rem;
+    line-height: 1.35;
+    color: var(--board-sub);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mv-jump {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 11px;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(255, 176, 0, 0.45);
+    background: rgba(255, 176, 0, 0.12);
+    color: var(--board-ink);
+    font-family: var(--font-head);
+    font-size: 0.76rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out);
+  }
+
+  .mv-jump:hover {
+    background: rgba(255, 176, 0, 0.22);
+    border-color: var(--board-ink);
+  }
+
+  .mv-jump:focus-visible {
+    outline-color: var(--navy-focus);
+  }
+
+  #strategies-panel {
+    scroll-margin-top: 132px;
+  }
+
+  .calc-options-disclosure {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--paper);
+  }
+
+  .calc-options-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .calc-options-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .calc-options-summary-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    min-width: 0;
+  }
+
+  .calc-options-title {
+    font-family: var(--font-head);
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .options-summary-pills {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .options-summary-pills:empty {
+    display: none;
+  }
+
+  .options-summary-pills .pill,
+  .options-summary-pills .options-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--font-head);
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .options-chevron {
+    flex: none;
+    color: var(--muted);
+    transition: transform 200ms var(--ease-drawer);
+  }
+
+  .calc-options-disclosure[open] .options-chevron {
+    transform: rotate(180deg);
+  }
+
+  .calc-options-body {
+    padding: 12px;
+    border-top: 1px solid var(--rule);
+  }
+
   .calc-layout { grid-template-columns: minmax(0, 1fr); }
   .calc-left-col { display: contents; }
   .calc-inputs { order: 1; }
@@ -776,7 +1394,15 @@
     gap: 10px;
   }
 
+  /* Name, "+" and Cheapest pill wrap so the price never gets pushed off the card */
+  .strategy-card .strategy-name {
+    flex-wrap: wrap;
+    min-width: 0;
+    white-space: normal;
+  }
+
   .strategy-card-price {
+    flex: none;
     text-align: right;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -790,8 +1416,42 @@
     color: var(--muted);
   }
 
+  .strategy-card-price .delta,
+  .strategy-card-price .strategy-delta {
+    display: block;
+    margin-top: 2px;
+    font-size: var(--fs-small);
+    font-weight: 500;
+    color: var(--muted);
+  }
+
   .filter-bar .filter-search,
   .filter-bar .filter-select { width: 100%; }
 
   .station-pair { margin: 0; padding: 12px; }
+}
+
+@media (pointer: coarse) {
+  .saved-route-row .preset-btn {
+    padding-right: 50px;
+  }
+
+  .saved-route-remove {
+    right: 2px;
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .btn.compact,
+  .swap-inline {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .zone-use-group .btn.compact {
+    min-width: 44px;
+    min-height: 40px;
+  }
 }

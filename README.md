@@ -1,13 +1,13 @@
-# Ticket Fares Tapper
+# Ticket Tapper Fares
 
 Standalone UK rail fare calculator and commuter ticket comparison desk ([fares.apswood.uk](https://fares.apswood.uk/)), built as a zero-dependency web app for **Cloudflare Workers Static Assets** in the [apswood.uk](https://www.apswood.uk/) family (alongside [Pantheon](https://pantheon.apswood.uk/)).
 
 ## What is included
 
-- **Fare calculator (`#calculator`)**: Compares four strategies (Direct Rail, Split PAYG + Rail / Start-Finish Short, Day Travelcard Z1-6, and Contactless / Oyster PAYG with daily and Mon-Sun weekly capping) across 31 core stations (WCML, ECML, and London Zones 1-3), 107 Zones 1-3 London National Rail stations (`NR:<Name>` with March 2026 NR+Tube mixed-mode tariffs, TfL FareTo hub PAYG fares, and nearby Tube saving tips within 1.2 km), and 69 verified corridor fares, with exact `FLOOR(x, 0.05)` railcard clamping, a live route corridor diagram, strategy cost bars, a 1-5 day weekly cap curve, dynamic NRCoT 16.1/16.2 & railcard rules, BR Fares / National Rail deep links, saved routes, and shareable URLs.
+- **Fare calculator (`#calculator`)**: Compares four strategies (Direct Rail, Split PAYG + Rail / Start-Finish Short, Day Travelcard Z1-6, and Contactless / Oyster PAYG with daily and Mon-Sun weekly capping) across 54 core stations (WCML, ECML, Midland Main Line to Bedford, Brighton Main Line to Brighton, and London Zones 1-6), Thameslink cross-London through fares (MML to BML via the core), 107 Zones 1-3 London National Rail stations (`NR:<Name>` with March 2026 NR+Tube mixed-mode tariffs, TfL FareTo hub PAYG fares, and nearby Tube saving tips within 1.2 km), and 258 corridor fares (MML/BML/Thameslink rows from BR Fares, Dec 2026), with exact `FLOOR(x, 0.05)` railcard clamping, a live route corridor diagram, strategy cost bars, a 1-5 day weekly cap curve, dynamic NRCoT 16.1/16.2 & railcard rules, BR Fares / National Rail deep links, saved routes, and shareable URLs.
 - **MKC-EUS benchmark (`#benchmark`)**: Complete Milton Keynes Central to London Euston reference table, Hemel Hempstead and Watford Junction baselines, Break of Journey filter, and practical boundary rules.
-- **Fares database (`#fares`)**: Searchable, filterable, sortable directory of all 69 fares with live effective prices recalculated for your active railcard and travel window.
-- **Stations and caps (`#stations`)**: All 31 stations across WCML, ECML, and London Zones 1-3 with Oyster and Contactless boundaries plus a Mon-Sun weekly cap chart.
+- **Fares database (`#fares`)**: Searchable, filterable, sortable directory of all 258 fares with live effective prices recalculated for your active railcard and travel window.
+- **Stations and caps (`#stations`)**: All 54 stations across WCML, ECML, MML, BML, and London Zones 1-6 with Oyster and Contactless boundaries plus a Mon-Sun weekly cap chart.
 - **TfL zone lookup (`#zones`)**: Searchable directory of 659 London Tube, Overground, Elizabeth line, DLR, Tram, and National Rail stations with Zone 1 PAYG tariffs, line filters, and 1-click loading into the Fare Calculator.
 
 ## Commands
