@@ -26,7 +26,7 @@
   <script src="./js/theme-init.js"></script>
   <link rel="preload" href="./fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./styles/app.css?v=22">
-  <link rel="stylesheet" href="./styles/br.css?v=21">
+  <link rel="stylesheet" href="./styles/br.css?v=22">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -544,8 +544,9 @@
               <button type="button" data-route="TL" aria-pressed="false">Thameslink</button>
             </div>
             <div class="segmented" id="fares-type-sync" role="group" aria-label="Journey type">
-              <button type="button" data-type="Return (Same Day)" aria-pressed="true">Return</button>
               <button type="button" data-type="Single (One-Way)" aria-pressed="false">Single</button>
+              <button type="button" data-type="Return (Same Day)" aria-pressed="true">Return</button>
+              <button type="button" data-type="Open Return (1 Month)" aria-pressed="false">Open Return</button>
             </div>
             <select id="fares-window-filter" class="input filter-select" aria-label="Filter by fare window">
               <option value="ALL">All ticket windows</option>
@@ -782,12 +783,18 @@
           </div>
         </section>
       </section>
+
+      <footer class="rdm-licence-footer" id="rdm-licence-footer" aria-label="Rail data attribution and licence notice">
+        <p class="meta">
+          Live rail departure and station reference data powered by <strong>National Rail</strong> via the Rail Data Marketplace, published by <strong>Rail Delivery Group</strong> under the RDM Open Data Sharing Agreement. Neither Rail Delivery Group nor National Rail endorses Ticket Tapper or its use of the data. Licensed data is provided on an &ldquo;as is&rdquo; basis without warranty of accuracy or fitness for purpose, and all liability for loss arising from reliance on the data is excluded to the fullest extent permitted by law.
+        </p>
+      </footer>
     </main>
   </div>
 
   <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
   <script src="./js/charts.js?v=13" defer></script>
-  <script type="module" src="./js/app.js?v=23"></script>
+  <script type="module" src="./js/app.js?v=24"></script>
 </body>
 </html>

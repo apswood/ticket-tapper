@@ -1,0 +1,11 @@
+# Rail Data Marketplace (https://raildata.org.uk/dashboard) local secrets.
+# Copy this file to .dev.vars (gitignored) for `npx wrangler dev` and local ETL scripts.
+# For production Cloudflare Workers, set secrets via:
+#   npx wrangler secret put RDM_LDBWS_API_KEY
+
+# Live Departure Board (Darwin LDBWS JSON API, Open Licence P-d81d6eaf-8060-4467-a339-1c833e50cbbe)
+RDM_LDBWS_API_KEY=your-rdm-ldbws-api-key-here
+
+# Optional build-time ETL keys (scripts/sync-rdm-knowledgebase.mjs & scripts/sync-rdm-fares.mjs)
+RDM_KB_API_KEY=your-rdm-knowledgebase-api-key-here
+RDM_FARES_API_KEY=your-rdm-fares-api-key-here

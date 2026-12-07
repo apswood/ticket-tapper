@@ -165,6 +165,47 @@ for (const { rel, maxBytes } of sizeBudgets) {
   }
 }
 
+// 7. Rail Data Marketplace (RDM) Open Licence compliance & secret hygiene (ADR-0007)
+const rdmChecks = [
+  { re: /\bNational Rail\b/i, msg: 'Missing mandatory "National Rail" attribution in public/index.html (RDM Schedule 1 s.8)' },
+  { re: /\bRail Delivery Group\b/i, msg: 'Missing mandatory "Rail Delivery Group" publisher attribution in public/index.html (RDM Clause 3.3.1)' },
+  { re: /\bendorse(?:s|d|ment)?\b/i, msg: 'Missing non-endorsement notice in public/index.html (RDM Clause 3.3.1)' },
+  { re: /as is/i, msg: 'Missing "as is" accuracy/liability disclaimer in public/index.html (RDM Clauses 3.3.2 & 7.2)' },
+];
+for (const { re, msg } of rdmChecks) {
+  if (!re.test(indexHtml)) fail(msg);
+}
+
+const gitignorePath = path.join(root, '.gitignore');
+if (!fs.existsSync(gitignorePath) || !/^\.dev\.vars$/m.test(fs.readFileSync(gitignorePath, 'utf8'))) {
+  fail('.gitignore must ignore .dev.vars to protect RDM API keys (RDM Clause 3.1)');
+}
+
+const scanDirs = [pub];
+const srcDir = path.join(root, 'src');
+if (fs.existsSync(srcDir)) scanDirs.push(srcDir);
+const secretLiteralRe = /['"]x-apikey['"]\s*:\s*['"][A-Za-z0-9_-]{16,}['"]/;
+for (const dir of scanDirs) {
+  for (const file of walk(dir)) {
+    const ext = path.extname(file).toLowerCase();
+    if (!['.js', '.mjs', '.html', '.json', '.jsonc'].includes(ext)) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    if (secretLiteralRe.test(text)) {
+      fail(`Hardcoded RDM x-apikey literal detected in ${path.relative(root, file)}`);
+    }
+  }
+}
+
+const workerPath = path.join(srcDir, 'worker.js');
+if (fs.existsSync(workerPath)) {
+  const workerText = fs.readFileSync(workerPath, 'utf8');
+  for (const token of ['National Rail', 'Rail Delivery Group', 'as is', 'generatedAt']) {
+    if (!workerText.includes(token)) {
+      fail(`src/worker.js missing required RDM licence/freshness field "${token}" (ADR-0007)`);
+    }
+  }
+}
+
 if (failures.length > 0) {
   console.error('Site hygiene checks FAILED:');
   for (const f of failures) console.error(` - ${f}`);
