@@ -1335,8 +1335,8 @@ select.input {
       radial-gradient(farthest-side at 100% 50%, rgba(11, 19, 43, 0.14), transparent) right center / 14px 100% no-repeat scroll;
   }
 
-  .table-wrap table th:first-child,
-  .table-wrap table td:first-child:not([colspan]) {
+  .view:not(#view-anomalies):not(#view-stations) .table-wrap table th:first-child,
+  .view:not(#view-anomalies):not(#view-stations) .table-wrap table td:first-child:not([colspan]) {
     position: sticky;
     left: 0;
     z-index: 2;
@@ -1346,19 +1346,20 @@ select.input {
     box-shadow: 1px 0 0 var(--rule);
   }
 
-  .table-wrap table th:first-child {
+  .view:not(#view-anomalies):not(#view-stations) .table-wrap table th:first-child {
     z-index: 3;
   }
 
-  .table-wrap table td:first-child[colspan] {
+  .view:not(#view-anomalies):not(#view-stations) .table-wrap table td:first-child[colspan] {
     padding-left: var(--card-pad);
   }
 
-  .table-wrap table tbody tr:hover td:first-child:not([colspan]) {
+  .view:not(#view-anomalies):not(#view-stations) .table-wrap table tbody tr:hover td:first-child:not([colspan]) {
     background: var(--paper);
   }
 
-  .strategy-table tr.is-winner td:first-child {
+  .strategy-table tr.is-winner td:first-child,
+  .strategy-table tbody tr.is-winner:hover td:first-child {
     background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   }
 }

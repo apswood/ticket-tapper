@@ -1,0 +1,575 @@
+import {
+  FARES_META,
+  RAILCARDS,
+  STATIONS,
+  JOURNEY_PRESETS,
+  MKC_PRACTICAL_NOTES,
+  buildMkcBaselines,
+  buildMkcComparisons,
+  stationRoutes,
+} from './data.js?v=7';
+import { evaluateJourney, calcEffectiveFare, formatGBP } from './engine.js?v=7';
+import {
+  ensureTflZonesLoaded,
+  isTflZonesLoaded,
+  getTflStations,
+  getTflFeedDate,
+  searchTflStations,
+  getAllTflLines,
+  getZoneTariff,
+  mapTflStationToCalculator,
+  getZoneChartCounts,
+  isSelectableNrStation,
+} from './tfl-lookup.js?v=5';
+import { $, tok, escapeHtml, announceStatus, initSegmentedKeyboard } from './ui-utils.js';
+import { cleanTflName } from './view-calculator.js';
+
+let zonesControlsPopulated = false;
+let anomaliesData = null;
+let buildAnomaliesHtml = null;
+
+export function populateSecondaryControls() {
+  const faresRcSync = $('fares-rc-sync');
+  if (faresRcSync) {
+    faresRcSync.innerHTML = RAILCARDS.map(
+      (r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.label)}</option>`
+    ).join('');
+  }
+
+  const faresSub = $('fares-sub');
+  if (faresSub) {
+    faresSub.textContent = `${FARES_META.fareCount} verified fares recalculated live for your selected railcard and travel window.`;
+  }
+  const faresCount = $('fares-count');
+  if (faresCount) faresCount.textContent = `${FARES_META.fareCount} fares`;
+  const stationsSub = $('stations-sub');
+  if (stationsSub) {
+    stationsSub.textContent = `${FARES_META.stationCount} stations across WCML, ECML, MML, BML, SWML, PDL, WRL and TfL Zones 1–6 with Oyster boundaries (Watford Junction, Potters Bar, Radlett, Gatwick Airport, Surbiton, Feltham) and Contactless boundaries (Bletchley, Hitchin, Harlington, Gatwick Airport, Surbiton, Virginia Water, Reading).`;
+  }
+  const stationsAllBtn = $('stations-all-btn');
+  if (stationsAllBtn) stationsAllBtn.textContent = `All ${FARES_META.stationCount}`;
+}
+
+function populateZonesControlsOnce() {
+  if (zonesControlsPopulated || !isTflZonesLoaded()) return;
+  zonesControlsPopulated = true;
+  const lineFilter = $('zones-line-filter');
+  if (lineFilter) {
+    const prev = lineFilter.value || 'ALL';
+    lineFilter.innerHTML =
+      '<option value="ALL">All lines</option>' +
+      getAllTflLines()
+        .map((l) => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`)
+        .join('');
+    lineFilter.value = prev;
+  }
+  const feedStamp = $('zones-feed-stamp');
+  if (feedStamp) {
+    const feedDate = getTflFeedDate();
+    feedStamp.textContent = feedDate ? `TfL feed ${feedDate}` : 'TfL feed';
+  }
+}
+
+// ---------- Render MKC-EUS Benchmark View ----------
+export function renderBenchmark(state) {
+  const fmtCell = (val, note, prefix = '') => {
+    if (val != null) return `<span class="num">${prefix}${formatGBP(val)}</span>`;
+    return `<span class="strategy-na" title="${escapeHtml(note || '')}">—${note ? `<span class="strategy-route">${escapeHtml(note)}</span>` : ''}</span>`;
+  };
+
+  const baselines = buildMkcBaselines(calcEffectiveFare);
+  const comparisons = buildMkcComparisons(calcEffectiveFare);
+
+  $('mkc-baselines-tbody').innerHTML = baselines
+    .map(
+      (b) => `
+      <tr>
+        <td style="font-weight:500;">${escapeHtml(b.flow)}</td>
+        <td class="n money">${fmtCell(b.adult)}</td>
+        <td class="n">${fmtCell(b.networkRc, b.networkRcNote)}</td>
+        <td class="n">${fmtCell(b.y1625Rc, b.y1625RcNote, b.y1625RcPrefix || '')}</td>
+        <td class="n">${fmtCell(b.contactless, b.contactlessNote)}</td>
+        <td class="n">${fmtCell(b.oyster, b.oysterNote)}</td>
+        <td style="color:var(--muted); font-size:13px;">${escapeHtml(b.notes)}</td>
+      </tr>
+    `
+    )
+    .join('');
+
+  const rows = comparisons.filter((c) => {
+    if (state.mkcBojFilter === 'all') return true;
+    if (state.mkcBojFilter === 'barred') return c.bojStatus === 'barred' || c.bojStatus === 'unusable';
+    return c.bojStatus === state.mkcBojFilter;
+  });
+
+  const bojPill = (st) => {
+    if (st === 'allowed') return '<span class="pill pos">BoJ permitted</span>';
+    if (st === 'barred') return '<span class="pill neg">Outward barred</span>';
+    if (st === 'unusable') return '<span class="pill warn">No Hemel stop</span>';
+    return '<span class="pill">PAYG boundary</span>';
+  };
+
+  $('mkc-comparisons-tbody').innerHTML = rows
+    .map(
+      (c) => `
+      <tr>
+        <td>
+          <div style="font-weight:500;">${escapeHtml(c.ticket)}</div>
+          <div class="strategy-route">${escapeHtml(c.operator)} · ${escapeHtml(c.days)}</div>
+        </td>
+        <td style="font-size:13px;">
+          <div><span style="color:var(--muted);">South:</span> ${escapeHtml(c.southbound)}</div>
+          <div style="margin-top:2px;"><span style="color:var(--muted);">North:</span> ${escapeHtml(c.northbound)}</div>
+        </td>
+        <td style="font-size:13px;">
+          <div style="margin-bottom:4px;">${bojPill(c.bojStatus)}</div>
+          <div style="color:var(--muted);">${escapeHtml(c.boj)}</div>
+        </td>
+        <td style="font-size:13px;">
+          <div style="font-weight:500; color:${
+            c.sentiment === 'positive' ? 'var(--positive)' : c.sentiment === 'negative' ? 'var(--negative)' : 'var(--text)'
+          };">${escapeHtml(c.maxSaving)}</div>
+          <div class="strategy-route">${escapeHtml(c.savingNoRc)}</div>
+        </td>
+        <td style="font-size:12px; color:var(--muted);">
+          <div><strong style="color:var(--text); font-weight:500;">Network:</strong> ${escapeHtml(c.savingNetwork)}</div>
+          <div style="margin-top:3px;"><strong style="color:var(--text); font-weight:500;">16–25:</strong> ${escapeHtml(c.saving1625)}</div>
+        </td>
+      </tr>
+    `
+    )
+    .join('');
+
+  $('mkc-notes-grid').innerHTML = MKC_PRACTICAL_NOTES.map(
+    (n) => `
+      <div class="note-block">
+        <h3>${escapeHtml(n.title)}</h3>
+        <p>${escapeHtml(n.body)}</p>
+      </div>
+    `
+  ).join('');
+}
+
+// ---------- Render Fares Database View ----------
+export function renderFaresDb(state) {
+  const res = evaluateJourney(state.input);
+  $('fares-sub').textContent = `${res.pricedFares.length} verified fares · Effective prices calculated for ${state.input.railcard}, ${state.input.travelWindow}, ${state.input.journeyType}.`;
+  $('fares-rc-sync').value = state.input.railcard;
+  const faresTypeSync = $('fares-type-sync');
+  if (faresTypeSync) {
+    faresTypeSync
+      .querySelectorAll('button')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === state.input.journeyType)));
+  }
+
+  const q = state.faresFilter.search.trim().toLowerCase();
+  let rows = res.pricedFares.filter((f) => {
+    if (state.faresFilter.route !== 'ALL' && f.route !== state.faresFilter.route) return false;
+    if (state.faresFilter.window !== 'ALL' && f.travelWindow !== state.faresFilter.window) return false;
+    if (state.faresFilter.format !== 'ALL' && f.ticketFulfilment !== state.faresFilter.format) return false;
+    if (q) {
+      const hay = `${f.route} ${f.origin} ${f.destination} ${f.ticketType} ${f.operator} ${f.validityCode} ${f.ticketFulfilment} ${f.notes}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  rows = rows.sort((a, b) => {
+    const av = state.faresFilter.sortKey === 'base' ? a.baseAdultFare : a.effectivePrice;
+    const bv = state.faresFilter.sortKey === 'base' ? b.baseAdultFare : b.effectivePrice;
+    return state.faresFilter.sortDir === 'asc' ? av - bv : bv - av;
+  });
+
+  document.querySelectorAll('.sort-btn[data-sort]').forEach((btn) => {
+    const th = btn.closest('th');
+    if (!th) return;
+    if (btn.dataset.sort === state.faresFilter.sortKey) {
+      th.setAttribute('aria-sort', state.faresFilter.sortDir === 'asc' ? 'ascending' : 'descending');
+    } else {
+      th.setAttribute('aria-sort', 'none');
+    }
+  });
+
+  $('fares-count').textContent = `${rows.length} of ${res.pricedFares.length} fares`;
+
+  if (rows.length === 0) {
+    $('fares-tbody').innerHTML = `<tr><td colspan="8"><div class="empty-state"><p>No fares match your current search and filter criteria.</p><button type="button" class="btn compact" data-fares-reset style="margin-top:8px;">Reset filters</button></div></td></tr>`;
+    return;
+  }
+
+  $('fares-tbody').innerHTML = rows
+    .map((f) => {
+      const codeHtml = f.validityCode
+        ? `<a class="validity-link" href="https://www.nationalrail.co.uk/ticket-types/validity/${encodeURIComponent(
+            f.validityCode
+          )}/" target="_blank" rel="noopener noreferrer">${escapeHtml(f.validityCode)}</a>`
+        : '<span class="strategy-na">—</span>';
+      const tcBadge = f.includesTravelcard ? ' <span class="pill">Z1–6</span>' : '';
+      const fmtBadge =
+        f.ticketFulfilment === 'eticket'
+          ? ' <span class="pill pos">E-ticket</span>'
+          : f.ticketFulfilment === 'paper'
+            ? ' <span class="pill warn">Paper only</span>'
+            : ' <span class="pill">PAYG</span>';
+      return `
+        <tr>
+          <td><span class="crs-tag">${escapeHtml(f.route)}</span></td>
+          <td>
+            <div style="font-weight:500;">${escapeHtml(f.origin)} → ${escapeHtml(f.destination)}${tcBadge}${fmtBadge}</div>
+            <div class="strategy-route">${escapeHtml(f.ticketType)}</div>
+          </td>
+          <td style="white-space:nowrap; color:var(--muted);">${escapeHtml(f.operator)}</td>
+          <td style="white-space:nowrap; font-size:13px;">${escapeHtml(f.travelWindow)}</td>
+          <td>${codeHtml}</td>
+          <td class="n num" style="color:var(--muted);">${formatGBP(f.baseAdultFare)}</td>
+          <td class="n num money" style="color:${f.discounted ? 'var(--positive)' : 'var(--text)'};">${formatGBP(
+            f.effectivePrice
+          )}</td>
+          <td style="font-size:12px; color:var(--muted);">
+            <div style="color:${f.clamped ? 'var(--warning)' : 'var(--text)'};">${escapeHtml(f.effectiveNote)}</div>
+            <div style="margin-top:2px;">${escapeHtml(f.notes)}</div>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+}
+
+// ---------- Render Stations & Caps View ----------
+export function renderStations(state) {
+  const filter = state.stationsRoute;
+  const rows = STATIONS.filter((s) => (filter === 'ALL' ? true : stationRoutes(s).includes(filter)));
+  $('stations-count').textContent = `${rows.length} stations`;
+  $('stations-chart-title').textContent =
+    filter === 'ALL'
+      ? 'Mon–Sun Contactless weekly cap across WCML, ECML, MML, BML, SWML, PDL, WRL and TfL Zones 1–6'
+      : filter === 'CROSS'
+        ? 'Mon–Sun Contactless weekly cap for TfL Zones 1–6'
+        : `Mon–Sun Contactless weekly cap along ${filter}`;
+
+  const chartStations = rows.filter((s) => s.paygWeeklyCap != null);
+  const stage = $('stations-cap-chart');
+  if (chartStations.length > 0 && state.view === 'stations') {
+    const labels = chartStations.map((s) => s.crs);
+    const values = chartStations.map((s) => s.paygWeeklyCap);
+    const maxCap = Math.max(...values);
+    const maxIdx = values.indexOf(maxCap);
+
+    window.Charts.bars(stage, {
+      labels,
+      values,
+      highlight: maxIdx,
+      colour: tok('--chart-1', '#1463c9'),
+      mutedColour: tok('--chart-muted', '#cbd5e1'),
+      height: 190,
+      format: (v) => `£${Number(v).toFixed(2)}`,
+      tickFormat: (v) => `£${v}`,
+      annotations: [
+        {
+          at: maxIdx,
+          label: `Max cap ${chartStations[maxIdx].crs}: £${maxCap.toFixed(2)}`,
+          short: `£${maxCap.toFixed(0)}`,
+          colour: tok('--chart-1', '#1463c9'),
+        },
+      ],
+    });
+  }
+
+  $('stations-tbody').innerHTML = rows
+    .map(
+      (s) => `
+      <tr>
+        <td class="n num" style="color:var(--muted);">${s.order}</td>
+        <td style="font-weight:500;">${escapeHtml(s.name)}</td>
+        <td><span class="crs-tag">${escapeHtml(s.crs)}</span></td>
+        <td>${s.oysterValid ? '<span class="pill pos">Valid</span>' : '<span class="strategy-na">—</span>'}</td>
+        <td>${s.contactlessValid ? '<span class="pill pos">Valid</span>' : '<span class="pill neg">Outside</span>'}</td>
+        <td style="color:var(--muted);">${s.fastTocStops ? 'Stops' : '—'}</td>
+        <td class="n num">${formatGBP(s.paygDailyPeakCap)}</td>
+        <td class="n num">${formatGBP(s.paygDailyOffPeakCap)}</td>
+        <td class="n num money">${formatGBP(s.paygWeeklyCap)}</td>
+      </tr>
+    `
+    )
+    .join('');
+}
+
+// ---------- Render TfL Zone Lookup View ----------
+export function renderZonesLookup(state) {
+  if (!isTflZonesLoaded()) return;
+  const allTflStations = getTflStations();
+  const { query, zoneGroup, line, limit } = state.zonesLookup;
+  const matches = searchTflStations({ query, zoneGroup, line });
+  $('zones-count').textContent =
+    matches.length === allTflStations.length
+      ? `${allTflStations.length} stations`
+      : `${matches.length} of ${allTflStations.length} stations`;
+
+  if (state.view === 'zones') {
+    const buckets = getZoneChartCounts();
+    const labels = buckets.map((b) => b.label);
+    const values = buckets.map((b) => b.count);
+    const hiIdx = { 1: 0, 2: 1, '2/3': 2, 3: 3, '4-6': [4, 5, 6], '7+': 7 }[zoneGroup] ?? [0, 1, 2, 3, 4, 5, 6];
+    const bucketToGroup = ['1', '2', '2/3', '3', '4-6', '4-6', '4-6', '7+'];
+
+    window.Charts.bars($('zones-dist-chart'), {
+      labels,
+      values,
+      highlight: hiIdx,
+      colour: tok('--chart-1', '#1463c9'),
+      mutedColour: tok('--chart-muted', '#cbd5e1'),
+      height: 170,
+      xAt: labels.map((_, i) => i),
+      format: (v) => `${v} stations`,
+      tickFormat: (v) => `${v}`,
+      onSelect: (_datum, idx) => {
+        const targetGroup = bucketToGroup[idx] || 'ALL';
+        state.zonesLookup.zoneGroup = state.zonesLookup.zoneGroup === targetGroup ? 'ALL' : targetGroup;
+        state.zonesLookup.limit = 50;
+        $('zones-group-filter')
+          .querySelectorAll('button')
+          .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.zgroup === state.zonesLookup.zoneGroup)));
+        renderZonesLookup(state);
+        announceStatus(
+          state.zonesLookup.zoneGroup === 'ALL'
+            ? 'Showing all TfL fare zones.'
+            : `Filtered TfL Zone Lookup to TfL Zone ${state.zonesLookup.zoneGroup}.`
+        );
+      },
+    });
+  }
+
+  const shown = matches.slice(0, limit);
+  const moreRow = $('zones-more-row');
+  if (matches.length > limit) {
+    moreRow.hidden = false;
+    $('btn-zones-more').textContent = `Show more (${matches.length - limit} remaining)`;
+  } else {
+    moreRow.hidden = true;
+  }
+
+  if (shown.length === 0) {
+    $('zones-tbody').innerHTML = `<tr><td colspan="5"><div class="empty-state">No London stations match "${escapeHtml(
+      query
+    )}" with your current filters.</div></td></tr>`;
+    return;
+  }
+
+  $('zones-tbody').innerHTML = shown
+    .map((s) => {
+      const tariff = getZoneTariff(s.zone);
+      const mapped = mapTflStationToCalculator(s);
+      const nrSelectable = isSelectableNrStation(s);
+      const calcTarget = nrSelectable ? `NR:${s.name}` : mapped ? mapped.calcStation : null;
+      const zoneLabel = /tram|outside/i.test(s.zone) ? s.zone : `TfL Zone ${s.zone}`;
+      const pillClass = calcTarget ? 'pill pos' : 'pill';
+      const tflNameAttr = calcTarget && cleanTflName(calcTarget, s.name) ? ` data-use-name="${escapeHtml(s.name)}"` : '';
+      const actionHtml = calcTarget
+        ? `<div class="zone-use-group">
+            <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}"${tflNameAttr} data-use-target="from" aria-label="Set ${escapeHtml(s.name)} as From station">From</button>
+            <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}"${tflNameAttr} data-use-target="to" aria-label="Set ${escapeHtml(s.name)} as To station">To</button>
+          </div>`
+        : `<span class="strategy-na" title="Calculator covers TfL Zones 1–6, WCML, ECML, MML, BML, SWML, PDL and WRL">Zone ${escapeHtml(s.zone)}</span>`;
+
+      return `<tr><td><div style="font-weight:500;">${escapeHtml(s.name)}</div>${s.postcode ? `<div style="margin-top:2px;"><span class="crs-tag">${escapeHtml(s.postcode)}</span></div>` : ''}</td><td><span class="${pillClass}">${escapeHtml(zoneLabel)}</span></td><td style="font-size:13px; color:var(--muted);">${s.linesText ? escapeHtml(s.linesText) : '—'}</td><td style="font-size:13px;"><div class="num">${escapeHtml(tariff.summary)}</div><div class="strategy-route num">${escapeHtml(tariff.cap)}</div></td><td class="n">${actionHtml}</td></tr>`;
+    })
+    .join('');
+}
+
+export async function loadAndRenderZonesView(state) {
+  if (!isTflZonesLoaded()) {
+    $('zones-count').textContent = 'Loading stations…';
+    $('zones-tbody').innerHTML =
+      '<tr><td colspan="5"><div class="empty-state">Loading TfL station zone directory…</div></td></tr>';
+    try {
+      await ensureTflZonesLoaded();
+    } catch {
+      if (state.view === 'zones') {
+        $('zones-count').textContent = 'Unavailable';
+        $('zones-tbody').innerHTML =
+          '<tr><td colspan="5"><div class="empty-state">Could not load TfL station directory. Please try again.</div></td></tr>';
+      }
+      return;
+    }
+  }
+  populateZonesControlsOnce();
+  if (state.view === 'zones') renderZonesLookup(state);
+}
+
+// ---------- Fare anomalies (precomputed by scripts/build-anomalies.mjs, loaded on demand) ----------
+export async function renderAnomalies() {
+  const tbody = $('anomalies-tbody');
+  if (!anomaliesData || !buildAnomaliesHtml) {
+    try {
+      const [dMod, vMod] = await Promise.all([
+        import('./anomalies-data.js?v=3'),
+        import('./anomalies.js?v=3'),
+      ]);
+      anomaliesData = dMod.FARE_ANOMALIES;
+      buildAnomaliesHtml = vMod.buildAnomaliesTablesHtml;
+    } catch {
+      tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">Could not load fare anomalies. Please try again.</div></td></tr>';
+      return;
+    }
+  }
+  const { metaText, anomaliesHtml, zonalHtml, gapsHtml } = buildAnomaliesHtml(anomaliesData, { escapeHtml, formatGBP });
+  $('anomalies-meta').textContent = metaText;
+  tbody.innerHTML = anomaliesHtml;
+  $('zonal-payg-tbody').innerHTML = zonalHtml;
+  $('route-gaps-tbody').innerHTML = gapsHtml;
+}
+
+export function bindSecondaryEvents({ state, onOpenInCalculator }) {
+  // Benchmark controls
+  $('btn-load-mkc-calc').addEventListener('click', () => {
+    onOpenInCalculator({ ...JOURNEY_PRESETS[1].input, fromTflName: null, toTflName: null });
+  });
+
+  $('mkc-filter-boj').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-boj]');
+    if (!btn) return;
+    state.mkcBojFilter = btn.dataset.boj;
+    $('mkc-filter-boj')
+      .querySelectorAll('button')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.boj === state.mkcBojFilter)));
+    renderBenchmark(state);
+  });
+  initSegmentedKeyboard($('mkc-filter-boj'));
+
+  // Fares DB controls
+  $('fares-search').addEventListener('input', (e) => {
+    state.faresFilter.search = e.target.value;
+    renderFaresDb(state);
+  });
+  $('fares-route-filter').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-route]');
+    if (!btn) return;
+    state.faresFilter.route = btn.dataset.route;
+    $('fares-route-filter')
+      .querySelectorAll('button')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.route === state.faresFilter.route)));
+    renderFaresDb(state);
+  });
+  initSegmentedKeyboard($('fares-route-filter'));
+
+  const faresTypeSync = $('fares-type-sync');
+  if (faresTypeSync) {
+    faresTypeSync.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-type]');
+      if (!btn || state.input.journeyType === btn.dataset.type) return;
+      state.input.journeyType = btn.dataset.type;
+      renderFaresDb(state);
+    });
+    initSegmentedKeyboard(faresTypeSync);
+  }
+
+  $('fares-window-filter').addEventListener('change', (e) => {
+    state.faresFilter.window = e.target.value;
+    renderFaresDb(state);
+  });
+  if ($('fares-format-filter')) {
+    $('fares-format-filter').addEventListener('change', (e) => {
+      state.faresFilter.format = e.target.value;
+      renderFaresDb(state);
+    });
+  }
+  $('fares-rc-sync').addEventListener('change', (e) => {
+    state.input.railcard = e.target.value;
+    renderFaresDb(state);
+  });
+  $('fares-tbody').addEventListener('click', (e) => {
+    const resetBtn = e.target.closest('button[data-fares-reset]');
+    if (!resetBtn) return;
+    state.faresFilter.search = '';
+    state.faresFilter.route = 'ALL';
+    state.faresFilter.window = 'ALL';
+    $('fares-search').value = '';
+    state.faresFilter.format = 'ALL';
+    $('fares-window-filter').value = 'ALL';
+    if ($('fares-format-filter')) $('fares-format-filter').value = 'ALL';
+    $('fares-route-filter')
+      .querySelectorAll('button')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.route === 'ALL')));
+    renderFaresDb(state);
+    announceStatus('Fares database filters reset.');
+  });
+  document.querySelectorAll('.sort-btn[data-sort]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.sort;
+      if (state.faresFilter.sortKey === key) {
+        state.faresFilter.sortDir = state.faresFilter.sortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        state.faresFilter.sortKey = key;
+        state.faresFilter.sortDir = 'asc';
+      }
+      renderFaresDb(state);
+    });
+  });
+
+  // Stations filter
+  $('stations-route-filter').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-route]');
+    if (!btn) return;
+    state.stationsRoute = btn.dataset.route;
+    $('stations-route-filter')
+      .querySelectorAll('button')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.route === state.stationsRoute)));
+    renderStations(state);
+  });
+  initSegmentedKeyboard($('stations-route-filter'));
+
+  // TfL Zone Lookup controls
+  $('zones-search').addEventListener('input', (e) => {
+    state.zonesLookup.query = e.target.value;
+    state.zonesLookup.limit = 50;
+    renderZonesLookup(state);
+  });
+
+  $('zones-group-filter').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-zgroup]');
+    if (!btn) return;
+    state.zonesLookup.zoneGroup = btn.dataset.zgroup;
+    state.zonesLookup.limit = 50;
+    $('zones-group-filter')
+      .querySelectorAll('button')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.zgroup === state.zonesLookup.zoneGroup)));
+    renderZonesLookup(state);
+  });
+  initSegmentedKeyboard($('zones-group-filter'));
+
+  $('zones-line-filter').addEventListener('change', (e) => {
+    state.zonesLookup.line = e.target.value;
+    state.zonesLookup.limit = 50;
+    renderZonesLookup(state);
+  });
+
+  $('btn-zones-more').addEventListener('click', () => {
+    state.zonesLookup.limit += 100;
+    renderZonesLookup(state);
+  });
+
+  $('anomalies-tbody').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-anomaly-idx]');
+    const a = btn && anomaliesData?.anomalies[Number(btn.dataset.anomalyIdx)];
+    if (!a) return;
+    onOpenInCalculator({ ...state.input, ...a.input, fromTflName: null, toTflName: null });
+  });
+
+  $('zonal-payg-tbody').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-zonal-idx]');
+    const z = btn && anomaliesData?.zonalBeatsPayg?.[Number(btn.dataset.zonalIdx)];
+    if (!z) return;
+    onOpenInCalculator({ ...state.input, ...z.input, fromTflName: null, toTflName: null });
+  });
+
+  $('zones-tbody').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-use-calc]');
+    if (!btn) return;
+    const target = btn.dataset.useTarget === 'to' ? 'to' : 'from';
+    const calcVal = btn.dataset.useCalc;
+    const nextInput = { ...state.input };
+    nextInput[target] = calcVal;
+    nextInput[target === 'from' ? 'fromTflName' : 'toTflName'] = cleanTflName(calcVal, btn.dataset.useName);
+    onOpenInCalculator(nextInput);
+  });
+}
