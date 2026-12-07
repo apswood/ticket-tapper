@@ -20,13 +20,14 @@
   <meta property="og:site_name" content="Ticket Tapper Fares">
   <meta property="og:locale" content="en_GB">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Ticket Fares Tapper | UK Rail Fare Comparison Desk">
+  <meta name="twitter:title" content="Ticket Tapper Fares | UK Rail Fare Comparison Desk">
   <meta name="twitter:description" content="Compare Direct Rail, Split/Start-Short, Day Travelcard (Z1-6), Season/Flexi, and Contactless/Oyster PAYG caps across WCML, ECML, MML, Thameslink, BML, South Western lines from Waterloo and TfL Zones 1-6.">
   <meta name="twitter:image" content="https://fares.apswood.uk/og-image.png">
   <script src="./js/theme-init.js"></script>
   <link rel="preload" href="./fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./styles/app.css?v=22">
   <link rel="stylesheet" href="./styles/br.css?v=22">
+  <link rel="stylesheet" href="./styles/planner.css?v=1">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -87,6 +88,13 @@
             <path d="M5 5h6M5 8.5h2M9 8.5h2M5 11h2M9 11h2"/>
           </svg>
           <span>Fare calculator</span>
+        </a>
+        <a href="#planner" class="nav-item" data-view="planner">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="5.5"/>
+            <path d="M8 4.8V8l2.2 1.4"/>
+          </svg>
+          <span>Live &amp; cross-London</span>
         </a>
         <a href="#anomalies" class="nav-item" data-view="anomalies">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -447,6 +455,137 @@
           </details>
           </div>
         </div>
+      </section>
+
+      <!-- ==================== VIEW: LIVE & CROSS-LONDON PLANNER ==================== -->
+      <section class="view view-stack" id="view-planner" data-view-panel="planner" hidden>
+        <div class="title-row">
+          <div>
+            <p class="eyebrow">Live &amp; orbital routing</p>
+            <h1>Journey planner &amp; cross-London routes</h1>
+            <p class="sub">Compare multi-terminus National Rail departures and Zone 1-avoiding cross-London routes.</p>
+          </div>
+        </div>
+
+        <section class="panel planner-panel" id="planner-termini-panel" aria-label="Multi-terminus departure planner">
+          <header>
+            <div>
+              <h2>Multi-terminus next valid train</h2>
+              <p class="meta">Compare London termini simultaneously for quickest arrival vs cheapest valid walk-up ticket.</p>
+            </div>
+            <span class="pill neutral" id="planner-status-badge">Ready</span>
+          </header>
+
+          <div class="planner-controls">
+            <div class="field planner-field-corridor">
+              <label for="planner-corridor">Destination corridor</label>
+              <select id="planner-corridor" class="input"></select>
+            </div>
+
+            <div class="field">
+              <label id="planner-mode-label">Departure source</label>
+              <div class="segmented" id="planner-mode-toggle" role="group" aria-labelledby="planner-mode-label">
+                <button type="button" data-planner-mode="live" aria-pressed="true">Live now</button>
+                <button type="button" data-planner-mode="scheduled" aria-pressed="false">Choose time</button>
+              </div>
+            </div>
+
+            <div class="field" id="planner-time-field" hidden>
+              <label for="planner-depart-time">Depart from</label>
+              <input type="time" id="planner-depart-time" class="input" value="09:00">
+            </div>
+
+            <div class="field">
+              <label id="planner-day-label">Day type</label>
+              <div class="segmented" id="planner-day-type" role="group" aria-labelledby="planner-day-label">
+                <button type="button" data-day-type="weekday" aria-pressed="true">Weekday</button>
+                <button type="button" data-day-type="weekend" aria-pressed="false">Weekend</button>
+              </div>
+            </div>
+
+            <div class="field planner-field-split">
+              <label for="planner-split-crs">Split stop (optional)</label>
+              <input type="text" id="planner-split-crs" class="input planner-crs-input" maxlength="3" placeholder="e.g. FPK, HAT, PBR" autocomplete="off">
+              <span class="hint" id="planner-split-hint"></span>
+            </div>
+
+            <div class="planner-refresh-wrap">
+              <button type="button" class="btn primary" id="planner-refresh-btn">Refresh</button>
+            </div>
+          </div>
+
+          <div class="notice-banner positive planner-tradeoff-banner" id="planner-tradeoff-banner" hidden></div>
+
+          <div class="planner-summary-grid" id="planner-summary-cards">
+            <article class="planner-summary-card is-quickest" id="planner-card-quickest"></article>
+            <article class="planner-summary-card is-cheapest" id="planner-card-cheapest"></article>
+          </div>
+
+          <div class="table-wrap">
+            <table class="planner-table">
+              <thead>
+                <tr>
+                  <th>Origin</th>
+                  <th>Dep</th>
+                  <th>Est. Arrival</th>
+                  <th class="n">Journey</th>
+                  <th>Operator / Platform</th>
+                  <th>Cheapest Valid Fare</th>
+                  <th>Split-stop</th>
+                </tr>
+              </thead>
+              <tbody id="planner-departures-tbody"></tbody>
+            </table>
+          </div>
+
+          <section class="planner-notices" id="planner-notices" aria-label="National Rail service notices" hidden></section>
+          <footer class="planner-meta-footer" id="planner-meta-footer"></footer>
+        </section>
+
+        <section class="panel pathfinder-panel" id="planner-cross-london-panel" aria-label="Cross-London shortest vs cheapest pathfinder">
+          <header>
+            <div>
+              <h2>Cross-London shortest time vs cheapest path</h2>
+              <p class="meta">Multi-objective Dijkstra comparing Zone 1 direct routes vs Zone 1-avoiding Overground orbital links.</p>
+            </div>
+            <span class="pill accent">March 2026 PAYG</span>
+          </header>
+
+          <div class="pathfinder-presets" id="pathfinder-presets" role="group" aria-label="Quick-pick cross-London routes">
+            <button type="button" class="btn compact pathfinder-preset-btn" data-from="PUT" data-to="EUS" aria-pressed="true">Putney -&gt; Euston</button>
+            <button type="button" class="btn compact pathfinder-preset-btn" data-from="RMD" data-to="SRA" aria-pressed="false">Richmond -&gt; Stratford</button>
+            <button type="button" class="btn compact pathfinder-preset-btn" data-from="WIM" data-to="HHY" aria-pressed="false">Wimbledon -&gt; Highbury &amp; Islington</button>
+          </div>
+
+          <div class="pathfinder-controls">
+            <div class="field">
+              <label for="pathfinder-from">From station</label>
+              <select id="pathfinder-from" class="input"></select>
+            </div>
+            <div class="field">
+              <label for="pathfinder-to">To station</label>
+              <select id="pathfinder-to" class="input"></select>
+            </div>
+            <div class="field">
+              <label for="pathfinder-window">Travel window</label>
+              <select id="pathfinder-window" class="input">
+                <option value="offpeak">Off-Peak</option>
+                <option value="peak">Peak</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="pathfinder-railcard">Railcard</label>
+              <select id="pathfinder-railcard" class="input"></select>
+            </div>
+          </div>
+
+          <div class="notice-banner positive pathfinder-tradeoff" id="pathfinder-tradeoff"></div>
+
+          <div class="pathfinder-cards-grid" id="pathfinder-cards-grid">
+            <article class="pathfinder-route-card is-fastest" id="pathfinder-card-fastest"></article>
+            <article class="pathfinder-route-card is-cheapest" id="pathfinder-card-cheapest"></article>
+          </div>
+        </section>
       </section>
 
       <!-- ==================== VIEW 2: MKC-EUS BENCHMARK ==================== -->
