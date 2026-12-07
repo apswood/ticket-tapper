@@ -203,11 +203,11 @@
 }
 
 .search-filter-days {
-  grid-column: span 7;
+  grid-column: span 6;
 }
 
 .search-filter-type {
-  grid-column: span 5;
+  grid-column: span 6;
 }
 
 .search-filter-actions {
@@ -1046,6 +1046,13 @@
 .strategy-table tr.is-winner td:first-child {
   padding-left: 12px;
   background: transparent;
+}
+
+@media (max-width: 768px) {
+  .strategy-table tr.is-winner td:first-child,
+  .strategy-table tbody tr.is-winner:hover td:first-child {
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  }
 }
 
 .strategy-name {
