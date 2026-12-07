@@ -9,6 +9,7 @@
  * Uses exact 5p railcard rounding (ADR-0002) and March 2026 TfL PAYG single fares.
  */
 import { LONDON_NODES, buildAdjacency } from './london-graph.js';
+import { NODE_TO_OSI_NAMES, findOsiBetween } from './osi-data.js';
 
 const INTERCHANGE_PENALTY_MINS = 4;
 
@@ -74,35 +75,30 @@ function bestZoneForNode(nodeId, targetPreferHigher = true) {
   return targetPreferHigher ? Math.max(...z) : Math.min(...z);
 }
 
-function extractRouteSummary(pathEdges, fromId, toId, { window, railcard }) {
-  let totalMins = 0;
+function round2(val) {
+  return Math.round(val * 100) / 100;
+}
+
+function summarizeZoneUsage(edges) {
   let usedNR = false;
   let usedTfL = false;
   let enteredZone1 = false;
   let minZone = 6;
   let maxZone = 1;
-  const pinkReaders = [];
-
-  // Track paid (non-WALK) nodes for accurate zone range
   const paidNodes = new Set();
-  for (let i = 0; i < pathEdges.length; i++) {
-    const e = pathEdges[i];
-    totalMins += e.mins;
-    if (i > 0 && pathEdges[i - 1].line !== e.line && e.mode !== 'WALK' && pathEdges[i - 1].mode !== 'WALK') {
-      totalMins += INTERCHANGE_PENALTY_MINS;
-    }
-    if (e.mode !== 'WALK') {
-      paidNodes.add(e.from);
-      paidNodes.add(e.to);
-      if (e.mode === 'NR') usedNR = true;
-      else usedTfL = true;
-    }
+
+  for (const e of edges) {
+    if (e.mode === 'WALK') continue;
+    paidNodes.add(e.from);
+    paidNodes.add(e.to);
+    if (e.mode === 'NR') usedNR = true;
+    else usedTfL = true;
   }
 
   for (const nid of paidNodes) {
     const node = LONDON_NODES[nid];
     if (!node) continue;
-    // Boundary stations like VXH (1/2) or PUT (2/3) get passenger-friendly zone treatment:
+    // Boundary stations like VXH (1/2), ECT (1/2), or PUT (2/3) get passenger-friendly zone treatment:
     // only mark Zone 1 entered if a paid node is strictly Zone 1 (not Zone 1/2 boundary when staying out of Z1)
     if (node.zones.length === 1 && node.zones[0] === 1) {
       enteredZone1 = true;
@@ -115,7 +111,48 @@ function extractRouteSummary(pathEdges, fromId, toId, { window, railcard }) {
     }
   }
 
+  return { paidNodes, usedNR, usedTfL, enteredZone1, minZone, maxZone };
+}
+
+function priceSegmentEdges(edges, window, railcard) {
+  const { paidNodes, usedNR, usedTfL, enteredZone1, minZone, maxZone } = summarizeZoneUsage(edges);
+  if (paidNodes.size === 0) return 0;
+  return priceCrossLondonPath({ minZone, maxZone, enteredZone1, usedNR, usedTfL, window, railcard });
+}
+
+function findModeTransferOsi(nodeId, prevMode, nextMode) {
+  if ((prevMode === 'NR') === (nextMode === 'NR')) return null;
+  const aliases = NODE_TO_OSI_NAMES[String(nodeId || '').toUpperCase()];
+  if (!aliases || aliases.length < 2) return null;
+  const nrNames = aliases.filter((n) => /\b(nr|tlnk)\b/i.test(n));
+  const tflNames = aliases.filter((n) => !/\b(nr|tlnk)\b/i.test(n));
+  if (!nrNames.length || !tflNames.length) return null;
+
+  const fromList = prevMode === 'NR' ? nrNames : tflNames;
+  const toList = nextMode === 'NR' ? nrNames : tflNames;
+  for (const a of fromList) {
+    for (const b of toList) {
+      const match = findOsiBetween(a, b);
+      if (match) return match;
+    }
+  }
+  return null;
+}
+
+function extractRouteSummary(pathEdges, fromId, toId, { window, railcard }) {
+  let totalMins = 0;
+  for (let i = 0; i < pathEdges.length; i++) {
+    const e = pathEdges[i];
+    totalMins += e.mins;
+    if (i > 0 && pathEdges[i - 1].line !== e.line && e.mode !== 'WALK' && pathEdges[i - 1].mode !== 'WALK') {
+      totalMins += INTERCHANGE_PENALTY_MINS;
+    }
+  }
+
+  const { paidNodes, usedNR, usedTfL, enteredZone1 } = summarizeZoneUsage(pathEdges);
+
   // Identify Pink Card Reader interchanges (intermediate stations where route avoids Zone 1)
+  const pinkReaders = [];
   if (!enteredZone1) {
     for (let i = 0; i < pathEdges.length - 1; i++) {
       const mid = pathEdges[i].to;
@@ -126,9 +163,113 @@ function extractRouteSummary(pathEdges, fromId, toId, { window, railcard }) {
     }
   }
 
+  // Evaluate paid rail segments separated by mid-journey WALK edges for TfL OSI merging vs split charging
+  const paidSegments = [];
+  const walkBridges = []; // mid-journey WALK edges sitting between two paid segments
+  let curSeg = [];
+  for (let i = 0; i < pathEdges.length; i++) {
+    const e = pathEdges[i];
+    if (e.mode !== 'WALK') {
+      curSeg.push(e);
+    } else if (curSeg.length > 0 && pathEdges.slice(i + 1).some((later) => later.mode !== 'WALK')) {
+      paidSegments.push(curSeg);
+      curSeg = [];
+      walkBridges.push(e);
+    }
+  }
+  if (curSeg.length > 0) paidSegments.push(curSeg);
+
+  const osiInterchanges = [];
+  let nonOsiSplit = false;
+
+  // Group contiguous paid segments bridged by valid OSIs into single charged PAYG journeys
+  const mergedJourneys = paidSegments.length > 0 ? [[...paidSegments[0]]] : [];
+  const validOsiBridges = [];
+  for (let i = 0; i < walkBridges.length; i++) {
+    const bridge = walkBridges[i];
+    const nextSeg = paidSegments[i + 1] || [];
+    const osi = findOsiBetween(bridge.from, bridge.to);
+    if (osi && bridge.mins <= osi.mins) {
+      mergedJourneys[mergedJourneys.length - 1].push(...nextSeg);
+      validOsiBridges.push({ bridge, osi, segBefore: paidSegments[i], segAfter: nextSeg });
+    } else {
+      nonOsiSplit = true;
+      mergedJourneys.push([...nextSeg]);
+    }
+  }
+
   const fareGbp = paidNodes.size === 0
     ? 0
-    : priceCrossLondonPath({ minZone, maxZone, enteredZone1, usedNR, usedTfL, window, railcard });
+    : round2(mergedJourneys.reduce((sum, segEdges) => sum + priceSegmentEdges(segEdges, window, railcard), 0));
+
+  let totalOsiSaving = 0;
+  if (validOsiBridges.length > 0 && !nonOsiSplit) {
+    const splitCost = round2(
+      paidSegments.reduce((sum, segEdges) => sum + priceSegmentEdges(segEdges, window, railcard), 0)
+    );
+    totalOsiSaving = Math.max(0, round2(splitCost - fareGbp));
+  }
+
+  for (let i = 0; i < validOsiBridges.length; i++) {
+    const { bridge, osi, segBefore, segAfter } = validOsiBridges[i];
+    const pairSplitSaving =
+      validOsiBridges.length === 1 && !nonOsiSplit
+        ? totalOsiSaving
+        : Math.max(
+            0,
+            round2(
+              priceSegmentEdges(segBefore, window, railcard) +
+                priceSegmentEdges(segAfter, window, railcard) -
+                priceSegmentEdges([...segBefore, ...segAfter], window, railcard)
+            )
+          );
+    osiInterchanges.push({
+      kind: 'walk-osi',
+      from: bridge.from,
+      to: bridge.to,
+      fromName: LONDON_NODES[bridge.from]?.name || bridge.from,
+      toName: LONDON_NODES[bridge.to]?.name || bridge.to,
+      ruleNameA: osi.nameA,
+      ruleNameB: osi.nameB,
+      walkMins: bridge.mins,
+      maxMins: osi.mins,
+      type: osi.type,
+      paperAllowed: osi.paperAllowed,
+      contactlessOnly: osi.contactlessOnly,
+      notes: osi.notes,
+      savedVsSplitGbp: pairSplitSaving,
+    });
+  }
+
+  // Detect same-station NR <-> TfL gateline OSIs on mode transfers
+  const seenStationOsi = new Set();
+  for (let i = 0; i < pathEdges.length - 1; i++) {
+    const a = pathEdges[i];
+    const b = pathEdges[i + 1];
+    if (a.mode === 'WALK' || b.mode === 'WALK') continue;
+    const nodeId = a.to;
+    if (seenStationOsi.has(nodeId)) continue;
+    const txOsi = findModeTransferOsi(nodeId, a.mode, b.mode);
+    if (txOsi) {
+      seenStationOsi.add(nodeId);
+      osiInterchanges.push({
+        kind: 'station-osi',
+        from: nodeId,
+        to: nodeId,
+        fromName: LONDON_NODES[nodeId]?.name || nodeId,
+        toName: LONDON_NODES[nodeId]?.name || nodeId,
+        ruleNameA: txOsi.nameA,
+        ruleNameB: txOsi.nameB,
+        walkMins: INTERCHANGE_PENALTY_MINS,
+        maxMins: txOsi.mins,
+        type: txOsi.type,
+        paperAllowed: txOsi.paperAllowed,
+        contactlessOnly: txOsi.contactlessOnly,
+        notes: txOsi.notes,
+        savedVsSplitGbp: 0,
+      });
+    }
+  }
 
   // Collapse consecutive legs on the same line
   const legs = [];
@@ -161,6 +302,9 @@ function extractRouteSummary(pathEdges, fromId, toId, { window, railcard }) {
     avoidsZone1: !enteredZone1,
     modeMix: usedNR && usedTfL ? 'NR+TfL Mixed' : usedNR ? 'National Rail' : 'TfL Only',
     pinkCardReaderStations: pinkReaders,
+    osiInterchanges,
+    osiSavingGbp: totalOsiSaving,
+    nonOsiSplit,
     legs,
   };
 }
@@ -271,6 +415,7 @@ export function findCrossLondonRoutes(fromId, toId, opts = {}) {
     ? Math.round((costSavingGbp / (timeDiffMins / 60)) * 100) / 100
     : null;
 
+  const osiBannerSaving = Math.max(fastest.osiSavingGbp || 0, cheapest.osiSavingGbp || 0);
   const tradeoff =
     costSavingGbp > 0
       ? {
@@ -279,12 +424,19 @@ export function findCrossLondonRoutes(fromId, toId, opts = {}) {
           valuePerHourGbp,
           summary: `Save £${costSavingGbp.toFixed(2)} for +${timeDiffMins} min (${cheapest.avoidsZone1 ? 'avoids Zone 1' : cheapest.modeMix}).`,
         }
-      : {
-          costSavingGbp: 0,
-          timeDiffMins: 0,
-          valuePerHourGbp: null,
-          summary: 'Fastest route is also the cheapest PAYG option.',
-        };
+      : osiBannerSaving > 0
+        ? {
+            costSavingGbp: 0,
+            timeDiffMins: 0,
+            valuePerHourGbp: null,
+            summary: `Single through-fare via Out-of-Station Interchange (saves £${osiBannerSaving.toFixed(2)} vs 2 separate journeys).`,
+          }
+        : {
+            costSavingGbp: 0,
+            timeDiffMins: 0,
+            valuePerHourGbp: null,
+            summary: 'Fastest route is also the cheapest PAYG option.',
+          };
 
   return {
     ok: true,

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { findCrossLondonRoutes, priceCrossLondonPath } from '../public/js/pathfinder.js';
+import { OSI_META, OSI_RULES, findOsiBetween, findSameNlcOsis } from '../public/js/osi-data.js';
 
 test('Putney (PUT) -> Euston (EUS): Fastest cuts through Zone 1, Cheapest avoids Zone 1 via Overground & saves money', () => {
   const res = findCrossLondonRoutes('PUT', 'EUS', { window: 'offpeak', railcard: 'None' });
@@ -41,4 +42,46 @@ test('priceCrossLondonPath applies exact 5p railcard rounding off-peak only', ()
   assert.equal(adultOff, 2.00);
   assert.equal(rcOff, 1.30);
   assert.equal(rcPeak, 2.20);
+});
+
+test('Official TfL OSI dataset compiles 152 rules and resolves walk & same-NLC OSIs', () => {
+  assert.equal(OSI_META.asOf, '2026-03-01');
+  assert.equal(OSI_RULES.length, 152);
+
+  const ham = findOsiBetween('HMC', 'HMD');
+  assert.ok(ham);
+  assert.equal(ham.mins, 20);
+  assert.equal(ham.type, 'Magnetic & PAYG');
+  assert.equal(ham.paperAllowed, true);
+
+  const put = findOsiBetween('PUT', 'EPU');
+  assert.ok(put);
+  assert.equal(put.mins, 30);
+  assert.equal(put.type, 'PAYG only');
+
+  const cam = findOsiBetween('CMR', 'CTN');
+  assert.ok(cam);
+  assert.equal(cam.mins, 20);
+  assert.equal(cam.type, 'PAYG only');
+
+  const wgc = findSameNlcOsis('WGC');
+  assert.equal(wgc.length, 1);
+  assert.equal(wgc[0].minsAB, 15);
+  assert.equal(wgc[0].contactlessOnly, true);
+});
+
+test('Goldhawk Road (GHR) -> Earl\'s Court (ECT) via Hammersmith OSI merges into 1 Zone 2 fare saving vs 2 journeys', () => {
+  const off = findCrossLondonRoutes('GHR', 'ECT', { window: 'offpeak', railcard: 'None' });
+  assert.equal(off.ok, true);
+  assert.equal(off.cheapest.fareGbp, 2.00);
+  assert.equal(off.cheapest.osiSavingGbp, 2.00);
+  assert.equal(off.cheapest.osiInterchanges.length, 1);
+  assert.equal(off.cheapest.osiInterchanges[0].kind, 'walk-osi');
+  assert.equal(off.cheapest.osiInterchanges[0].maxMins, 20);
+  assert.equal(off.cheapest.osiInterchanges[0].paperAllowed, true);
+
+  const peak = findCrossLondonRoutes('GHR', 'ECT', { window: 'peak', railcard: 'None' });
+  assert.equal(peak.ok, true);
+  assert.equal(peak.cheapest.fareGbp, 2.10);
+  assert.equal(peak.cheapest.osiSavingGbp, 2.10);
 });

@@ -18,6 +18,9 @@ export const LONDON_NODES = Object.freeze({
   ZFD: { id: 'ZFD', name: 'Farringdon', zones: [1], pinkReader: false, modes: ['NR', 'LU', 'EL'] },
   VXH: { id: 'VXH', name: 'Vauxhall', zones: [1, 2], pinkReader: false, modes: ['NR', 'LU'] },
   ECT: { id: 'ECT', name: "Earl's Court", zones: [1, 2], pinkReader: false, modes: ['LU'] },
+  HMD: { id: 'HMD', name: 'Hammersmith (Dist/Picc)', zones: [2], pinkReader: false, modes: ['LU'] },
+  HMC: { id: 'HMC', name: 'Hammersmith (C&H)', zones: [2], pinkReader: false, modes: ['LU'] },
+  GHR: { id: 'GHR', name: 'Goldhawk Road', zones: [2], pinkReader: false, modes: ['LU'] },
 
   // Zone 2/3 Orbital & Overground Hubs (Zone 1 Avoidance Backbone)
   PUT: { id: 'PUT', name: 'Putney', zones: [2, 3], pinkReader: false, modes: ['NR'] },
@@ -46,7 +49,7 @@ export const LONDON_NODES = Object.freeze({
 export const LONDON_EDGES = Object.freeze([
   // Putney / South West London -> Zone 1 (Fastest NR / Tube)
   { from: 'PUT', to: 'CLJ', mins: 5, mode: 'NR', line: 'South Western Railway' },
-  { from: 'PUT', to: 'EPU', mins: 5, mode: 'WALK', line: 'Walk (5 min to East Putney)' },
+  { from: 'PUT', to: 'EPU', mins: 5, mode: 'WALK', line: 'Walk (5 min to East Putney)', osi: true },
   { from: 'CLJ', to: 'VXH', mins: 5, mode: 'NR', line: 'South Western Railway' },
   { from: 'CLJ', to: 'WAT', mins: 9, mode: 'NR', line: 'South Western Railway' },
   { from: 'CLJ', to: 'VIC', mins: 7, mode: 'NR', line: 'Southern' },
@@ -87,8 +90,15 @@ export const LONDON_EDGES = Object.freeze([
   { from: 'CLJ', to: 'CWX', mins: 18, mode: 'LO', line: 'Windrush line (Overground)' },
   { from: 'CWX', to: 'HHY', mins: 20, mode: 'LO', line: 'Windrush line (Overground)' },
 
+  // Hammersmith Out-of-Station Interchange (Circle/H&C <-> District/Piccadilly) & West London
+  { from: 'GHR', to: 'HMC', mins: 2, mode: 'LU', line: 'Circle / Hammersmith & City line' },
+  { from: 'HMC', to: 'HMD', mins: 4, mode: 'WALK', line: 'Out-of-Station Interchange (4 min walk)', osi: true },
+  { from: 'HMD', to: 'ECT', mins: 5, mode: 'LU', line: 'District / Piccadilly line' },
+  { from: 'HMC', to: 'PAD', mins: 12, mode: 'LU', line: 'Circle / Hammersmith & City line' },
+  { from: 'GHR', to: 'SPB', mins: 4, mode: 'LU', line: 'Circle / Hammersmith & City line' },
+
   // Walking Links for Zone-2 Exit / Avoiding Zone 1 Boundary
-  { from: 'CMR', to: 'CTN', mins: 4, mode: 'WALK', line: 'Walk (4 min Camden Road - Camden Town)' },
+  { from: 'CMR', to: 'CTN', mins: 4, mode: 'WALK', line: 'Walk (4 min Camden Road - Camden Town)', osi: true },
   { from: 'CMR', to: 'EUS', mins: 14, mode: 'WALK', line: 'Walk (14 min Camden Road - Euston, stays Zone 2)' },
 
   // Outer Zone 3 / Zone 4 Connections

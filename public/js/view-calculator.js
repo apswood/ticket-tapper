@@ -27,6 +27,7 @@ import {
 import { MULTI_TERMINUS_GROUPS } from './journey-planner.js';
 import { LONDON_NODES } from './london-graph.js';
 import { RDM_STATIONS } from './rdm-stations.js';
+import { findSameNlcOsis, findOsiBetween } from './osi-data.js';
 import { renderCorridor } from './corridor-svg.js';
 export { renderCorridor };
 
@@ -783,8 +784,26 @@ function renderContextualLinks(res) {
     return;
   }
 
+  const osiHints = [];
+  const pairOsi = (fromCrs || nFrom) && (toCrs || nTo) ? findOsiBetween(nFrom || fromCrs, nTo || toCrs) : null;
+  if (pairOsi) {
+    osiHints.push(`${pairOsi.nameA} <-> ${pairOsi.nameB} (${pairOsi.mins} min ${pairOsi.type})`);
+  } else {
+    const checkKeys = [...new Set([plannerDest, nFrom, nTo, res.input.fromTflName, res.input.toTflName].filter(Boolean))];
+    for (const k of checkKeys) {
+      const same = findSameNlcOsis(k);
+      if (same.length > 0) {
+        osiHints.push(`Same-station OSI at ${same[0].nameA} (${same[0].minsAB} min ${same[0].type})`);
+        break;
+      }
+    }
+  }
+  const osiBadgeHtml = osiHints.length
+    ? `<span class="pill osi" title="TfL Out-of-Station Interchange window">OSI</span><span class="calc-context-osi">${escapeHtml(osiHints[0])}</span>`
+    : '';
+
   slot.hidden = false;
-  slot.innerHTML = `<span class="calc-context-label">Live &amp; routing tools</span>${links.join('')}`;
+  slot.innerHTML = `<span class="calc-context-label">Live &amp; routing tools</span>${links.join('')}${osiBadgeHtml}`;
 }
 
 // ---------- Inline Station Search Combobox & Corridor Interactions ----------

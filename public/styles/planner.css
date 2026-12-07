@@ -119,6 +119,59 @@
   text-decoration: none;
 }
 
+.pill.osi {
+  background: rgba(13, 148, 136, 0.14);
+  color: #0f766e;
+}
+
+.osi-callout {
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid #14b8a6;
+  background: #f0fdfa;
+  color: #115e59;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.osi-note {
+  margin: 0 0 12px;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+.calc-context-osi {
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pill.osi {
+    background: rgba(45, 212, 191, 0.18);
+    color: #99f6e4;
+  }
+
+  :root:not([data-theme="light"]) .osi-callout {
+    border-color: rgba(45, 212, 191, 0.45);
+    background: rgba(20, 184, 166, 0.14);
+    color: #ccfbf1;
+  }
+}
+
+:root[data-theme="dark"] .pill.osi {
+  background: rgba(45, 212, 191, 0.18);
+  color: #99f6e4;
+}
+
+:root[data-theme="dark"] .osi-callout {
+  border-color: rgba(45, 212, 191, 0.45);
+  background: rgba(20, 184, 166, 0.14);
+  color: #ccfbf1;
+}
+
 .planner-crs-input {
   text-transform: uppercase;
   font-family: var(--font-head);
