@@ -2,6 +2,7 @@ import {
   STATIONS,
   STATION_BY_NAME,
   FARES_DB,
+  OPEN_RETURN_FARES,
   HUB_PAYG_BY_PAIR,
   RAILCARDS,
   SEASON_FARE_BY_STATION,
@@ -9,13 +10,20 @@ import {
   THAMESLINK_CORE_NR,
   TERMINUS_ACCESSIBILITY,
   stationRoutes,
-} from './data.js?v=6';
+} from './data.js?v=7';
 import { resolveStation, mapZoneToCalcZone } from './tfl-lookup.js?v=5';
 
 export function isYouthRailcard(railcard) {
   return railcard === '16-25 Railcard' || railcard === '26-30 Railcard' || railcard === '16-17 Saver';
 }
 
+/**
+ * Returns true for Railcards whose holders receive Oyster off-peak PAYG discounts (1/3 off single fares & caps).
+ * 16–25, 26–30, Senior, and Disabled Persons Railcards can be linked onto an Oyster card at a station.
+ * Note: the National Rail 16–17 Saver cannot itself be loaded onto a standard Oyster card (under-18 TfL PAYG
+ * discounts require a 16+ Zip Oyster photocard); it is kept here so Option 4 and London add-ons apply the
+ * Oyster youth off-peak cap proxy (£5.90 Z1–2 / £16.05 WFJ) rather than full adult PAYG caps.
+ */
 export function isOysterDiscountRailcard(railcard) {
   return isYouthRailcard(railcard) || railcard === 'Senior Railcard' || railcard === 'Disabled Persons Railcard';
 }
@@ -66,13 +74,17 @@ export function windowMatches(fareWindow, selectedWindow) {
 
 export function calcEffectiveFare(fare, { railcard, travelWindow, journeyType, month }) {
   const isSingle = journeyType === 'Single (One-Way)';
+  const isOpenReturn = journeyType === 'Open Return (1 Month)';
+  const isEstimatedOpenReturn = isOpenReturn && !fare.isOpenReturn;
   const usesExplicitSingle = isSingle && fare.singleFare != null;
   const singleLegWarning = isSingle && !usesExplicitSingle && !fare.isSingleLegPriced;
   const base = isSingle
     ? usesExplicitSingle
       ? round2(fare.singleFare)
       : round2(fare.baseAdultFare * 0.5)
-    : round2(fare.baseAdultFare);
+    : isEstimatedOpenReturn
+      ? round2((fare.singleFare != null ? fare.singleFare : round2(fare.baseAdultFare * 0.5)) * 2)
+      : round2(fare.baseAdultFare);
   const rawDisc = floorTo5p(base * 0.666);
   const halfDisc = floorTo5p(base * 0.5);
   const effectiveMonth = month ?? new Date().getMonth() + 1;
@@ -84,6 +96,7 @@ export function calcEffectiveFare(fare, { railcard, travelWindow, journeyType, m
     discounted,
     singleLegWarning,
     usesExplicitSingle,
+    isEstimatedOpenReturn,
   });
 
   if (railcard === 'None') {
@@ -200,6 +213,17 @@ export function calcEffectiveFare(fare, { railcard, travelWindow, journeyType, m
   return out(base, 'Standard Adult fare', false, false);
 }
 
+/**
+ * Additional London Tube/Bus PAYG cost added onto point-to-point rail tickets (Options 1 & 2).
+ * - `None (Terminus only)` or Zone-origin (`lowOrder === 0`): £0.00.
+ * - `Light (1-2 Tube/Bus trips)`: 2 Tube/Bus trips (£6.20 peak / £6.00 off-peak / £4.00 linked Oyster off-peak).
+ * - `Zone 1-2 only` vs `Heavy (3+ trips / Daily Cap)`: both return the TfL Zones 1–2 daily cap (£8.90 adult,
+ *   £5.90 linked Oyster off-peak) for point-to-point rail add-ons in Options 1 & 2, because inner-London rail
+ *   tickets exclude Tube/Bus travel beyond the terminus. The distinction is in Option 4 (`Contactless / Oyster`),
+ *   where `Zone 1-2 only` caps Option 4 at `min(outerDailyCap, railPAYG + Z1–2 cap)` (staying below the outer
+ *   cap on short outer flows such as Watford Junction), whereas `Heavy` assumes 3+ multi-zone trips that hit
+ *   the outer station's full all-in `dailyCap` and compete directly with Option 3 (Zones 1–6 Day Travelcard).
+ */
 export function calcLondonAddon({ londonZones, lowOrder, railcard, travelWindow }) {
   if (londonZones === 'None (Terminus only)' || lowOrder === 0) return 0;
   const isOysterOffPeak = isOysterDiscountRailcard(railcard) && travelWindow !== 'Weekday Peak';
@@ -207,15 +231,12 @@ export function calcLondonAddon({ londonZones, lowOrder, railcard, travelWindow 
     if (isOysterOffPeak) return 4.0;
     return travelWindow === 'Weekday Peak' ? 6.2 : 6.0;
   }
-  if (londonZones === 'Zone 1-2 only') {
-    const z12 = STATION_BY_NAME.get('TfL Zone 2');
-    if (isOysterOffPeak) return z12?.paygYouthOffPeakDailyCap ?? 5.9;
-    return travelWindow === 'Weekday Peak'
-      ? (z12?.paygDailyPeakCap ?? 8.9)
-      : (z12?.paygDailyOffPeakCap ?? 8.9);
-  }
-  // Heavy (3+ trips / Daily Cap)
-  return isOysterOffPeak ? 5.9 : 8.9;
+  // Both 'Zone 1-2 only' and 'Heavy (3+ trips / Daily Cap)' use the TfL Zones 1–2 daily cap add-on
+  const z12 = STATION_BY_NAME.get('TfL Zone 2');
+  if (isOysterOffPeak) return z12?.paygYouthOffPeakDailyCap ?? 5.9;
+  return travelWindow === 'Weekday Peak'
+    ? (z12?.paygDailyPeakCap ?? 8.9)
+    : (z12?.paygDailyOffPeakCap ?? 8.9);
 }
 
 export function calcZonePayg(crossStation, { railcard, travelWindow, journeyType }) {
@@ -391,9 +412,9 @@ export function evaluateJourney(input, opts = {}) {
   };
 
   const effectiveMonth = opts.month ?? input.month ?? new Date().getMonth() + 1;
+  const isOpenReturn = input.journeyType === 'Open Return (1 Month)';
 
-  // Pre-compute effective prices for all fares in FARES_DB
-  const pricedFares = FARES_DB.map((f) => {
+  const priceFareRow = (f) => {
     const eff = calcEffectiveFare(f, { ...input, month: effectiveMonth });
     return {
       ...f,
@@ -403,11 +424,26 @@ export function evaluateJourney(input, opts = {}) {
       discounted: eff.discounted,
       singleLegWarning: eff.singleLegWarning,
       usesExplicitSingle: eff.usesExplicitSingle,
+      isEstimatedOpenReturn: eff.isEstimatedOpenReturn,
     };
-  });
+  };
+
+  // Pre-compute effective prices for all fares in FARES_DB (and OPEN_RETURN_FARES when active)
+  const pricedFares = FARES_DB.map(priceFareRow);
+  const pricedOpenReturns = isOpenReturn ? OPEN_RETURN_FARES.map(priceFareRow) : [];
 
   const formatNote = (fare) =>
     input.railcard === 'None' ? fare.notes : `${fare.effectiveNote} • ${fare.notes}`;
+
+  const formatRailTicket = (fare) =>
+    isOpenReturn && fare.isEstimatedOpenReturn
+      ? `Est. Period Return (${fare.ticketType})`
+      : fare.ticketType;
+
+  const formatRailNote = (fare) =>
+    isOpenReturn && fare.isEstimatedOpenReturn
+      ? `Estimated Open Return (2x single; return valid within 1 month — verify SVR/SOR/SSR on BR Fares) • ${formatNote(fare)}`
+      : formatNote(fare);
 
   // ---------- Option 1: Direct Rail ----------
   const isUnverifiedNrDirect = Boolean(
@@ -441,32 +477,36 @@ export function evaluateJourney(input, opts = {}) {
   const stepFree = Boolean(input.stepFree);
 
   if (route !== 'MISMATCH' && !sameStation && !isPureTube) {
-    const candidates1 = pricedFares
-      .filter(
-        (f) =>
-          f.route === route &&
-          (isThroughTl
-            ? pairMatch(f)
-            : f.lowOrder === lowOrder && f.highOrder === highOrder && londonEndOk(f)) &&
-          (lowOrder > 0 || crossMatchesFareOrigin(f)) &&
-          !f.includesTravelcard &&
-          (f.operator !== 'PAYG' || (lowOrder > 0 && ticketFormat !== 'paper' && ticketFormat !== 'eticket')) &&
-          windowMatches(f.travelWindow, input.travelWindow) &&
-          (f.operator !== 'Fast TOC Only' || bothFastToc)
-      )
-      .sort((a, b) => a.effectivePrice - b.effectivePrice);
+    const matchDirect = (f) =>
+      f.route === route &&
+      (isThroughTl
+        ? pairMatch(f)
+        : f.lowOrder === lowOrder && f.highOrder === highOrder && londonEndOk(f)) &&
+      (lowOrder > 0 || crossMatchesFareOrigin(f)) &&
+      !f.includesTravelcard &&
+      (f.operator !== 'PAYG' || (!isOpenReturn && lowOrder > 0 && ticketFormat !== 'paper' && ticketFormat !== 'eticket')) &&
+      windowMatches(f.travelWindow, input.travelWindow) &&
+      (f.operator !== 'Fast TOC Only' || bothFastToc);
+
+    const verifiedOpen1 = isOpenReturn
+      ? pricedOpenReturns.filter(matchDirect).sort((a, b) => a.effectivePrice - b.effectivePrice)
+      : [];
+    const candidates1 =
+      verifiedOpen1.length > 0
+        ? verifiedOpen1
+        : pricedFares.filter(matchDirect).sort((a, b) => a.effectivePrice - b.effectivePrice);
 
     if (candidates1.length > 0) {
       const best = candidates1[0];
       const daily = round2(best.effectivePrice + londonAddon);
       opt1 = {
         ...opt1,
-        ticket: best.ticketType + addonTag,
+        ticket: formatRailTicket(best) + addonTag,
         route: `${crossStation ? crossStation.name : best.origin} - ${best.destination}`,
         operator: best.operator,
         daily,
         weekly: round2(daily * days),
-        notes: formatNote(best),
+        notes: formatRailNote(best),
         fare: best,
       };
     }
@@ -496,20 +536,24 @@ export function evaluateJourney(input, opts = {}) {
   let railOnlyClampedFare = null;
   if (route !== 'MISMATCH' && !sameStation && !isPureTube && !isThroughTl) {
     if (isZone) {
-      const candidates2 = pricedFares
-        .filter(
-          (f) =>
-            f.route === route &&
-            f.lowOrder === 1 &&
-            (avoidShortStart ? f.highOrder === highOrder : f.highOrder >= highOrder) &&
-            f.bojOutward &&
-            f.bojReturn &&
-            f.operator !== 'PAYG' &&
-            !f.includesTravelcard &&
-            windowMatches(f.travelWindow, input.travelWindow) &&
-            (f.operator !== 'Fast TOC Only' || bothFastToc)
-        )
-        .sort((a, b) => a.effectivePrice - b.effectivePrice);
+      const matchSplitRail = (f) =>
+        f.route === route &&
+        f.lowOrder === 1 &&
+        (avoidShortStart ? f.highOrder === highOrder : f.highOrder >= highOrder) &&
+        f.bojOutward &&
+        f.bojReturn &&
+        f.operator !== 'PAYG' &&
+        !f.includesTravelcard &&
+        windowMatches(f.travelWindow, input.travelWindow) &&
+        (f.operator !== 'Fast TOC Only' || bothFastToc);
+
+      const verifiedOpenSplit = isOpenReturn
+        ? pricedOpenReturns.filter(matchSplitRail).sort((a, b) => a.effectivePrice - b.effectivePrice)
+        : [];
+      const candidates2 =
+        verifiedOpenSplit.length > 0
+          ? verifiedOpenSplit
+          : pricedFares.filter(matchSplitRail).sort((a, b) => a.effectivePrice - b.effectivePrice);
 
       const candidates2Short =
         avoidShortStart || ticketFormat === 'digital' || ticketFormat === 'eticket'
@@ -541,19 +585,19 @@ export function evaluateJourney(input, opts = {}) {
           ...opt2,
           label: '2. Start / Finish Short',
           shortLabel: 'Start / Finish Short',
-          ticket: bestShort.ticketType,
+          ticket: formatRailTicket(bestShort),
           route: `${crossStation.name} - ${bestShort.destination}`,
           operator: bestShort.operator,
           daily: shortDaily,
           weekly: round2(shortDaily * days),
-          notes: `Start/finish short via ${bestShort.destination} • ${formatNote(bestShort)}`,
+          notes: `Start/finish short via ${bestShort.destination} • ${formatRailNote(bestShort)}`,
           fare: bestShort,
         };
       } else if (bestSplit) {
         const isMixedNr = Boolean(crossStation.isNr && !crossStation.isTflRail);
         opt2 = {
           ...opt2,
-          ticket: `${crossStation.name} PAYG (£${zonePayg.toFixed(2)}) + ${bestSplit.ticketType}`,
+          ticket: `${crossStation.name} PAYG (£${zonePayg.toFixed(2)}) + ${formatRailTicket(bestSplit)}`,
           route: `${crossStation.crs}–${
             route === 'BML' || route === 'MML'
               ? STATION_BY_NAME.get(fareLondonName(bestSplit))?.crs || routeMeta.terminusCrs
@@ -562,42 +606,46 @@ export function evaluateJourney(input, opts = {}) {
           operator: `${isMixedNr ? 'NR+Tube PAYG' : 'TfL PAYG'} + ${bestSplit.operator}`,
           daily: splitDaily,
           weekly: round2(splitDaily * days),
-          notes: `Split via ${crossStation.name} ${isMixedNr ? 'NR+Tube mixed-mode' : 'Tube'} + ${formatNote(bestSplit)}`,
+          notes: `Split via ${crossStation.name} ${isMixedNr ? 'NR+Tube mixed-mode' : 'Tube'} + ${formatRailNote(bestSplit)}`,
           fare: bestSplit,
         };
       }
     } else if (avoidShortStart) {
       opt2 = { ...opt2, ticket: 'Disabled (direct tickets only)' };
     } else {
-      const candidates2 = pricedFares
-        .filter(
-          (f) =>
-            f.route === route &&
-            f.lowOrder >= 1 &&
-            f.lowOrder <= lowOrder &&
-            f.highOrder >= highOrder &&
-            (f.lowOrder < lowOrder || f.highOrder > highOrder) &&
-            londonEndOk(f) &&
-            f.bojOutward &&
-            f.bojReturn &&
-            f.operator !== 'PAYG' &&
-            !f.includesTravelcard &&
-            windowMatches(f.travelWindow, input.travelWindow) &&
-            (f.operator !== 'Fast TOC Only' || bothFastToc)
-        )
-        .sort((a, b) => a.effectivePrice - b.effectivePrice);
+      const matchShort = (f) =>
+        f.route === route &&
+        f.lowOrder >= 1 &&
+        f.lowOrder <= lowOrder &&
+        f.highOrder >= highOrder &&
+        (f.lowOrder < lowOrder || f.highOrder > highOrder) &&
+        londonEndOk(f) &&
+        f.bojOutward &&
+        f.bojReturn &&
+        f.operator !== 'PAYG' &&
+        !f.includesTravelcard &&
+        windowMatches(f.travelWindow, input.travelWindow) &&
+        (f.operator !== 'Fast TOC Only' || bothFastToc);
+
+      const verifiedOpenShort = isOpenReturn
+        ? pricedOpenReturns.filter(matchShort).sort((a, b) => a.effectivePrice - b.effectivePrice)
+        : [];
+      const candidates2 =
+        verifiedOpenShort.length > 0
+          ? verifiedOpenShort
+          : pricedFares.filter(matchShort).sort((a, b) => a.effectivePrice - b.effectivePrice);
 
       if (candidates2.length > 0) {
         const best = candidates2[0];
         const daily = round2(best.effectivePrice + londonAddon);
         opt2 = {
           ...opt2,
-          ticket: best.ticketType + addonTag,
+          ticket: formatRailTicket(best) + addonTag,
           route: `${best.origin} - ${best.destination}`,
           operator: best.operator,
           daily,
           weekly: round2(daily * days),
-          notes: formatNote(best),
+          notes: formatRailNote(best),
           fare: best,
         };
       }
@@ -609,18 +657,21 @@ export function evaluateJourney(input, opts = {}) {
     isPureTube ||
     isThroughTl ||
     (input.londonZones === 'None (Terminus only)' && lowOrder > 0) ||
-    input.journeyType === 'Single (One-Way)';
+    input.journeyType === 'Single (One-Way)' ||
+    isOpenReturn;
 
   let opt3 = {
     id: 'travelcard',
     label: '3. Day Travelcard (Z1–6)',
     shortLabel: 'Day Travelcard',
     ticket: travelcardInapplicable
-      ? isPureTube
-        ? 'Use Contactless / Oyster PAYG cap'
-        : isThroughTl
-          ? 'Not applicable (cross-London through journey)'
-          : 'Not applicable (Return/Z1–6 only)'
+      ? isOpenReturn
+        ? 'Not applicable (same-day only)'
+        : isPureTube
+          ? 'Use Contactless / Oyster PAYG cap'
+          : isThroughTl
+            ? 'Not applicable (cross-London through journey)'
+            : 'Not applicable (Return/Z1–6 only)'
       : route === 'MISMATCH'
         ? '—'
         : 'No Travelcard in DB',
@@ -628,7 +679,11 @@ export function evaluateJourney(input, opts = {}) {
     operator: '',
     daily: null,
     weekly: null,
-    notes: !travelcardInapplicable && isZone ? `Covers ${crossStation.name} + all Zones 1-6 + Rail.` : '',
+    notes: isOpenReturn
+      ? 'Day Travelcard is same-day only; cannot be used for Open Returns.'
+      : !travelcardInapplicable && isZone
+        ? `Covers ${crossStation.name} + all Zones 1-6 + Rail.`
+        : '',
     fare: null,
   };
 
@@ -716,17 +771,93 @@ export function evaluateJourney(input, opts = {}) {
       opt4 = { ...opt4, ticket: 'No PAYG through fare in DB' };
     }
   } else if (route !== 'MISMATCH' && !sameStation && capStation.contactlessValid) {
-    const isYouthOffPeak = isYouthRailcard(input.railcard) && input.travelWindow !== 'Weekday Peak';
+    const isOysterOffPeak = isOysterDiscountRailcard(input.railcard) && input.travelWindow !== 'Weekday Peak';
     const baseDailyCap =
       input.travelWindow === 'Weekday Peak' ? capStation.paygDailyPeakCap : capStation.paygDailyOffPeakCap;
-    const oysterYouthCapApplies =
-      (isPureTube || capStation.oysterValid) && isYouthOffPeak && Boolean(capStation.paygYouthOffPeakDailyCap);
-    const dailyCap = oysterYouthCapApplies ? capStation.paygYouthOffPeakDailyCap : baseDailyCap;
+    const oysterCapApplies =
+      (isPureTube || capStation.oysterValid) && isOysterOffPeak && Boolean(capStation.paygYouthOffPeakDailyCap);
+    const dailyCap = oysterCapApplies ? capStation.paygYouthOffPeakDailyCap : baseDailyCap;
     const weeklyCap = capStation.paygWeeklyCap;
 
     let daily;
     let hubPaygNote = '';
-    if (isPureTube) {
+    let openReturnPaygNote = '';
+    if (isOpenReturn) {
+      // Open Return on PAYG = two separate single-leg travel days (outward on Day A, return on Day B).
+      // Each direction day is capped independently at dailyCap.
+      let singleLegPayg;
+      if (isPureTube) {
+        singleLegPayg = round2(Math.min(dailyCap, round2(zonePayg / 2)));
+      } else {
+        const hubPayg = crossStation?.isNr
+          ? HUB_PAYG_BY_PAIR.get(`${crossStation.name}|${outerStation.name}`)
+          : null;
+        if (hubPayg) {
+          const singleHub = input.travelWindow === 'Weekday Peak' ? hubPayg.peakSingle : hubPayg.offPeakSingle;
+          singleLegPayg = round2(Math.min(dailyCap, singleHub));
+          hubPaygNote = `${hubPayg.notes} (£${singleHub.toFixed(2)} single × 2 separate days)`;
+        } else {
+          const paygCandidates = !crossStation?.isNr
+            ? pricedFares
+                .filter(
+                  (f) =>
+                    f.route === route &&
+                    f.lowOrder === lowOrder &&
+                    f.highOrder === highOrder &&
+                    (lowOrder > 0 || crossMatchesFareOrigin(f)) &&
+                    f.operator === 'PAYG' &&
+                    windowMatches(f.travelWindow, input.travelWindow)
+                )
+                .sort((a, b) => a.effectivePrice - b.effectivePrice)
+            : [];
+          if (paygCandidates.length > 0) {
+            const singleFare =
+              paygCandidates[0].singleFare != null
+                ? paygCandidates[0].singleFare
+                : round2(paygCandidates[0].baseAdultFare * 0.5);
+            singleLegPayg = round2(Math.min(dailyCap, singleFare));
+          } else if (isZone) {
+            const termPayg = pricedFares
+              .filter(
+                (f) =>
+                  f.route === route &&
+                  f.lowOrder === 1 &&
+                  f.highOrder === highOrder &&
+                  f.operator === 'PAYG' &&
+                  windowMatches(f.travelWindow, input.travelWindow)
+              )
+              .sort((a, b) => a.effectivePrice - b.effectivePrice);
+            const termSingle =
+              termPayg.length > 0
+                ? termPayg[0].singleFare != null
+                  ? termPayg[0].singleFare
+                  : round2(termPayg[0].baseAdultFare * 0.5)
+                : dailyCap;
+            singleLegPayg = round2(Math.min(dailyCap, round2(termSingle + zonePayg / 2)));
+          } else {
+            singleLegPayg = dailyCap;
+          }
+        }
+      }
+
+      const perDirectionDay =
+        input.londonZones === 'None (Terminus only)'
+          ? singleLegPayg
+          : input.londonZones === 'Heavy (3+ trips / Daily Cap)'
+            ? dailyCap
+            : round2(Math.min(dailyCap, round2(singleLegPayg + londonAddon)));
+      daily = round2(perDirectionDay * 2);
+      const openReturnRcNote = oysterCapApplies
+        ? input.railcard === '16-17 Saver'
+          ? '16–17 Saver Oyster cap proxy applied (16+ Zip Oyster required for under-18 TfL PAYG)'
+          : `${input.railcard} linked-Oyster off-peak cap applied`
+        : 'no Railcard discount';
+      openReturnPaygNote =
+        hubPaygNote ||
+        `2 separate single-leg PAYG days (£${perDirectionDay.toFixed(2)}/day × 2; daily cap £${dailyCap.toFixed(
+          2
+        )} applies separately to outward and return days; ${openReturnRcNote})`;
+    } else if (isPureTube) {
       daily =
         input.londonZones === 'Heavy (3+ trips / Daily Cap)' && input.journeyType === 'Return (Same Day)'
           ? dailyCap
@@ -789,9 +920,30 @@ export function evaluateJourney(input, opts = {}) {
     const modeTag =
       days > 1
         ? `Mon-Sun Cap £${weeklyCap.toFixed(2)}`
-        : input.journeyType === 'Single (One-Way)'
-          ? 'Single'
-          : 'Daily Cap';
+        : isOpenReturn
+          ? '2 separate days'
+          : input.journeyType === 'Single (One-Way)'
+            ? 'Single'
+            : 'Daily Cap';
+
+    const pureTubeMode = capStation.isNr && !capStation.isTflRail ? 'NR+Tube mixed' : 'TfL';
+    const pureTubeRcNote = oysterCapApplies
+      ? input.railcard === '16-17 Saver'
+        ? `16–17 Saver uses Oyster youth off-peak cap proxy (£${dailyCap.toFixed(2)} vs £${baseDailyCap.toFixed(
+            2
+          )} adult; 16+ Zip Oyster required for under-18 TfL PAYG)`
+        : `linked ${input.railcard} Oyster off-peak discount applies (£${dailyCap.toFixed(
+            2
+          )} vs £${baseDailyCap.toFixed(2)} adult)`
+      : 'no Railcard discount on Contactless';
+    const outerOysterNote =
+      input.railcard === '16-17 Saver'
+        ? `${capStation.name} Oyster off-peak daily cap proxy (£${dailyCap.toFixed(2)} vs £${baseDailyCap.toFixed(
+            2
+          )} adult); 16–17 Saver is not loadable onto standard Oyster (TfL 16+ Zip Oyster required for PAYG)`
+        : `${capStation.name} Oyster with linked ${input.railcard} off-peak daily cap (£${dailyCap.toFixed(
+            2
+          )} vs £${baseDailyCap.toFixed(2)} adult); must link Railcard to Oyster at station`;
 
     opt4 = {
       ...opt4,
@@ -809,13 +961,17 @@ export function evaluateJourney(input, opts = {}) {
       hitsWeeklyCap,
       notes: hitsWeeklyCap
         ? `Hits Mon-Sun Weekly Cap (£${weeklyCap.toFixed(2)}) — saves £${capSaved.toFixed(2)} vs daily PAYG; no Railcard discount`
-        : hubPaygNote
-          ? hubPaygNote
-          : isPureTube
-            ? `${capStation.name} ${capStation.isNr && !capStation.isTflRail ? 'NR+Tube mixed' : 'TfL'} PAYG (daily cap £${dailyCap.toFixed(2)}, weekly cap £${weeklyCap.toFixed(2)}); 16–25/26–30 Oyster off-peak discount applies`
-            : oysterYouthCapApplies
-              ? `${capStation.name} Oyster with linked ${input.railcard} off-peak daily cap (£${dailyCap.toFixed(2)} vs £${baseDailyCap.toFixed(2)} adult); must link Railcard to Oyster at station`
-              : 'Tap same card/device all week; no Railcard discount on Contactless',
+        : openReturnPaygNote
+          ? openReturnPaygNote
+          : hubPaygNote
+            ? hubPaygNote
+            : isPureTube
+              ? `${capStation.name} ${pureTubeMode} PAYG (daily cap £${dailyCap.toFixed(
+                  2
+                )}, weekly cap £${weeklyCap.toFixed(2)}); ${pureTubeRcNote}`
+              : oysterCapApplies
+                ? outerOysterNote
+                : 'Tap same card/device all week; no Railcard discount on Contactless',
     };
   }
 
@@ -922,6 +1078,12 @@ export function evaluateJourney(input, opts = {}) {
     verdict = `${winner.label} wins — £${winner.weekly.toFixed(2)}${periodText}${saveText}${digitalSuffix}`;
 
     // Practical note matching Calculator!C20 with dynamic London Zone guidance
+    const oysterRcLabel =
+      input.railcard === '16-17 Saver'
+        ? '16+ Zip Oyster / linked youth Oyster'
+        : isOysterDiscountRailcard(input.railcard)
+          ? `${input.railcard} linked Oyster`
+          : '16–25, 26–30, Senior or Disabled Persons linked Oyster';
     if (isPureTube) {
       const modeLabel =
         effectiveCrossStation.isNr && !effectiveCrossStation.isTflRail
@@ -933,7 +1095,7 @@ export function evaluateJourney(input, opts = {}) {
         2
       )} peak single (£${effectiveCrossStation.tubeYouthOffPeakSingle.toFixed(
         2
-      )} with 16–25 or 26–30 linked Oyster). Capped at £${effectiveCrossStation.paygDailyPeakCap.toFixed(
+      )} with ${oysterRcLabel}). Capped at £${effectiveCrossStation.paygDailyPeakCap.toFixed(
         2
       )}/day and £${effectiveCrossStation.paygWeeklyCap.toFixed(2)} Mon–Sun.`;
     } else if (isZone) {
@@ -963,7 +1125,7 @@ export function evaluateJourney(input, opts = {}) {
           2
         )} peak (£${crossStation.tubeYouthOffPeakSingle.toFixed(
           2
-        )} with 16–25 or 26–30 Oyster). For Return trips, a Zones 1–6 Day Travelcard from ${
+        )} with ${oysterRcLabel}). For Return trips, a Zones 1–6 Day Travelcard from ${
           outerStation.name
         } also covers ${crossStation.name}.`;
       }
@@ -985,6 +1147,9 @@ export function evaluateJourney(input, opts = {}) {
       practicalNote =
         "Standard ticket and PAYG rules apply. Under NRCoT 16.2, starting or finishing short is permitted unless explicitly barred by the ticket's restriction code.";
     }
+    if (isOpenReturn) {
+      practicalNote = `Open Return (1 Month) guidance: return leg is valid any day within 1 calendar month (outward on date shown, or up to 5 days on Anytime Open Return SOR). Break of Journey is permitted on the return leg under NRCoT 16.1/16.2 (check restriction code for outward leg). Day Travelcards (Z1–6) are same-day only and cannot be used. Contactless/Oyster PAYG is priced as two separate single-leg travel days so you can compare tapping across two days against a Period Return. ${practicalNote}`;
+    }
     if (startsAtLu && winner?.luOriginBlocked) {
       const altText =
         digitalAlternative && digitalAlternative.id !== winner.id
@@ -1000,6 +1165,13 @@ export function evaluateJourney(input, opts = {}) {
 
   // ---------- Dynamic Rule Cards (Calculator rows 24–27 / Mobile rows 31–32) ----------
   const rules = [];
+  if (isOpenReturn && !walkingEgg && !sameStation && route !== 'MISMATCH') {
+    rules.push({
+      code: 'Open Return',
+      title: '1-month Period Return validity & PAYG comparison',
+      body: 'Off-Peak / Super Off-Peak Open Returns (SVR/SSR) are valid outward on the date shown and return within 1 calendar month; Anytime Open Returns (SOR) allow outward travel within 5 days and return within 1 month. Break of Journey is permitted on the return leg (NRCoT 16.1/16.2). Day Travelcards are same-day only, while Contactless/Oyster PAYG is priced as two separate single-leg days.',
+    });
+  }
   if (stepFree) {
     const terminusInfo =
       TERMINUS_ACCESSIBILITY[route] ||
@@ -1085,7 +1257,7 @@ export function evaluateJourney(input, opts = {}) {
     rules.push({
       code: '16–17 Saver',
       title: '16–17 Saver 50% discount',
-      body: '£30/yr. 50% off Standard Anytime, Off-Peak, Advance, and Season tickets with no minimum fare.',
+      body: '£30/yr. 50% off Standard Anytime, Off-Peak, Advance, and Season tickets with no minimum fare. Note: the National Rail 16–17 Saver cannot be loaded onto a standard Oyster card; under-18 TfL PAYG discounts require a 16+ Zip Oyster photocard (modelled via Oyster youth off-peak daily caps).',
     });
   }
 
@@ -1185,7 +1357,7 @@ export function evaluateJourney(input, opts = {}) {
     route !== 'MISMATCH' &&
     !sameStation &&
     !walkingEgg &&
-    input.journeyType !== 'Single (One-Way)' &&
+    input.journeyType === 'Return (Same Day)' &&
     winner &&
     winner.weekly != null
   ) {
