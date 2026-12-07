@@ -1,0 +1,457 @@
+/* Ticket Tapper Fares: M6 Multi-Terminus Planner & Cross-London Dijkstra Pathfinder */
+
+.planner-panel > header,
+.pathfinder-panel > header {
+  align-items: flex-start;
+}
+
+.planner-controls {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) auto auto auto minmax(140px, 0.9fr) auto;
+  gap: 12px 14px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+
+.planner-crs-input {
+  text-transform: uppercase;
+  font-family: var(--font-head);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.planner-refresh-wrap {
+  display: flex;
+  align-items: flex-end;
+}
+
+.planner-tradeoff-banner {
+  margin-bottom: 16px;
+}
+
+.planner-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.planner-summary-card {
+  padding: 16px var(--card-pad);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.planner-summary-card.is-quickest {
+  background: var(--kpi-lead-bg);
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+  box-shadow: var(--kpi-lead-shadow);
+}
+
+.planner-summary-card.is-cheapest {
+  background: var(--notice-pos-bg);
+  border-color: var(--notice-pos-border);
+}
+
+.planner-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.planner-card-main {
+  font-family: var(--font-head);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.planner-card-main small {
+  font-family: var(--font);
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.planner-card-sub {
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.planner-card-fare {
+  font-size: 0.9rem;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.planner-card-fare .pos {
+  color: var(--positive);
+  font-weight: 600;
+}
+
+.planner-table tr.is-cancelled td {
+  opacity: 0.65;
+}
+
+.planner-table tr.is-quickest-row td {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.planner-table tr.is-cheapest-row td {
+  background: color-mix(in srgb, var(--positive) 7%, transparent);
+}
+
+.planner-origin-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.planner-row-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.planner-fare-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.planner-sub-cell {
+  margin-top: 2px;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+.planner-notices {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--notice-warn-border);
+  border-radius: var(--radius-card);
+  background: var(--notice-warn-bg);
+  color: var(--notice-warn-ink);
+}
+
+.planner-notices h3 {
+  font-size: 0.92rem;
+  margin-bottom: 8px;
+}
+
+.planner-notice-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.planner-meta-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-small);
+  color: var(--faint);
+}
+
+.planner-footer-stamp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--muted);
+}
+
+.planner-licence-note {
+  line-height: 1.45;
+}
+
+/* ---------- Cross-London Dijkstra Pathfinder ---------- */
+
+.pathfinder-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.pathfinder-preset-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.pathfinder-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 14px;
+  margin-bottom: 16px;
+}
+
+.pathfinder-tradeoff {
+  margin-bottom: 16px;
+}
+
+.pathfinder-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.pathfinder-route-card {
+  padding: var(--card-pad);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.pathfinder-route-card.is-fastest {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+}
+
+.pathfinder-route-card.is-cheapest {
+  border-color: var(--notice-pos-border);
+}
+
+.pathfinder-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pathfinder-card-head h3 {
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.pathfinder-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pathfinder-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+}
+
+.pathfinder-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pathfinder-metric-label {
+  font-family: var(--font-head);
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.pathfinder-metric-val {
+  font-family: var(--font-head);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pathfinder-metric-val.is-accent-price {
+  color: var(--accent);
+}
+
+.pathfinder-metric-val.is-positive-price {
+  color: var(--positive);
+}
+
+/* Pink Card Reader tap callout */
+.pink-reader-callout {
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid #f472b6;
+  background: #fdf2f8;
+  color: #9d174d;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pink-reader-callout {
+    border-color: rgba(244, 114, 182, 0.45);
+    background: rgba(236, 72, 153, 0.14);
+    color: #fbcfe8;
+  }
+}
+
+:root[data-theme="dark"] .pink-reader-callout {
+  border-color: rgba(244, 114, 182, 0.45);
+  background: rgba(236, 72, 153, 0.14);
+  color: #fbcfe8;
+}
+
+.route-legs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.route-leg-item {
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.route-leg-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.route-leg-stations {
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.route-leg-mins {
+  font-family: var(--font-head);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.route-leg-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+.mode-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-tag);
+  font-family: var(--font-head);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mode-badge.mode-nr {
+  background: var(--pill-neutral-bg);
+  color: var(--pill-neutral-ink);
+}
+
+.mode-badge.mode-lu {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.mode-badge.mode-lo {
+  background: var(--pill-warning-bg);
+  color: var(--pill-warning-ink);
+}
+
+.mode-badge.mode-el {
+  background: rgba(124, 58, 237, 0.14);
+  color: #6d28d9;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mode-badge.mode-el {
+    background: rgba(167, 139, 250, 0.18);
+    color: #ddd6fe;
+  }
+}
+
+:root[data-theme="dark"] .mode-badge.mode-el {
+  background: rgba(167, 139, 250, 0.18);
+  color: #ddd6fe;
+}
+
+.mode-badge.mode-walk {
+  background: var(--pill-positive-bg);
+  color: var(--pill-positive-ink);
+}
+
+/* ---------- Responsive (<= 960px & <= 768px) ---------- */
+
+@media (max-width: 1080px) {
+  .planner-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .planner-field-corridor {
+    grid-column: 1 / -1;
+  }
+
+  .pathfinder-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .planner-controls,
+  .planner-summary-grid,
+  .pathfinder-controls,
+  .pathfinder-cards-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .planner-refresh-wrap .btn {
+    width: 100%;
+  }
+
+  .pathfinder-presets .btn {
+    flex: 1 1 auto;
+  }
+}
