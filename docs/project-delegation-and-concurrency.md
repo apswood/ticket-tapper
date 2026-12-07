@@ -160,16 +160,16 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 1.1 — Immediately Unblocked Critical Fixes (`T = 0`, 4-way parallel)
 
-- [ ] **Stream A (`P1`):** `TICK-P01-01` (Fix Senior & Disabled Persons Railcard Oyster off-peak daily cap in Option 4)
-- [ ] **Stream B (`P1`):** `TICK-P01-02` (Wire `dist/` asset pipeline to Wrangler deploy and pin CI tooling versions)
-- [ ] **Stream C (`P1`):** `TICK-P01-03` (Add `/js/anomalies.js` to SW precache, fix stale cache fallback, and align PWA manifest/icons/branding)
-- [ ] **Stream D (`P1`):** `TICK-P01-04` (Fix responsive Journey options disclosure resize, URL hash sync, double renders, and mobile sticky columns)
+- [x] **Stream A (`P1`):** `TICK-P01-01` (Fix Senior & Disabled Persons Railcard Oyster off-peak daily cap in Option 4)
+- [x] **Stream B (`P1`):** `TICK-P01-02` (Wire `dist/` asset pipeline to Wrangler deploy and pin CI tooling versions)
+- [x] **Stream C (`P1`):** `TICK-P01-03` (Add `/js/anomalies.js` to SW precache, fix stale cache fallback, and align PWA manifest/icons/branding)
+- [x] **Stream D (`P1`):** `TICK-P01-04` (Fix responsive Journey options disclosure resize, URL hash sync, double renders, and mobile sticky columns)
 
 ### Queue Batch 2 — Milestone M2: Architecture Modularisation & Defect Cleanup
 
 #### Wave 2.1 — App Modularisation, Engine Polish & Hygiene Automation (4-way parallel)
 
-- [ ] **Stream D (`P2`):** `TICK-P02-01` (Modularise `public/js/app.js` into focused view modules to restore size-budget headroom)
+- [x] **Stream D (`P2`):** `TICK-P02-01` (Modularise `public/js/app.js` into focused view modules to restore size-budget headroom)
 - [ ] **Stream A (`P2`):** `TICK-P02-02` (Fix `calcWeeklyCurve()` Thameslink season override, generalize non-WCML short-start copy, and clarify Zone 1-2 add-on)
 - [ ] **Stream B (`P2`):** `TICK-P02-03` (Add missing LTN Off-Peak U12 single fare, update README stats, and automate SW precache hygiene check)
 - [ ] **Stream D (`P2`):** `TICK-P02-04` (Fix dark-mode WCAG AA contrast, deduplicate CSS tokens, and resolve minor UI state edge cases)
