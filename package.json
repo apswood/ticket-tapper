@@ -12,8 +12,9 @@
     "build:anomalies": "node scripts/build-anomalies.mjs",
     "sync:rdm:stations": "node scripts/sync-rdm-knowledgebase.mjs",
     "sync:rdm:fares": "node scripts/sync-rdm-fares.mjs",
-    "dev": "npx wrangler dev",
-    "deploy:dry-run": "npx wrangler deploy --dry-run",
-    "deploy": "npx wrangler deploy"
+    "dev": "npm run build && npx --yes wrangler@4.171.1 dev",
+    "dev:public": "npx --yes wrangler@4.171.1 dev --assets ./public",
+    "deploy:dry-run": "npm run build && npx --yes wrangler@4.171.1 deploy --dry-run",
+    "deploy": "npm run build && npx --yes wrangler@4.171.1 deploy"
   }
 }

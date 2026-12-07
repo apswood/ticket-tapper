@@ -27,13 +27,18 @@ function copyDir(src, dest) {
   }
 }
 
-function listAssets(dir, ext) {
+function listAssets(dir, ext, baseDir = dir) {
   if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isFile() && e.name.endsWith(ext))
-    .map((e) => e.name)
-    .sort();
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...listAssets(fullPath, ext, baseDir));
+    } else if (entry.isFile() && entry.name.endsWith(ext)) {
+      out.push(path.relative(baseDir, fullPath).split(path.sep).join('/'));
+    }
+  }
+  return out.sort();
 }
 
 function addHashToName(filename, hash) {
@@ -42,12 +47,18 @@ function addHashToName(filename, hash) {
   return `${base}.${hash}${ext}`;
 }
 
-function rewriteRelativeImports(source, dirName, nameMap) {
+function rewriteRelativeImports(source, dirName, nameMap, fromRel = '') {
   let out = source;
+  const fromDir = fromRel ? path.posix.dirname(fromRel) : '.';
   for (const [origName, hashedName] of nameMap.entries()) {
-    // Match './origName' or "./origName?v=..." (both static and dynamic imports)
-    const re = new RegExp(`(['"])(\\.\\/)${escapeRegExp(origName)}(?:\\?v=[^'"\\s]*)?\\1`, 'g');
-    out = out.replace(re, `$1$2${hashedName}$1`);
+    let relOrig = path.posix.relative(fromDir, origName);
+    if (!relOrig.startsWith('.')) relOrig = `./${relOrig}`;
+    let relHashed = path.posix.relative(fromDir, hashedName);
+    if (!relHashed.startsWith('.')) relHashed = `./${relHashed}`;
+
+    // Match relative imports (e.g. './origName', '../origName', './views/foo.js?v=...')
+    const re = new RegExp(`(['"])${escapeRegExp(relOrig)}(?:\\?v=[^'"\\s]*)?\\1`, 'g');
+    out = out.replace(re, `$1${relHashed}$1`);
 
     // Also match '/dirName/origName' or './dirName/origName' with optional ?v=
     const rePath = new RegExp(
@@ -108,7 +119,7 @@ function build() {
     const nextCssNameMap = new Map();
 
     for (const name of jsFiles) {
-      const text = rewriteRelativeImports(origJsSource.get(name), 'js', jsNameMap);
+      const text = rewriteRelativeImports(origJsSource.get(name), 'js', jsNameMap, name);
       rewrittenJs.set(name, text);
       const hashed = addHashToName(name, sha256Short(text));
       nextJsNameMap.set(name, hashed);
@@ -116,7 +127,7 @@ function build() {
     }
 
     for (const name of cssFiles) {
-      const text = rewriteRelativeImports(origCssSource.get(name), 'styles', cssNameMap);
+      const text = rewriteRelativeImports(origCssSource.get(name), 'styles', cssNameMap, name);
       rewrittenCss.set(name, text);
       const hashed = addHashToName(name, sha256Short(text));
       nextCssNameMap.set(name, hashed);
