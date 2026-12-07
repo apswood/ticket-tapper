@@ -1,7 +1,7 @@
 // Complete verified dataset extracted from "BR Ticket Comparison" (Nov 2026), extended Dec 2026 with
 // MML (St Pancras – Bedford), BML (Victoria / London Bridge – Brighton) and Thameslink cross-London fares from BRFares,
 // then South Western lines out of London Waterloo: SWML (to Basingstoke), PDL (to Guildford) and WRL (to Reading via Staines)
-// 73 stations across WCML, ECML, MML, BML, SWML, PDL, WRL and London Zones 1–6 · 383 fares · MKC-EUS benchmark
+// 73 stations across WCML, ECML, MML, BML, SWML, PDL, WRL and London Zones 1–6 · 393 fares · MKC-EUS benchmark
 
 export const RAILCARDS = [
   { id: 'None', label: 'No Railcard', short: 'None', brCode: '', annualCost: 0 },
@@ -24,6 +24,7 @@ export const TRAVEL_WINDOWS = [
 export const LONDON_ZONES_OPTIONS = [
   { id: 'None (Terminus only)', label: 'None (Terminus only)', short: 'None' },
   { id: 'Light (1-2 Tube/Bus trips)', label: 'Light (1–2 Tube/Bus trips)', short: 'Light' },
+  { id: 'Zone 1-2 only', label: 'Zone 1–2 only (Tube/Bus cap)', short: 'Z1–2' },
   { id: 'Heavy (3+ trips / Daily Cap)', label: 'Heavy (3+ trips / Daily Cap)', short: 'Heavy' },
 ];
 
@@ -151,6 +152,18 @@ export const ROUTE_META = {
 };
 
 export const MAIN_ROUTES = ['WCML', 'ECML', 'MML', 'BML', 'SWML', 'PDL', 'WRL'];
+
+// Step-free & accessibility reference for London termini (used when Advanced -> Step-free guidance is enabled)
+export const TERMINUS_ACCESSIBILITY = {
+  WCML: 'London Euston National Rail is step-free to platforms (request ramp/Passenger Assistance for boarding), but Euston Underground is NOT step-free — interchange via King’s Cross St Pancras or step-free bus.',
+  ECML: 'London King’s Cross & St Pancras International are step-free to National Rail platforms and step-free to the Underground (Circle, H&C, Metropolitan, Northern, Piccadilly & Victoria lines).',
+  MML: 'Thameslink core stations (St Pancras, Farringdon, City Thameslink, Blackfriars, London Bridge) are step-free from street to train with level boarding on Class 700 trains.',
+  BML: 'London Victoria (NR & Victoria/Circle/District LU) and London Bridge (NR, Thameslink & Jubilee/Northern LU) are both step-free from street to platform.',
+  SWML: 'London Waterloo National Rail and the Jubilee line are step-free; Bakerloo, Northern and Waterloo & City lines at Waterloo are NOT step-free.',
+  PDL: 'London Waterloo National Rail and the Jubilee line are step-free; Bakerloo, Northern and Waterloo & City lines at Waterloo are NOT step-free.',
+  WRL: 'London Waterloo National Rail and the Jubilee line are step-free; Reading & Elizabeth line stations are step-free.',
+  TL: 'Thameslink core (St Pancras, Farringdon, City Thameslink, Blackfriars, London Bridge) is step-free with level boarding on Class 700 trains.',
+};
 
 /** Every route a station serves (London termini can serve several, e.g. St Pancras on ECML, MML and BML). */
 export function stationRoutes(s) {
@@ -760,6 +773,18 @@ const RAW_FARES = [
   ['WRL', 'Reading', 'London Waterloo', 'Anytime Day Travelcard (Zones 1-6)', 'Any Permitted', 71.3, 'Anytime', true, true, true, false, true, 'BRFares Dec 2026 (ADT); any permitted (incl. GWR / Elizabeth line via Paddington)', ''],
   ['WRL', 'Reading', 'London Waterloo', 'Contactless PAYG Peak Return', 'PAYG', 63.8, 'Anytime', false, false, false, false, false, '2 x £31.90 PAYG peak single (BRFares Dec 2026 PAC info fare); no Railcard discount', ''],
   ['WRL', 'Reading', 'London Waterloo', 'Contactless PAYG Off-Peak Return', 'PAYG', 29.4, 'Off-Peak', false, false, false, false, false, '2 x £14.70 PAYG off-peak single (BRFares Dec 2026 POC info fare); no Railcard discount', ''],
+  // MML to London Underground & DLR Zones 1-2 (Zone U12, NLC 0790): verified Dec 2026 via Thameslink / National Rail.
+  // Includes 1 single Tube/DLR journey in Zones 1-2 each way (not unlimited like a Travelcard); often cheaper than tapping Contactless.
+  ['MML', 'TfL Zone 2', 'Radlett', 'Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)', 'Any Permitted', 18.6, 'Off-Peak', false, true, true, true, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); Restriction LS (Mon-Fri dep RDT from 09:35, not return via STP/KGX/MOG 16:30-19:01); break of journey permitted both ways', 'ls'],
+  ['MML', 'TfL Zone 2', 'Radlett', 'Anytime Day Return (Zones 1-2 Tube/DLR, SDR)', 'Any Permitted', 27.5, 'Anytime', false, true, true, false, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); valid any train Mon-Fri; break of journey permitted both ways', '', 14.2],
+  ['MML', 'TfL Zone 2', 'St Albans City', 'Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)', 'Any Permitted', 22.0, 'Off-Peak', false, true, true, true, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); Restriction LS (Mon-Fri dep SAC from 09:30, not return via STP/KGX/MOG 16:30-19:01); break of journey permitted both ways', 'ls', 18.4],
+  ['MML', 'TfL Zone 2', 'St Albans City', 'Anytime Day Return (Zones 1-2 Tube/DLR, SDR)', 'Any Permitted', 32.5, 'Anytime', false, true, true, false, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); valid any train Mon-Fri; break of journey permitted both ways', '', 18.7],
+  ['MML', 'TfL Zone 2', 'Harpenden', 'Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)', 'Any Permitted', 24.4, 'Off-Peak', false, true, true, true, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); Restriction LS (Mon-Fri dep HPD from 09:25, not return via STP/KGX/MOG 16:30-19:01); break of journey permitted both ways', 'ls', 20.8],
+  ['MML', 'TfL Zone 2', 'Harpenden', 'Anytime Day Return (Zones 1-2 Tube/DLR, SDR)', 'Any Permitted', 37.8, 'Anytime', false, true, true, false, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); valid any train Mon-Fri; break of journey permitted both ways', '', 21.7],
+  ['MML', 'TfL Zone 2', 'Luton Airport Parkway', 'Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)', 'Any Permitted', 26.9, 'Off-Peak', false, true, true, true, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); Restriction LS (Mon-Fri dep LTN from 09:19, not 09:28 EMR, not return via STP/KGX/MOG 16:30-19:01); break of journey permitted both ways', 'ls'],
+  ['MML', 'TfL Zone 2', 'Luton Airport Parkway', 'Anytime Day Return (Zones 1-2 Tube/DLR, SDR)', 'Any Permitted', 37.8, 'Anytime', false, true, true, false, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); valid any train Mon-Fri; break of journey permitted both ways', '', 21.7],
+  ['MML', 'TfL Zone 2', 'Luton', 'Off-Peak Day Return (Zones 1-2 Tube/DLR, DDR)', 'Any Permitted', 23.3, 'Off-Peak', false, true, true, true, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); Restriction PX (Mon-Fri dep from 09:30, not return 16:01-18:59); cheaper than Harpenden & Luton Airport Parkway U12; break of journey permitted both ways', 'px', 11.6],
+  ['MML', 'TfL Zone 2', 'Luton', 'Anytime Day Return (Zones 1-2 Tube/DLR, SDR)', 'Any Permitted', 44.1, 'Anytime', false, true, true, false, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); valid any train Mon-Fri; break of journey permitted both ways', '', 22.0],
 ];
 
 // Verified explicit one-way single fares for classic National Rail flows (where single is NOT 50% of return)
@@ -812,6 +837,10 @@ export const FARES_DB = RAW_FARES.map((row, idx) => {
       ? Math.round(baseAdultFare * 50) / 100
       : null;
 
+  const ticketFulfilment =
+    operator === 'PAYG' ? 'payg' : lowOrder === 0 || includesTravelcard ? 'paper' : 'eticket';
+  const eticketAllowed = ticketFulfilment === 'eticket';
+
   return {
     id,
     route,
@@ -822,6 +851,8 @@ export const FARES_DB = RAW_FARES.map((row, idx) => {
     baseAdultFare,
     singleFare: explicitSingle,
     isSingleLegPriced: isProjectOvalSingleLeg,
+    ticketFulfilment,
+    eticketAllowed,
     travelWindow,
     includesTravelcard,
     bojOutward,
@@ -897,6 +928,20 @@ export const JOURNEY_PRESETS = [
       travelWindow: 'Weekday Peak',
       londonZones: 'Heavy (3+ trips / Daily Cap)',
       daysLabel: '5+ days',
+      journeyType: 'Return (Same Day)',
+    },
+  },
+  {
+    id: 'sac-z2-network-rc',
+    label: 'St Albans to Zones 1–2 (Network RC)',
+    sub: '1d · £14.65 U12 (+£1.65 vs £13 floor)',
+    input: {
+      from: 'St Albans City',
+      to: 'TfL Zone 2',
+      railcard: 'Network Railcard',
+      travelWindow: 'Weekday Super Off-Peak',
+      londonZones: 'None (Terminus only)',
+      daysLabel: '1 day',
       journeyType: 'Return (Same Day)',
     },
   },

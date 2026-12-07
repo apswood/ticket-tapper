@@ -5,6 +5,7 @@ import {
   STATIONS,
   FARES_DB,
   RAILCARDS,
+  LONDON_ZONES_OPTIONS,
   SEASON_FARES,
   NR_MIXED_TARIFFS,
   HUB_PAYG_FARES,
@@ -65,7 +66,7 @@ test('Lazy TfL lookup: safe before ensureTflZonesLoaded() and loads 659 stations
 
 test('Dataset integrity: FARES_META, exact counts, and valid station references', () => {
   assert.equal(STATIONS.length, 73);
-  assert.equal(FARES_DB.length, 383);
+  assert.equal(FARES_DB.length, 393);
   assert.equal(FARES_META.lastVerified, 'Dec 2026');
   assert.equal(FARES_META.tariffPeriod, '2026');
   assert.equal(FARES_META.fareCount, FARES_DB.length);
@@ -1611,9 +1612,88 @@ test('Fare anomalies: generated top 5 is current and ranked by saving', async ()
     const res = evaluateJourney(a.input, { month: 6 });
     assert.equal(res.winner.daily, a.best.daily);
   }
-  // Harlington weekend: Flitwick's Super Off-Peak (£19.10) undercuts Harlington's own Off-Peak (£24.40)
-  assert.equal(fresh.anomalies[0].from, 'Harlington');
-  assert.equal(fresh.anomalies[0].saving, 5.3);
+  // Top saving: Harpenden -> London Victoria (Zone 1 fallback) single via Luton Zones 1-2 (£11.60 vs £20.80)
+  assert.equal(fresh.anomalies[0].from, 'Harpenden');
+  assert.equal(fresh.anomalies[0].saving, 9.2);
+});
+
+test('MML Zones 1-2 Tube/DLR (NLC 0790): St Albans City beats Contactless PAYG and Luton U12 undercuts Harpenden & LTN', () => {
+  const base = {
+    railcard: 'None',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  };
+
+  // St Albans City -> TfL Zone 2, Weekday Off-Peak: £22.00 (Restriction LS) beats Contactless £26.20 by £4.20
+  const sacZ2 = evaluateJourney({ ...base, from: 'St Albans City', to: 'TfL Zone 2', travelWindow: 'Weekday Off-Peak' });
+  assert.equal(sacZ2.route, 'MML');
+  assert.equal(sacZ2.options[0].daily, 22.0);
+  assert.equal(sacZ2.options[0].fare.validityCode, 'ls');
+  assert.equal(sacZ2.options[3].daily, 26.2);
+  assert.equal(sacZ2.winner.id, 'direct');
+
+  // St Albans City -> TfL Zone 1 also matches Zones 1-2 Tube/DLR (£22.00 vs £26.00 PAYG)
+  const sacZ1 = evaluateJourney({ ...base, from: 'St Albans City', to: 'TfL Zone 1', travelWindow: 'Weekday Off-Peak' });
+  assert.equal(sacZ1.options[0].daily, 22.0);
+  assert.equal(sacZ1.options[3].daily, 26.0);
+  assert.equal(sacZ1.winner.id, 'direct');
+
+  // Weekday Peak: St Albans City -> TfL Zone 2 Anytime £32.50 beats Contactless £34.20
+  const sacPeak = evaluateJourney({ ...base, from: 'St Albans City', to: 'TfL Zone 2', travelWindow: 'Weekday Peak' });
+  assert.equal(sacPeak.options[0].daily, 32.5);
+  assert.equal(sacPeak.options[3].daily, 34.2);
+  assert.equal(sacPeak.winner.id, 'direct');
+
+  // Weekend: Tube PAYG (£6.20) + Weekend Super Off-Peak (£12.80) = £19.00 beats £22.00 Zones 1-2 paper return
+  const sacWknd = evaluateJourney({ ...base, from: 'St Albans City', to: 'TfL Zone 2', travelWindow: 'Weekend' });
+  assert.equal(sacWknd.options[0].daily, 22.0);
+  assert.equal(sacWknd.options[1].daily, 19.0);
+  assert.equal(sacWknd.winner.id, 'split');
+
+  // Luton Airport Parkway -> TfL Zone 2: Luton Zones 1-2 (£23.30) undercuts LTN (£26.90) by £3.60 via Start/Finish Short
+  const ltnZ2 = evaluateJourney({ ...base, from: 'Luton Airport Parkway', to: 'TfL Zone 2', travelWindow: 'Weekday Off-Peak' });
+  assert.equal(ltnZ2.options[0].daily, 26.9);
+  assert.equal(ltnZ2.options[1].daily, 23.3);
+  assert.equal(ltnZ2.options[1].shortLabel, 'Start / Finish Short');
+  assert.equal(ltnZ2.winner.id, 'split');
+  assert.equal(ltnZ2.savingsVsDirect, 3.6);
+
+  // TrainSplit 1NEW Network Railcard snapshot: St Albans City -> TfL Zone 2 Super Off-Peak (£14.65 U12 vs £15.50 Luton U12 short-start vs £16.50 Travelcard vs £26.20 PAYG; rail-only £13.00 min fare)
+  const sacNew = evaluateJourney({
+    ...base,
+    from: 'St Albans City',
+    to: 'TfL Zone 2',
+    railcard: 'Network Railcard',
+    travelWindow: 'Weekday Super Off-Peak',
+  });
+  assert.equal(sacNew.options[0].daily, 14.65);
+  assert.equal(sacNew.options[1].daily, 15.5);
+  assert.equal(sacNew.options[2].daily, 16.5);
+  assert.equal(sacNew.options[3].daily, 26.2);
+  assert.equal(sacNew.winner.id, 'direct');
+  assert.match(sacNew.practicalNote, /£1\.65 extra/);
+});
+
+test('Fare anomalies: Zones 1-2 tickets cheaper than tapping ranks verified MML U12 savings', async () => {
+  const { FARE_ANOMALIES } = await import('../public/js/anomalies-data.js');
+  const zonal = FARE_ANOMALIES.zonalBeatsPayg;
+  assert.equal(zonal.length, 5);
+  assert.equal(zonal[0].from, 'Harpenden');
+  assert.equal(zonal[0].saving, 4.8);
+  assert.equal(zonal[1].from, 'St Albans City');
+  assert.equal(zonal[1].ticket.daily, 22.0);
+  assert.equal(zonal[1].payg.daily, 26.2);
+  assert.equal(zonal[1].saving, 4.2);
+  assert.equal(zonal[1].validityCode, 'ls');
+  for (let i = 1; i < zonal.length; i++) {
+    assert.ok(zonal[i - 1].saving >= zonal[i].saving);
+  }
+  for (const z of zonal) {
+    const res = evaluateJourney(z.input, { month: 6 });
+    assert.equal(res.options[0].daily, z.ticket.daily);
+    assert.equal(res.options[3].daily, z.payg.daily);
+  }
 });
 
 test('Fare anomalies: same journey, different routes ranks the widest same-ticket price gaps', async () => {
@@ -1627,4 +1707,217 @@ test('Fare anomalies: same journey, different routes ranks the widest same-ticke
   assert.equal(gaps[0].gap, 40.2);
   assert.equal(new Set(gaps.map((g) => g.station)).size, gaps.length);
   for (let i = 1; i < gaps.length; i++) assert.ok(gaps[i - 1].gap >= gaps[i].gap);
+});
+
+test('LU paper-ticket constraint: starting at East Putney / TfL Zone 2/3 prefers digital on ties, warns on LU-blocked paper, and supports digitalOnly', async () => {
+  await ensureTflZonesLoaded();
+  const ep = searchUnifiedStations('East Putney')[0];
+  assert.equal(ep.calcStation, 'TfL Zone 2/3');
+  assert.match(ep.meta, /No NR ticket printing/);
+
+  // User example: TfL Zone 2/3 (East Putney) -> Milton Keynes Central, Weekday Peak, Network RC
+  // Direct (+VIA LONDON, £59.00, paper-only) ties Split PAYG + Rail (£59.00, Tap + e-ticket) -> Split wins!
+  const mkcPeak = evaluateJourney({
+    from: 'TfL Zone 2/3',
+    to: 'Milton Keynes Central',
+    railcard: 'Network Railcard',
+    travelWindow: 'Weekday Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.equal(mkcPeak.startsAtLu, true);
+  assert.equal(mkcPeak.options[0].daily, 59.0);
+  assert.equal(mkcPeak.options[0].requiresPaper, true);
+  assert.equal(mkcPeak.options[0].luOriginBlocked, true);
+  assert.equal(mkcPeak.options[1].daily, 59.0);
+  assert.equal(mkcPeak.options[1].requiresPaper, false);
+  assert.equal(mkcPeak.options[1].luOriginBlocked, false);
+  assert.equal(mkcPeak.winner.id, 'split');
+  assert.ok(mkcPeak.rules.some((r) => r.code === 'LU Paper Only'));
+
+  // Starting from LU (TfL Zone 2 -> St Albans City, Weekday Off-Peak): £22.00 U12 paper ticket is cheaper than £26.20 digital,
+  // so default mode warns & surfaces digitalAlternative, while digitalOnly excludes paper-only tickets.
+  const luToSac = evaluateJourney({
+    from: 'TfL Zone 2',
+    to: 'St Albans City',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.equal(luToSac.startsAtLu, true);
+  assert.equal(luToSac.winner.id, 'direct');
+  assert.equal(luToSac.winner.luOriginBlocked, true);
+  assert.equal(luToSac.digitalAlternative.daily, 26.2);
+  assert.match(luToSac.practicalNote, /cannot sell or print National Rail tickets/);
+
+  const luToSacDigital = evaluateJourney({
+    from: 'TfL Zone 2',
+    to: 'St Albans City',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+    digitalOnly: true,
+  });
+  assert.equal(luToSacDigital.options[0].digitalExcluded, true);
+  assert.equal(luToSacDigital.options[2].digitalExcluded, true);
+  assert.equal(luToSacDigital.winner.requiresPaper, false);
+  assert.equal(luToSacDigital.winner.daily, 26.2);
+
+  // Reverse direction (St Albans City -> TfL Zone 2): starts at NR station, so paper ticket is printable before boarding
+  const sacToLu = evaluateJourney({
+    from: 'St Albans City',
+    to: 'TfL Zone 2',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.equal(sacToLu.startsAtLu, false);
+  assert.equal(sacToLu.endsAtLu, true);
+  assert.equal(sacToLu.options[0].requiresPaper, true);
+  assert.equal(sacToLu.options[0].luOriginBlocked, false);
+  assert.ok(sacToLu.rules.some((r) => r.code === 'Paper Only'));
+});
+
+test('Advanced options: e-ticket / paper format filters, avoidShortStart, and step-free accessibility guidance', () => {
+  // Every fare in FARES_DB has a valid ticketFulfilment and consistent eticketAllowed flag
+  for (const f of FARES_DB) {
+    assert.ok(['eticket', 'paper', 'payg'].includes(f.ticketFulfilment), `Unexpected ticketFulfilment on fare #${f.id}`);
+    assert.equal(f.eticketAllowed, f.ticketFulfilment === 'eticket');
+  }
+
+  // E-ticket only: St Albans City -> TfL Zone 2 excludes paper-only U12 (£22.00), Travelcard (£29.10), and PAYG (£26.20)
+  // leaving Split PAYG + Rail e-ticket (£26.20) as the e-ticket-compatible rail option
+  const eticket = evaluateJourney({
+    from: 'St Albans City',
+    to: 'TfL Zone 2',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+    ticketFormat: 'eticket',
+  });
+  assert.equal(eticket.options[0].formatExcluded, true);
+  assert.equal(eticket.options[2].formatExcluded, true);
+  assert.equal(eticket.options[3].formatExcluded, true);
+  assert.equal(eticket.winner.id, 'split');
+
+  // Paper only: Watford Junction -> Euston excludes Contactless/Oyster PAYG (£14.40) and picks paper Off-Peak (£15.20)
+  const paper = evaluateJourney({
+    from: 'Watford Junction',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+    ticketFormat: 'paper',
+  });
+  assert.equal(paper.options[3].formatExcluded, true);
+  assert.equal(paper.winner.id, 'direct');
+  assert.equal(paper.winner.daily, 15.2);
+
+  // avoidShortStart: Hemel Hempstead -> Euston Super Off-Peak disables MKC short-start (£18.90) -> picks direct £20.00
+  const noShort = evaluateJourney({
+    from: 'Hemel Hempstead',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Super Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+    avoidShortStart: true,
+  });
+  assert.equal(noShort.options[1].daily, null);
+  assert.equal(noShort.winner.id, 'direct');
+  assert.equal(noShort.winner.daily, 20.0);
+
+  // stepFree: emits corridor-specific Step-Free rule card (Euston LU warning on WCML, level boarding on MML)
+  const sfWcml = evaluateJourney({
+    from: 'Hemel Hempstead',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+    stepFree: true,
+  });
+  const sfRule = sfWcml.rules.find((r) => r.code === 'Step-Free');
+  assert.ok(sfRule);
+  assert.match(sfRule.body, /Euston Underground is NOT step-free/);
+  assert.match(sfRule.body, /Disabled Persons Railcard/);
+});
+
+test('Zone 1-2 only additional London travel applies £8.90 Z1–2 cap add-on and compares against Travelcard & PAYG', () => {
+  const z12Opt = LONDON_ZONES_OPTIONS.find((z) => z.id === 'Zone 1-2 only');
+  assert.ok(z12Opt, 'LONDON_ZONES_OPTIONS should include Zone 1-2 only');
+  assert.equal(z12Opt.short, 'Z1–2');
+
+  assert.equal(
+    calcLondonAddon({ londonZones: 'Zone 1-2 only', lowOrder: 1, railcard: 'None', travelWindow: 'Weekday Off-Peak' }),
+    8.9
+  );
+  assert.equal(
+    calcLondonAddon({ londonZones: 'Zone 1-2 only', lowOrder: 1, railcard: 'None', travelWindow: 'Weekday Peak' }),
+    8.9
+  );
+  assert.equal(
+    calcLondonAddon({ londonZones: 'Zone 1-2 only', lowOrder: 1, railcard: '16-25 Railcard', travelWindow: 'Weekday Off-Peak' }),
+    5.9
+  );
+  assert.equal(
+    calcLondonAddon({ londonZones: 'Zone 1-2 only', lowOrder: 0, railcard: 'None', travelWindow: 'Weekday Off-Peak' }),
+    0
+  );
+
+  // Hemel Hempstead -> London Euston, Adult Off-Peak Return, 1 day
+  const baseNone = evaluateJourney({
+    from: 'Hemel Hempstead',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  const res = evaluateJourney({
+    from: 'Hemel Hempstead',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'Zone 1-2 only',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+
+  assert.equal(res.londonAddon, 8.9);
+  assert.equal(res.options[0].daily, Math.round((baseNone.options[0].daily + 8.9) * 100) / 100);
+  assert.match(res.options[0].ticket, /\+ TfL Z1–2 cap \(£8\.90\)/);
+  // Day Travelcard (Z1-6) remains eligible and beats both Direct+Z1-2 cap and Contactless PAYG (£25.60)
+  assert.ok(res.options[2].daily != null && res.options[2].daily > 0);
+  assert.equal(res.options[3].daily, 25.6);
+  assert.ok(res.options[2].daily <= res.options[3].daily);
+  assert.equal(res.winner.id, 'travelcard');
+
+  // Youth Railcard off-peak applies £5.90 Z1-2 Oyster off-peak cap add-on
+  const youth = evaluateJourney({
+    from: 'Hemel Hempstead',
+    to: 'London Euston',
+    railcard: '16-25 Railcard',
+    travelWindow: 'Weekday Super Off-Peak',
+    londonZones: 'Zone 1-2 only',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.equal(youth.londonAddon, 5.9);
+  assert.match(youth.options[0].ticket, /\+ TfL Z1–2 cap \(£5\.90\)/);
+  assert.match(youth.options[1].ticket, /\+ TfL Z1–2 cap \(£5\.90\)/);
 });

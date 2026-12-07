@@ -103,19 +103,292 @@ export const FARE_ANOMALIES = {
       "pct": 37.12
     }
   ],
+  "zonalBeatsPayg": [
+    {
+      "rank": 1,
+      "from": "Harpenden",
+      "to": "TfL Zone 2",
+      "route": "MML",
+      "routeLabel": "MML",
+      "travelWindow": "Weekday Off-Peak",
+      "journeyType": "Return (Same Day)",
+      "validityCode": "ls",
+      "ticket": {
+        "name": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
+        "operator": "Any Permitted",
+        "daily": 24.4
+      },
+      "payg": {
+        "label": "Contactless PAYG (Daily Cap)",
+        "daily": 29.2
+      },
+      "saving": 4.8,
+      "pct": 16.44,
+      "input": {
+        "from": "Harpenden",
+        "to": "TfL Zone 2",
+        "railcard": "None",
+        "travelWindow": "Weekday Off-Peak",
+        "journeyType": "Return (Same Day)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      }
+    },
+    {
+      "rank": 2,
+      "from": "St Albans City",
+      "to": "TfL Zone 2",
+      "route": "MML",
+      "routeLabel": "MML",
+      "travelWindow": "Weekday Off-Peak",
+      "journeyType": "Return (Same Day)",
+      "validityCode": "ls",
+      "ticket": {
+        "name": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
+        "operator": "Any Permitted",
+        "daily": 22
+      },
+      "payg": {
+        "label": "Contactless PAYG (Daily Cap)",
+        "daily": 26.2
+      },
+      "saving": 4.2,
+      "pct": 16.03,
+      "input": {
+        "from": "St Albans City",
+        "to": "TfL Zone 2",
+        "railcard": "None",
+        "travelWindow": "Weekday Off-Peak",
+        "journeyType": "Return (Same Day)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      }
+    },
+    {
+      "rank": 3,
+      "from": "Luton",
+      "to": "TfL Zone 2",
+      "route": "MML",
+      "routeLabel": "MML",
+      "travelWindow": "Weekday Off-Peak",
+      "journeyType": "Return (Same Day)",
+      "validityCode": "px",
+      "ticket": {
+        "name": "Off-Peak Day Return (Zones 1-2 Tube/DLR, DDR)",
+        "operator": "Any Permitted",
+        "daily": 23.3
+      },
+      "payg": {
+        "label": "Contactless PAYG (Daily Cap)",
+        "daily": 27.2
+      },
+      "saving": 3.9,
+      "pct": 14.34,
+      "input": {
+        "from": "Luton",
+        "to": "TfL Zone 2",
+        "railcard": "None",
+        "travelWindow": "Weekday Off-Peak",
+        "journeyType": "Return (Same Day)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      }
+    },
+    {
+      "rank": 4,
+      "from": "Luton Airport Parkway",
+      "to": "TfL Zone 2",
+      "route": "MML",
+      "routeLabel": "MML",
+      "travelWindow": "Weekday Peak",
+      "journeyType": "Return (Same Day)",
+      "validityCode": "",
+      "ticket": {
+        "name": "Anytime Day Return (Zones 1-2 Tube/DLR, SDR)",
+        "operator": "Any Permitted",
+        "daily": 37.8
+      },
+      "payg": {
+        "label": "Contactless PAYG (Daily Cap)",
+        "daily": 40.4
+      },
+      "saving": 2.6,
+      "pct": 6.44,
+      "input": {
+        "from": "Luton Airport Parkway",
+        "to": "TfL Zone 2",
+        "railcard": "None",
+        "travelWindow": "Weekday Peak",
+        "journeyType": "Return (Same Day)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      }
+    },
+    {
+      "rank": 5,
+      "from": "Radlett",
+      "to": "TfL Zone 2",
+      "route": "MML",
+      "routeLabel": "MML",
+      "travelWindow": "Weekday Peak",
+      "journeyType": "Return (Same Day)",
+      "validityCode": "",
+      "ticket": {
+        "name": "Anytime Day Return (Zones 1-2 Tube/DLR, SDR)",
+        "operator": "Any Permitted",
+        "daily": 27.5
+      },
+      "payg": {
+        "label": "Contactless PAYG (Daily Cap)",
+        "daily": 28.4
+      },
+      "saving": 0.9,
+      "pct": 3.17,
+      "input": {
+        "from": "Radlett",
+        "to": "TfL Zone 2",
+        "railcard": "None",
+        "travelWindow": "Weekday Peak",
+        "journeyType": "Return (Same Day)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      }
+    }
+  ],
   "meta": {
     "routeGroups": 37,
+    "zonalGroups": 20,
     "stations": 73,
     "pairs": 2628,
     "travelWindows": 4,
     "journeyTypes": 2,
     "evaluations": 21024,
-    "anomalyGroups": 17,
+    "anomalyGroups": 29,
     "basis": "Adult, no Railcard, terminus to terminus, one day"
   },
   "anomalies": [
     {
       "rank": 1,
+      "kind": "start-short",
+      "kindLabel": "Cheaper longer journey",
+      "from": "Harpenden",
+      "to": "London Victoria",
+      "route": "MML",
+      "routeLabel": "MML",
+      "travelWindow": "Weekday Off-Peak",
+      "journeyType": "Single (One-Way)",
+      "direct": {
+        "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
+        "operator": "Any Permitted",
+        "route": "TfL Zone 1 - Harpenden",
+        "daily": 20.8
+      },
+      "best": {
+        "id": "split",
+        "label": "Start / Finish Short",
+        "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, DDR)",
+        "operator": "Any Permitted",
+        "route": "TfL Zone 1 - Luton",
+        "daily": 11.6
+      },
+      "saving": 9.2,
+      "pct": 44.23,
+      "input": {
+        "from": "Harpenden",
+        "to": "London Victoria",
+        "railcard": "None",
+        "travelWindow": "Weekday Off-Peak",
+        "journeyType": "Single (One-Way)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      },
+      "alsoFrom": [
+        {
+          "station": "St Albans City",
+          "saving": 6.8
+        },
+        {
+          "station": "Luton Airport Parkway",
+          "saving": 3.6
+        }
+      ]
+    },
+    {
+      "rank": 2,
+      "kind": "split-payg",
+      "kindLabel": "Split ticket (PAYG + rail)",
+      "from": "St Albans City",
+      "to": "London Victoria",
+      "route": "MML",
+      "routeLabel": "MML",
+      "travelWindow": "Weekday Super Off-Peak",
+      "journeyType": "Single (One-Way)",
+      "direct": {
+        "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
+        "operator": "Any Permitted",
+        "route": "TfL Zone 1 - St Albans City",
+        "daily": 18.4
+      },
+      "best": {
+        "id": "split",
+        "label": "Split PAYG + Rail",
+        "ticket": "TfL Zone 1 PAYG (£3.00) + Super Off-Peak Day Return (PDR)",
+        "operator": "TfL PAYG + Any Permitted",
+        "route": "Z1–STP + St Albans City - London St Pancras",
+        "daily": 11.4
+      },
+      "saving": 7,
+      "pct": 38.04,
+      "input": {
+        "from": "St Albans City",
+        "to": "London Victoria",
+        "railcard": "None",
+        "travelWindow": "Weekday Super Off-Peak",
+        "journeyType": "Single (One-Way)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      },
+      "alsoFrom": []
+    },
+    {
+      "rank": 3,
+      "kind": "split-payg",
+      "kindLabel": "Split ticket (PAYG + rail)",
+      "from": "Luton Airport Parkway",
+      "to": "London Victoria",
+      "route": "MML",
+      "routeLabel": "MML",
+      "travelWindow": "Weekend",
+      "journeyType": "Return (Same Day)",
+      "direct": {
+        "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
+        "operator": "Any Permitted",
+        "route": "TfL Zone 1 - Luton Airport Parkway",
+        "daily": 26.9
+      },
+      "best": {
+        "id": "split",
+        "label": "Split PAYG + Rail",
+        "ticket": "TfL Zone 1 PAYG (£6.00) + Super Off-Peak Day Return (CBA - Weekend)",
+        "operator": "TfL PAYG + Any Permitted",
+        "route": "Z1–STP + Luton Airport Parkway - London St Pancras",
+        "daily": 21.1
+      },
+      "saving": 5.8,
+      "pct": 21.56,
+      "input": {
+        "from": "Luton Airport Parkway",
+        "to": "London Victoria",
+        "railcard": "None",
+        "travelWindow": "Weekend",
+        "journeyType": "Return (Same Day)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      },
+      "alsoFrom": []
+    },
+    {
+      "rank": 4,
       "kind": "start-short",
       "kindLabel": "Cheaper longer journey",
       "from": "Harlington",
@@ -161,177 +434,36 @@ export const FARE_ANOMALIES = {
       ]
     },
     {
-      "rank": 2,
-      "kind": "start-short",
-      "kindLabel": "Cheaper longer journey",
-      "from": "Bletchley",
-      "to": "London Euston",
-      "route": "WCML",
-      "routeLabel": "WCML",
-      "travelWindow": "Weekday Super Off-Peak",
-      "journeyType": "Return (Same Day)",
-      "direct": {
-        "ticket": "Off-Peak Day Return",
-        "operator": "LNR Only",
-        "route": "Bletchley - London Euston",
-        "daily": 23.2
-      },
-      "best": {
-        "id": "split",
-        "label": "Start / Finish Short",
-        "ticket": "LNR Super Off-Peak Return (OPR - MK/KM)",
-        "operator": "LNR Only",
-        "route": "Milton Keynes Central - London Euston",
-        "daily": 18.9
-      },
-      "saving": 4.3,
-      "pct": 18.53,
-      "input": {
-        "from": "Bletchley",
-        "to": "London Euston",
-        "railcard": "None",
-        "travelWindow": "Weekday Super Off-Peak",
-        "journeyType": "Return (Same Day)",
-        "londonZones": "None (Terminus only)",
-        "daysLabel": "1 day"
-      },
-      "alsoFrom": [
-        {
-          "station": "Leighton Buzzard",
-          "saving": 4.1
-        },
-        {
-          "station": "Cheddington",
-          "saving": 3.7
-        },
-        {
-          "station": "Tring",
-          "saving": 3.3
-        },
-        {
-          "station": "Berkhamsted",
-          "saving": 3.1
-        },
-        {
-          "station": "Hemel Hempstead",
-          "saving": 1.1
-        },
-        {
-          "station": "Apsley",
-          "saving": 0.1
-        }
-      ]
-    },
-    {
-      "rank": 3,
-      "kind": "start-short",
-      "kindLabel": "Cheaper longer journey",
-      "from": "Gatwick Airport",
+      "rank": 5,
+      "kind": "split-payg",
+      "kindLabel": "Split ticket (PAYG + rail)",
+      "from": "Harpenden",
       "to": "London Victoria",
-      "route": "BML",
-      "routeLabel": "BML",
-      "travelWindow": "Weekday Super Off-Peak",
-      "journeyType": "Return (Same Day)",
-      "direct": {
-        "ticket": "Contactless PAYG Off-Peak Return",
-        "operator": "PAYG",
-        "route": "Gatwick Airport - London Victoria",
-        "daily": 21.4
-      },
-      "best": {
-        "id": "split",
-        "label": "Start / Finish Short",
-        "ticket": "Super Off-Peak Day Return (PDR)",
-        "operator": "Not Gatwick Express",
-        "route": "Three Bridges - London Victoria",
-        "daily": 17.8
-      },
-      "saving": 3.6,
-      "pct": 16.82,
-      "input": {
-        "from": "Gatwick Airport",
-        "to": "London Victoria",
-        "railcard": "None",
-        "travelWindow": "Weekday Super Off-Peak",
-        "journeyType": "Return (Same Day)",
-        "londonZones": "None (Terminus only)",
-        "daysLabel": "1 day"
-      },
-      "alsoFrom": []
-    },
-    {
-      "rank": 4,
-      "kind": "start-short",
-      "kindLabel": "Cheaper longer journey",
-      "from": "Luton Airport Parkway",
-      "to": "London St Pancras",
       "route": "MML",
       "routeLabel": "MML",
-      "travelWindow": "Weekday Off-Peak",
+      "travelWindow": "Weekend",
       "journeyType": "Return (Same Day)",
       "direct": {
-        "ticket": "Off-Peak Day Return (CDR)",
+        "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
         "operator": "Any Permitted",
-        "route": "Luton Airport Parkway - London St Pancras",
+        "route": "TfL Zone 1 - Harpenden",
         "daily": 24.4
       },
       "best": {
         "id": "split",
-        "label": "Start / Finish Short",
-        "ticket": "Off-Peak Day Return (DDR)",
-        "operator": "Any Permitted",
-        "route": "Luton - London St Pancras",
-        "daily": 21
+        "label": "Split PAYG + Rail",
+        "ticket": "TfL Zone 1 PAYG (£6.00) + Super Off-Peak Day Return (CBA - Weekend)",
+        "operator": "TfL PAYG + Any Permitted",
+        "route": "Z1–STP + Harpenden - London St Pancras",
+        "daily": 19.7
       },
-      "saving": 3.4,
-      "pct": 13.93,
+      "saving": 4.7,
+      "pct": 19.26,
       "input": {
-        "from": "Luton Airport Parkway",
-        "to": "London St Pancras",
+        "from": "Harpenden",
+        "to": "London Victoria",
         "railcard": "None",
-        "travelWindow": "Weekday Off-Peak",
-        "journeyType": "Return (Same Day)",
-        "londonZones": "None (Terminus only)",
-        "daysLabel": "1 day"
-      },
-      "alsoFrom": [
-        {
-          "station": "Harpenden",
-          "saving": 2.6
-        }
-      ]
-    },
-    {
-      "rank": 5,
-      "kind": "travelcard",
-      "kindLabel": "Travelcard beats a plain return",
-      "from": "Hemel Hempstead",
-      "to": "TfL Zone 2",
-      "route": "WCML",
-      "routeLabel": "WCML",
-      "travelWindow": "Weekday Off-Peak",
-      "journeyType": "Return (Same Day)",
-      "direct": {
-        "ticket": "Cross-London Off-Peak Day Return (+VIA LONDON)",
-        "operator": "Any Permitted",
-        "route": "TfL Zone 2 - Hemel Hempstead",
-        "daily": 26.4
-      },
-      "best": {
-        "id": "travelcard",
-        "label": "Day Travelcard",
-        "ticket": "Off-Peak Day Travelcard (Zones 1-6)",
-        "operator": "LNR Only",
-        "route": "Hemel Hempstead - London Euston",
-        "daily": 24.4
-      },
-      "saving": 2,
-      "pct": 7.58,
-      "input": {
-        "from": "Hemel Hempstead",
-        "to": "TfL Zone 2",
-        "railcard": "None",
-        "travelWindow": "Weekday Off-Peak",
+        "travelWindow": "Weekend",
         "journeyType": "Return (Same Day)",
         "londonZones": "None (Terminus only)",
         "daysLabel": "1 day"

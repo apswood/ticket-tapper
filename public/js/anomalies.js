@@ -4,8 +4,8 @@
 // short), a PAYG + rail split, a Day Travelcard or Contactless beating a plain return.
 // Pure and deterministic: scripts/build-anomalies.mjs writes the result to anomalies-data.js, and the tests
 // check that file is up to date.
-import { STATIONS, STATION_BY_NAME, FARES_DB, TRAVEL_WINDOWS, JOURNEY_TYPES, ROUTE_META } from './data.js?v=5';
-import { evaluateJourney, round2 } from './engine.js?v=5';
+import { STATIONS, STATION_BY_NAME, FARES_DB, TRAVEL_WINDOWS, JOURNEY_TYPES, ROUTE_META } from './data.js?v=6';
+import { evaluateJourney, round2 } from './engine.js?v=6';
 
 const KIND_LABELS = {
   'start-short': 'Cheaper longer journey',
@@ -16,7 +16,11 @@ const KIND_LABELS = {
 
 function anomalyKind(res) {
   const id = res.winner.id;
-  if (id === 'split') return res.fromStn.order === 0 || res.toStn.order === 0 ? 'split-payg' : 'start-short';
+  if (id === 'split') {
+    return (res.fromStn.order === 0 || res.toStn.order === 0) && res.winner.fare?.lowOrder !== 0
+      ? 'split-payg'
+      : 'start-short';
+  }
   return id;
 }
 
@@ -115,10 +119,13 @@ export function computeFareAnomalies({ limit = 5, alsoLimit = 6 } = {}) {
     .sort((x, y) => y.saving - x.saving || y.pct - x.pct || x.from.localeCompare(y.from, 'en-GB'));
 
   const routeGaps = computeRouteGaps();
+  const zonal = computeZonalBeatsPayg({ limit });
   return {
     routeGaps: routeGaps.gaps,
+    zonalBeatsPayg: zonal.entries,
     meta: {
       routeGroups: routeGaps.groups,
+      zonalGroups: zonal.groups,
       stations: stations.length,
       pairs,
       travelWindows: windows.length,
@@ -129,6 +136,77 @@ export function computeFareAnomalies({ limit = 5, alsoLimit = 6 } = {}) {
     },
     anomalies: ranked.slice(0, limit).map((a, idx) => ({ rank: idx + 1, ...a })),
   };
+}
+
+/**
+ * Limited Zones 1-2 Tube/DLR through-tickets (NLC 0790) that beat Contactless PAYG ("tapping"):
+ * includes one single Underground/DLR trip in Zones 1-2 each way (not unlimited like a Travelcard
+ * or Contactless daily cap), keeps the largest saving per outer station, and ranks by saving.
+ */
+export function computeZonalBeatsPayg({ limit = 5 } = {}) {
+  const windows = TRAVEL_WINDOWS.map((w) => w.id);
+  const byStation = new Map();
+  let compared = 0;
+
+  for (const stn of STATIONS) {
+    if (stn.order < 2 || !stn.contactlessValid) continue;
+    for (const travelWindow of windows) {
+      const input = {
+        from: stn.name,
+        to: 'TfL Zone 2',
+        railcard: 'None',
+        travelWindow,
+        journeyType: 'Return (Same Day)',
+        londonZones: 'None (Terminus only)',
+        daysLabel: '1 day',
+      };
+      let res;
+      try {
+        res = evaluateJourney(input, { month: 6 });
+      } catch {
+        continue;
+      }
+      const direct = res.options[0];
+      const payg = res.options[3];
+      if (!direct?.fare || direct.fare.origin !== 'TfL Zone 2' || direct.daily == null || payg?.daily == null) {
+        continue;
+      }
+      compared += 1;
+      const saving = round2(payg.daily - direct.daily);
+      if (saving < 0.05) continue;
+      const entry = {
+        from: stn.name,
+        to: 'TfL Zone 2',
+        route: res.route,
+        routeLabel: ROUTE_META[res.route]?.label || res.route,
+        travelWindow,
+        journeyType: 'Return (Same Day)',
+        validityCode: direct.fare.validityCode || '',
+        ticket: {
+          name: direct.ticket,
+          operator: direct.operator,
+          daily: direct.daily,
+        },
+        payg: {
+          label: payg.ticket,
+          daily: payg.daily,
+        },
+        saving,
+        pct: round2((saving / payg.daily) * 100),
+        input,
+      };
+      const prev = byStation.get(stn.name);
+      if (!prev || entry.saving > prev.saving || (entry.saving === prev.saving && entry.pct > prev.pct)) {
+        byStation.set(stn.name, entry);
+      }
+    }
+  }
+
+  const entries = [...byStation.values()]
+    .sort((x, y) => y.saving - x.saving || y.pct - x.pct || x.from.localeCompare(y.from, 'en-GB'))
+    .slice(0, limit)
+    .map((e, idx) => ({ rank: idx + 1, ...e }));
+  return { groups: compared, entries };
 }
 
 /**
@@ -177,4 +255,65 @@ export function computeRouteGaps({ limit = 5 } = {}) {
     .slice(0, limit)
     .map((g, idx) => ({ rank: idx + 1, ...g }));
   return { groups: compared, gaps };
+}
+
+/** Builds HTML for the three Fare anomalies tables (used on demand by app.js). */
+export function buildAnomaliesTablesHtml(data, { escapeHtml, formatGBP }) {
+  const { meta, anomalies, zonalBeatsPayg = [], routeGaps = [] } = data;
+  const fare = (o) => `<span class="num">${formatGBP(o.daily)}</span>`;
+  return {
+    metaText: `Adult · no Railcard · ${meta.evaluations.toLocaleString('en-GB')} journeys checked`,
+    anomaliesHtml: anomalies
+      .map((a, idx) => {
+        const also = a.alsoFrom.length
+          ? `<div class="anomaly-also">Also from ${a.alsoFrom.map((x) => `${escapeHtml(x.station)} ${formatGBP(x.saving)}`).join(' · ')}</div>`
+          : '';
+        return `
+      <tr>
+        <td class="n"><span class="anomaly-rank">${a.rank}</span></td>
+        <td>
+          <div class="anomaly-journey">${escapeHtml(a.from)} → ${escapeHtml(a.to)}</div>
+          <div class="strategy-route">${escapeHtml(a.routeLabel)} · ${escapeHtml(a.travelWindow)} · ${escapeHtml(a.journeyType)}</div>
+          <span class="pill">${escapeHtml(a.kindLabel)}</span>
+        </td>
+        <td>${fare(a.direct)}<div class="strategy-route">${escapeHtml(a.direct.ticket)}${a.direct.operator ? ` · ${escapeHtml(a.direct.operator)}` : ''}</div></td>
+        <td>${fare(a.best)}<div class="strategy-route">${escapeHtml(a.best.ticket)}${a.best.route ? ` · ${escapeHtml(a.best.route)}` : ''}</div>${also}</td>
+        <td class="n money"><strong class="num">${formatGBP(a.saving)}</strong><div class="strategy-route">${a.pct.toFixed(0)}% less</div></td>
+        <td><button type="button" class="btn compact" data-anomaly-idx="${idx}" aria-label="Open ${escapeHtml(a.from)} to ${escapeHtml(a.to)} in the fare calculator">Open in calculator</button></td>
+      </tr>`;
+      })
+      .join(''),
+    zonalHtml: zonalBeatsPayg
+      .map(
+        (z, idx) => `
+      <tr>
+        <td class="n"><span class="anomaly-rank">${z.rank}</span></td>
+        <td>
+          <div class="anomaly-journey">${escapeHtml(z.from)} → Zones 1–2 Tube/DLR</div>
+          <div class="strategy-route">${escapeHtml(z.routeLabel)} · ${escapeHtml(z.travelWindow)} · ${escapeHtml(z.journeyType)}</div>
+          ${z.validityCode ? `<span class="pill">Restriction ${escapeHtml(z.validityCode.toUpperCase())}</span>` : ''}
+        </td>
+        <td><span class="num">${formatGBP(z.payg.daily)}</span><div class="strategy-route">${escapeHtml(z.payg.label)}</div></td>
+        <td><span class="num">${formatGBP(z.ticket.daily)}</span><div class="strategy-route">${escapeHtml(z.ticket.name)}</div></td>
+        <td class="n money"><strong class="num">${formatGBP(z.saving)}</strong><div class="strategy-route">${z.pct.toFixed(0)}% less</div></td>
+        <td><button type="button" class="btn compact" data-zonal-idx="${idx}" aria-label="Open ${escapeHtml(z.from)} to Zones 1-2 in the fare calculator">Open in calculator</button></td>
+      </tr>`
+      )
+      .join(''),
+    gapsHtml: routeGaps
+      .map(
+        (g) => `
+      <tr>
+        <td class="n"><span class="anomaly-rank">${g.rank}</span></td>
+        <td>
+          <div class="anomaly-journey">${escapeHtml(g.station)} → London</div>
+          <div class="strategy-route">${escapeHtml(g.routeLabel)} · ${escapeHtml(g.ticketType)} · ${escapeHtml(g.travelWindow)}</div>
+        </td>
+        <td><span class="num">${formatGBP(g.dear.fare)}</span><div class="strategy-route">${escapeHtml(g.dear.operator)} · to ${escapeHtml(g.dear.destination)}</div></td>
+        <td><span class="num">${formatGBP(g.cheap.fare)}</span><div class="strategy-route">${escapeHtml(g.cheap.operator)} · to ${escapeHtml(g.cheap.destination)}</div></td>
+        <td class="n money"><strong class="num">${formatGBP(g.gap)}</strong><div class="strategy-route">${g.pct.toFixed(0)}% less</div></td>
+      </tr>`
+      )
+      .join(''),
+  };
 }
