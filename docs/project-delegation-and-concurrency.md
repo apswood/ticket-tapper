@@ -1,0 +1,202 @@
+# Ticket Tapper — Project Delegation & Concurrency Plan
+
+This document defines specialist stream ownership, milestone dependency topology, file-level write boundaries, shared-resource lock protocols, integration checkpoints, and the verified step-by-step execution queue for `ticket-tapper`.
+
+---
+
+## 1. Executive Summary
+
+`ticket-tapper` has completed its **M0 Baseline** (`3c97588` -> `a0fd2de` -> `38dc8ea` -> `69f638c`): a zero-dependency vanilla ESM web application deployed on Cloudflare Workers Static Assets covering 73 core stations across 7 rail corridors, 659 lazily loaded TfL stations, 393 fares, 4-strategy journey comparisons, precomputed fare anomalies, and 54 passing unit tests (`npm test` and `npm run check` green).
+
+The remaining 18 tickets across **Milestones M1–M5** separate cleanly into a **Critical Path** and **6 Decoupled Concurrent Streams (A–F)**:
+
+- **Critical Path**:
+  - `TICK-P01-04` (UI responsive/routing fixes) -> `TICK-P02-01` (`app.js` modularisation, unblocking size-budget headroom) -> `TICK-P03-01` (WCAG AA accessibility & keyboard ARIA) -> `TICK-P03-04` (headless browser smoke test suite).
+  - Parallel core/data critical branch: `TICK-P01-01` (Oyster railcard cap fix) -> `TICK-P02-02` (weekly curve & short-start copy) -> `TICK-P04-01` (cross-corridor Z1–2 `NLC 0790` fares) -> `TICK-P05-01`/`02`/`03` (new corridors).
+  - Parallel build/CI critical branch: `TICK-P01-02` (`dist/` deploy & pinned CI) -> `TICK-P02-03` (LTN single fare, README & SW precache hygiene check) -> `TICK-P04-03` (tariff verification script & runbook) -> `TICK-P05-01`/`02`/`03`.
+- **Decoupled Concurrent Streams**:
+  - **Stream A (Core/Engine)**: `public/js/engine.js`, `public/js/data.js`, `public/js/anomalies.js`, `public/js/anomalies-data.js`, `tests/engine.test.mjs`.
+  - **Stream B (Build/CI)**: `scripts/`, `.github/workflows/`, `wrangler.jsonc`, `package.json`, `README.md`.
+  - **Stream C (PWA/Assets)**: `public/sw.js`, `public/manifest.webmanifest`, `public/icons/`, `public/404.html`.
+  - **Stream D (UI/Routing)**: `public/js/app.js` (and post-M2 modular view files under `public/js/views/`), `public/styles/app.css`, `public/styles/br.css`, `public/index.html`.
+  - **Stream E (Accessibility)**: Semantic HTML/ARIA remediation in `public/index.html`, `public/js/charts.js`, and modularised view components.
+  - **Stream F (QA/Testing)**: Headless browser smoke test harness under `tests/smoke/` and CI smoke-test integration.
+
+---
+
+## 2. Operational Delegation Matrix
+
+| Stream | Specialist Role | Primary Codebase Modules | Assigned Tickets |
+|---|---|---|---|
+| **Stream A** | Core & Fare Engine Engineer | `public/js/engine.js`, `public/js/data.js`, `public/js/anomalies.js`, `public/js/anomalies-data.js`, `tests/engine.test.mjs` | `TICK-P01-01`, `TICK-P02-02`, `TICK-P04-01`, `TICK-P04-02`, `TICK-P05-01`, `TICK-P05-02`, `TICK-P05-03` |
+| **Stream B** | Build, CI & Tooling Engineer | `scripts/build-dist.mjs`, `scripts/check-site.mjs`, `scripts/verify-fares.mjs`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `wrangler.jsonc`, `package.json`, `README.md`, `docs/runbooks/` | `TICK-P01-02`, `TICK-P02-03`, `TICK-P04-03` |
+| **Stream C** | PWA & Static Asset Engineer | `public/sw.js`, `public/manifest.webmanifest`, `public/icons/*`, `public/404.html`, SW update-banner module | `TICK-P01-03`, `TICK-P03-03` |
+| **Stream D** | Frontend UI & Routing Engineer | `public/js/app.js`, `public/js/views/*`, `public/index.html`, `public/styles/app.css`, `public/styles/br.css` | `TICK-P01-04`, `TICK-P02-01`, `TICK-P02-04`, `TICK-P03-02` |
+| **Stream E** | Accessibility & Keyboard UX Engineer | `public/js/charts.js`, `public/index.html` (ARIA/labels), `public/js/views/*` (disclosure buttons, drawer focus trap, segmented keys) | `TICK-P03-01` |
+| **Stream F** | QA & Browser Automation Engineer | `tests/smoke/*`, `package.json` (`test:smoke` script), `.github/workflows/ci.yml` (smoke job) | `TICK-P03-04` |
+
+---
+
+## 3. Milestone & Stream Dependency Diagram
+
+```text
+                       [ M0 Baseline: 3c97588 -> 69f638c (Done) ]
+                                           |
+     +-------------------+-----------------+-----------------+-------------------+
+     |                   |                                   |                   |
+     v                   v                                   v                   v
+[Stream A]          [Stream B]                          [Stream C]          [Stream D]
+TICK-P01-01         TICK-P01-02                         TICK-P01-03         TICK-P01-04
+(Oyster cap)        (dist/ + CI pin)                    (SW + manifest)     (UI/hash/sticky)
+     |                   |                                   |                   |
+     +===================+======== Checkpoint M1 ============+===================+
+     |                   |                 |                 |                   |
+     v                   |                 v                 |          +--------+--------+
+TICK-P02-02              +---------> TICK-P02-03 <-----------+          v                 v
+(Weekly curve &          |           (LTN + SW check)       |      TICK-P02-01       TICK-P02-04
+ short-start copy)       |                 |                |      (Modularise       (Dark WCAG
+     |                   |                 |                |       app.js)           & tokens)
+     +===================+======== Checkpoint M2 ===========+==========+=================+
+     |                   |                 |                |          |                 |
+     |                   |                 |                v          |                 |
+     |                   |                 |           TICK-P03-03     +--------+--------+
+     |                   |                 |           (SW banner &    |        |        |
+     |                   |                 |            dist check)    v        |        v
+     |                   |                 |                      TICK-P03-01   |   TICK-P03-02
+     |                   |                 |                      (ARIA/a11y)   |   (Search UX &
+     |                   |                 |                           |        |    chart polish)
+     |                   |                 |                           v        |
+     |                   |                 |                      TICK-P03-04 <-+
+     |                   |                 |                      (Smoke tests)
+     |                   |                 |                           |
+     |                   |                 |               === Checkpoint M3 ===
+     |                   |                 |
+     +---------+---------+                 +-------------------+
+     |         |                                               |
+     v         +------------------------+                      v
+TICK-P04-01 <-- (from P02-03)           v                 TICK-P04-03
+(All-corridor                      TICK-P04-02            (Fare verify script
+ Z1-2 NLC 0790)                    (Monthly/Annual         & tariff runbook)
+     |                              seasons + Advance)         |
+     +=================== Checkpoint M4 =======================+
+     |                                                         |
+     +-----------------------+---------------------------------+
+     |                       |                                 |
+     v                       v                                 v
+TICK-P05-01             TICK-P05-02                       TICK-P05-03
+(GWML / Elizabeth)      (GEML Liverpool St)               (SEML / HS1 Kent)
+     |                       |                                 |
+     +=================== Checkpoint M5 =======================+
+```
+
+---
+
+## 4. Concurrency Map & File Write Boundaries
+
+> **Progress Summary (`2026-12-07`):** `M0` baseline is **Done** (`69f638c`, 54/54 unit tests passing, `npm run check` passing). **0 / 18** Open backlog tickets have landed yet. All 4 Wave 1.1 tickets are immediately unblocked at `T = 0`.
+
+### 4.1 Immediately Unblocked Tickets at `T = 0`
+
+Four tickets across four disjoint streams can execute in parallel immediately with zero blocking prerequisites:
+
+1. **`TICK-P01-01`** — Stream A (`public/js/engine.js`, `tests/engine.test.mjs`)
+2. **`TICK-P01-02`** — Stream B (`wrangler.jsonc`, `scripts/build-dist.mjs`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `package.json`)
+3. **`TICK-P01-03`** — Stream C (`public/sw.js`, `public/manifest.webmanifest`, `public/icons/*`, `public/404.html`, and `<meta name="theme-color">` / `twitter:title` head lines in `public/index.html`)
+4. **`TICK-P01-04`** — Stream D (`public/js/app.js`, `public/styles/br.css`, `public/styles/app.css`)
+
+### 4.2 File Ownership & Write Boundaries Matrix
+
+| Work Stream | Assigned Tickets | Strict Write Ownership Boundaries | Read-Only Inbound Seams |
+|---|---|---|---|
+| **Stream A (Core/Engine)** | `TICK-P01-01`, `TICK-P02-02`, `TICK-P04-01`, `TICK-P04-02`, `TICK-P05-01`, `TICK-P05-02`, `TICK-P05-03` | `public/js/engine.js`, `public/js/data.js`, `public/js/anomalies.js`, `public/js/anomalies-data.js`, `tests/engine.test.mjs` *(plus season-card view fragment in `TICK-P04-02` after `TICK-P02-01` splits `app.js`)* | `public/js/tfl-zones.js`, `scripts/build-anomalies.mjs`, `scripts/verify-fares.mjs` |
+| **Stream B (Build/CI)** | `TICK-P01-02`, `TICK-P02-03`, `TICK-P04-03` | `scripts/build-dist.mjs`, `scripts/check-site.mjs`, `scripts/verify-fares.mjs`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `wrangler.jsonc`, `package.json`, `README.md`, `docs/runbooks/*` *(and the single LTN U12 row in `public/js/data.js` during `TICK-P02-03`)* | `public/sw.js`, `public/index.html`, `public/js/data.js`, `public/js/anomalies-data.js` |
+| **Stream C (PWA/Assets)** | `TICK-P01-03`, `TICK-P03-03` | `public/sw.js`, `public/manifest.webmanifest`, `public/icons/*`, `public/404.html`, `public/js/sw-update.js` (new in `TICK-P03-03`), head meta tags (`theme-color`, `twitter:title`, icon `<link>`s) in `public/index.html` | `scripts/build-dist.mjs`, `scripts/check-site.mjs`, `public/js/app.js` |
+| **Stream D (UI/Routing)** | `TICK-P01-04`, `TICK-P02-01`, `TICK-P02-04`, `TICK-P03-02` | `public/js/app.js`, `public/js/views/*` (created in `TICK-P02-01`), `public/styles/app.css`, `public/styles/br.css`, body markup of `public/index.html` | `public/js/engine.js`, `public/js/data.js`, `public/js/charts.js`, `public/js/anomalies.js`, `public/js/tfl-lookup.js` |
+| **Stream E (Accessibility)** | `TICK-P03-01` | `public/js/charts.js`, ARIA/label attributes in `public/index.html`, disclosure/focus-trap/keyboard handlers in `public/js/views/*` | `public/js/app.js`, `public/styles/app.css` |
+| **Stream F (QA/Testing)** | `TICK-P03-04` | `tests/smoke/*`, `test:smoke` script in `package.json`, smoke-test job in `.github/workflows/ci.yml` | `public/**`, `dist/**`, `scripts/check-site.mjs` |
+
+### 4.3 Shared-File Collision Protocols
+
+Six hot files are touched by more than one stream across the roadmap. Agents MUST follow these collision protocols:
+
+1. **`public/index.html`**:
+   - **Wave 1.1**: Stream C (`TICK-P01-03`) owns `<head>` metadata lines (`theme-color`, `twitter:title`, manifest/icon `<link>` tags) only. Stream D (`TICK-P01-04`) does not modify `<head>` tags.
+   - **Wave 3.1**: Stream E (`TICK-P03-01`) owns ARIA attributes, `<label>` associations, and `aria-live` containers; Stream D (`TICK-P03-02`) owns search-hero `<form>` wrapper and quick-pick chip containers. Coordinate via rebase if both PRs are open simultaneously; merge `TICK-P03-01` first or isolate to disjoint HTML sections.
+2. **`public/js/app.js`**:
+   - Exclusive to Stream D through `TICK-P02-01`. No other stream may edit `public/js/app.js` before `TICK-P02-01` lands and splits view logic into `public/js/views/*` (which also resolves the 94.8 KB / 95.0 KB budget ceiling).
+3. **`public/styles/app.css` and `public/styles/br.css`**:
+   - Exclusive to Stream D (`TICK-P01-04` -> `TICK-P02-04` -> `TICK-P03-02`). Stream C (`TICK-P03-03`) and Stream E (`TICK-P03-01`) append isolated utility rules (e.g., `.sw-update-banner`, `.sr-only` / focus rings) at the bottom of `public/styles/app.css` only after `TICK-P02-04` has deduplicated the CSS custom properties.
+4. **`public/js/data.js`**:
+   - Primary owner is Stream A. The sole cross-stream edit is `TICK-P02-03` (Stream B) adding the missing 15th-column LTN Off-Peak U12 single fare; this runs in Wave 2.1 while Stream A (`TICK-P02-02`) edits `public/js/engine.js` and `tests/engine.test.mjs` only (zero overlap).
+   - In Wave 5.1 (`TICK-P05-01`, `TICK-P05-02`, `TICK-P05-03`), all three corridor tickets append to `public/js/data.js` and regenerate `public/js/anomalies-data.js`. Each corridor MUST be developed on its own branch and merged sequentially to `main`, regenerating `anomalies-data.js` on each merge.
+5. **`docs/tickets/README.md` & `docs/project-delegation-and-concurrency.md`**:
+   - Updated strictly during Step 6 (Close Out) of a ticket's merge to `main`. Never bundle speculative edits to unrelated tickets' rows or checkboxes.
+
+### 4.4 Shared-Resource Lock Rules
+
+- **Explicit-path commits only**: Always stage and commit only your ticket's owned paths (`git add -- <paths>` and `git commit -- <paths>`). Never run `git add -A` or `git commit -a` in a shared working tree.
+- **`dist/` build lock**: `npm run build:dist` wipes and recreates `./dist`. Do not run `npm run build:dist` concurrently across two agents in the same working copy; use isolated git worktrees or serialize builds.
+- **`npm run build:anomalies` lock**: Overwrites `public/js/anomalies-data.js`. Only the ticket currently modifying `public/js/data.js` or `public/js/anomalies.js` may invoke it, and it MUST re-run `npm test` immediately afterward to pass the freshness assertion.
+- **`wrangler dev` / local preview server port lock**: Bind explicit non-conflicting ports (`--port 8787`, `--port 8788`, etc.) when running local preview servers or headless browser smoke tests (`TICK-P03-04`), and always tear down the server before exiting.
+
+### 4.5 Handoff Points & Integration Checkpoints
+
+| Checkpoint | Gate After | Required Completed Tickets | Quantitative Exit-0 Verification Gates |
+|---|---|---|---|
+| **Checkpoint M1** | Wave 1.1 | `TICK-P01-01`, `TICK-P01-02`, `TICK-P01-03`, `TICK-P01-04` | `npm test` (0 failures, including Senior/Disabled Oyster cap tests); `npm run check` (exit 0); `npm run build:dist` (exit 0); `npx wrangler deploy --dry-run` targeting `./dist` (exit 0); `python scripts/verify-ticket-queue.py --by-wave --strict --check-bidirectional` (exit 0). |
+| **Checkpoint M2** | Wave 2.1 | `TICK-P02-01`, `TICK-P02-02`, `TICK-P02-03`, `TICK-P02-04` | `npm test` (0 failures, including BML `thameslinkOnly` weekly curve & non-WCML short-start tests); `npm run check` (exit 0, with `public/js/app.js` < 60 KB and automated `sw.js` `PRECACHE_ASSETS` coverage check active); zero duplicated dark-mode token blocks in `public/styles/app.css`. |
+| **Checkpoint M3** | Wave 3.2 | `TICK-P03-01`, `TICK-P03-02`, `TICK-P03-03`, `TICK-P03-04` | `npm test` (exit 0); `npm run check` (exit 0); `npm run build:dist` (exit 0); `npm run test:smoke` (100% pass across routing, saved routes, keyboard/ARIA accessibility, and offline PWA SW tests); CI workflow green on PR dry-run. |
+| **Checkpoint M4** | Wave 4.1 | `TICK-P04-01`, `TICK-P04-02`, `TICK-P04-03` | `npm run build:anomalies` + `npm test` (0 failures, including Z1–2 `NLC 0790` fares across all 6 corridors and Monthly/Annual season math); `node scripts/verify-fares.mjs` (exit 0); `npm run check` (exit 0). |
+| **Checkpoint M5** | Wave 5.1 | `TICK-P05-01`, `TICK-P05-02`, `TICK-P05-03` | `npm run build:anomalies` + `npm test` (0 failures across all 10 corridors including GWML, GEML, SEML/HS1); `node scripts/verify-fares.mjs` (exit 0); `npm run check` (exit 0); `npm run test:smoke` (exit 0); `npm run build:dist` (exit 0). |
+
+---
+
+## 5. Execution Order & Step-by-Step Sequencing Queue
+
+Every open ticket appears exactly once below, ordered so that every ticket's prerequisites land in a strictly earlier wave. Verified by `python scripts/verify-ticket-queue.py --by-wave --strict --check-bidirectional`.
+
+### Queue Batch 1 — Milestone M1: Release Hardening & Critical Bug Fixes
+
+#### Wave 1.1 — Immediately Unblocked Critical Fixes (`T = 0`, 4-way parallel)
+
+- [ ] **Stream A (`P1`):** `TICK-P01-01` (Fix Senior & Disabled Persons Railcard Oyster off-peak daily cap in Option 4)
+- [ ] **Stream B (`P1`):** `TICK-P01-02` (Wire `dist/` asset pipeline to Wrangler deploy and pin CI tooling versions)
+- [ ] **Stream C (`P1`):** `TICK-P01-03` (Add `/js/anomalies.js` to SW precache, fix stale cache fallback, and align PWA manifest/icons/branding)
+- [ ] **Stream D (`P1`):** `TICK-P01-04` (Fix responsive Journey options disclosure resize, URL hash sync, double renders, and mobile sticky columns)
+
+### Queue Batch 2 — Milestone M2: Architecture Modularisation & Defect Cleanup
+
+#### Wave 2.1 — App Modularisation, Engine Polish & Hygiene Automation (4-way parallel)
+
+- [ ] **Stream D (`P2`):** `TICK-P02-01` (Modularise `public/js/app.js` into focused view modules to restore size-budget headroom)
+- [ ] **Stream A (`P2`):** `TICK-P02-02` (Fix `calcWeeklyCurve()` Thameslink season override, generalize non-WCML short-start copy, and clarify Zone 1-2 add-on)
+- [ ] **Stream B (`P2`):** `TICK-P02-03` (Add missing LTN Off-Peak U12 single fare, update README stats, and automate SW precache hygiene check)
+- [ ] **Stream D (`P2`):** `TICK-P02-04` (Fix dark-mode WCAG AA contrast, deduplicate CSS tokens, and resolve minor UI state edge cases)
+
+### Queue Batch 3 — Milestone M3: Accessibility, UX Polish & Verification Automation
+
+#### Wave 3.1 — Accessibility Remediation, Search/Chart UX & SW Update Banner (3-way parallel)
+
+- [ ] **Stream E (`P2`):** `TICK-P03-01` (Remediate expandable row ARIA roles, search labels, chart `aria-live` scrubbing, drawer focus trap, and segmented Home/End keys)
+- [ ] **Stream D (`P3`):** `TICK-P03-02` (Add search-hero form submit, quick-pick corridor chips, interactive chart bars, and Route Gaps calculator links)
+- [ ] **Stream C (`P3`):** `TICK-P03-03` (Add Service Worker update-ready reload banner and CI `build:dist` verification gate)
+
+#### Wave 3.2 — Automated Headless Browser Verification
+
+- [ ] **Stream F (`P3`):** `TICK-P03-04` (Add headless browser smoke test suite covering URL routing, saved routes, accessibility, and offline PWA caching)
+
+### Queue Batch 4 — Milestone M4: Fare Engine & Coverage Expansion
+
+#### Wave 4.1 — Cross-Corridor Zonal Fares, Season Modelling & Tariff Tooling (3-way parallel)
+
+- [ ] **Stream A (`P3`):** `TICK-P04-01` (Expand Zones 1-2 Tube/DLR `NLC 0790` fares across WCML, ECML, BML, SWML, and WRL corridors)
+- [ ] **Stream A (`P3`):** `TICK-P04-02` (Model Monthly and Annual season equivalents alongside 7-Day/Flexi and add Advance fare guidance links)
+- [ ] **Stream B (`P3`):** `TICK-P04-03` (Build repeatable BR Fares/TfL tariff verification script and annual fare-round refresh runbook)
+
+### Queue Batch 5 — Milestone M5: Next-Generation Corridors
+
+#### Wave 5.1 — Strategic Corridor Expansions (3-way parallel dev, sequential merge to `data.js`)
+
+- [ ] **Stream A (`P4`):** `TICK-P05-01` (Add GWML & Elizabeth line corridor Paddington–Reading/Oxford fares, routing, and tests)
+- [ ] **Stream A (`P4`):** `TICK-P05-02` (Add GEML corridor Liverpool Street–Shenfield/Chelmsford/Colchester fares, routing, and tests)
+- [ ] **Stream A (`P4`):** `TICK-P05-03` (Add SEML & HS1 Kent corridor St Pancras/Charing Cross–Ashford/Kent fares, routing, and tests)
