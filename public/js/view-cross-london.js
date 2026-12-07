@@ -7,6 +7,7 @@
  */
 import { findCrossLondonRoutes } from './pathfinder.js';
 import { LONDON_NODES } from './london-graph.js';
+import { OSI_RULES, OSI_META, expandOsiRule } from './osi-data.js';
 
 const PATHFINDER_RAILCARDS = [
   { id: 'None', label: 'No Railcard' },
@@ -120,6 +121,28 @@ function renderRouteCardHtml(title, badgeCls, route) {
     ? '<span class="pill pos">Avoids Zone 1</span>'
     : '<span class="pill neutral">Via Zone 1</span>';
   const mixBadge = `<span class="pill accent">${escapeHtml(route.modeMix)}</span>`;
+  const osiBadge = route.osiInterchanges && route.osiInterchanges.length > 0
+    ? '<span class="pill osi">OSI</span>'
+    : '';
+
+  const osiHtml = (route.osiInterchanges || [])
+    .map((osi) => {
+      const pairLabel = osi.kind === 'station-osi'
+        ? `${osi.ruleNameA} <-> ${osi.ruleNameB}`
+        : `${osi.fromName} <-> ${osi.toName}`;
+      const limitText = `${osi.maxMins} min limit`;
+      const savingText = osi.savedVsSplitGbp > 0
+        ? `Charged as 1 journey instead of 2 (saves ${formatGbp(osi.savedVsSplitGbp)})`
+        : 'Single through-journey across gatelines';
+      const paperNote = osi.paperAllowed ? 'Paper + PAYG eligible' : osi.type;
+      return `
+        <div class="osi-callout" role="note">
+          <strong>Out-of-Station Interchange: ${escapeHtml(pairLabel)} (${escapeHtml(limitText)})</strong>
+          <span>${escapeHtml(savingText)} · ${escapeHtml(paperNote)}${osi.notes ? ` (${escapeHtml(osi.notes)})` : ''}</span>
+        </div>
+      `;
+    })
+    .join('');
 
   const pinkHtml = route.pinkCardReaderStations && route.pinkCardReaderStations.length > 0
     ? `
@@ -157,6 +180,7 @@ function renderRouteCardHtml(title, badgeCls, route) {
       <div class="pathfinder-card-badges">
         ${z1Badge}
         ${mixBadge}
+        ${osiBadge}
       </div>
     </div>
     <div class="pathfinder-metrics">
@@ -169,6 +193,7 @@ function renderRouteCardHtml(title, badgeCls, route) {
         <strong class="pathfinder-metric-val num ${badgeCls}">${escapeHtml(formatGbp(route.fareGbp))}</strong>
       </div>
     </div>
+    ${osiHtml}
     ${pinkHtml}
     <ol class="route-legs">${legsHtml}</ol>
   `;
@@ -223,7 +248,68 @@ function renderCrossRoutes() {
   cheapestEl.innerHTML = renderRouteCardHtml('Cheapest Path', 'is-positive-price', cheapest);
 }
 
+function renderOsiDirectory() {
+  const detailsEl = byId('osi-directory-details');
+  const tbody = byId('osi-directory-tbody');
+  const countEl = byId('osi-count');
+  if (!tbody || (detailsEl && !detailsEl.open && tbody.childElementCount === 0)) return;
+
+  const q = String(byId('osi-search')?.value || '').trim().toLowerCase();
+  const typeFilter = byId('osi-type-filter')?.value || 'ALL';
+
+  const rows = OSI_RULES.map(expandOsiRule).filter((r) => {
+    if (typeFilter === 'Same NLC' && !r.isSameNlc) return false;
+    else if (typeFilter !== 'ALL' && typeFilter !== 'Same NLC' && r.type !== typeFilter) return false;
+    if (!q) return true;
+    const hay = `${r.nameA} ${r.nameB} ${r.notes} ${r.nlcA} ${r.nlcB}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (countEl) {
+    countEl.textContent = `${rows.length} of ${OSI_META.count} rules`;
+  }
+
+  if (rows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">No OSI rules match your filter.</div></td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows
+    .map((r) => {
+      const targetCell = r.isSameNlc
+        ? `<strong>Same-station OSI</strong>${r.notes ? `<div class="planner-sub-cell">${escapeHtml(r.notes)}</div>` : ''}`
+        : escapeHtml(r.nameB);
+      const timeCell = r.minsAB === r.minsBA ? `${r.minsAB} min` : `${r.minsAB} / ${r.minsBA} min`;
+      const magNote = r.magMins > 0 ? ` (Mag ${r.magMins}m)` : '';
+      const pillCls = r.paperAllowed ? 'pos' : r.contactlessOnly ? 'warn' : 'neutral';
+      return `
+        <tr>
+          <td><strong>${escapeHtml(r.nameA)}</strong> <span class="meta num">(${r.nlcA})</span></td>
+          <td>${targetCell}</td>
+          <td class="n num">${escapeHtml(timeCell + magNote)}</td>
+          <td><span class="pill ${pillCls}">${escapeHtml(r.type)}</span></td>
+        </tr>
+      `;
+    })
+    .join('');
+}
+
 function bindCrossEvents() {
+  const detailsEl = byId('osi-directory-details');
+  if (detailsEl) {
+    detailsEl.addEventListener('toggle', () => {
+      if (detailsEl.open) renderOsiDirectory();
+    });
+  }
+  const osiSearch = byId('osi-search');
+  if (osiSearch) {
+    osiSearch.addEventListener('input', () => renderOsiDirectory());
+  }
+  const osiType = byId('osi-type-filter');
+  if (osiType) {
+    osiType.addEventListener('change', () => renderOsiDirectory());
+  }
+
   const presetsEl = byId('pathfinder-presets');
   if (presetsEl) {
     presetsEl.addEventListener('click', (e) => {

@@ -586,6 +586,7 @@
             <button type="button" class="btn compact pathfinder-preset-btn" data-from="PUT" data-to="EUS" aria-pressed="true">Putney -&gt; Euston</button>
             <button type="button" class="btn compact pathfinder-preset-btn" data-from="RMD" data-to="SRA" aria-pressed="false">Richmond -&gt; Stratford</button>
             <button type="button" class="btn compact pathfinder-preset-btn" data-from="WIM" data-to="HHY" aria-pressed="false">Wimbledon -&gt; Highbury &amp; Islington</button>
+            <button type="button" class="btn compact pathfinder-preset-btn" data-from="GHR" data-to="ECT" aria-pressed="false">Goldhawk Rd -&gt; Earl's Court (OSI)</button>
           </div>
 
           <div class="pathfinder-controls">
@@ -620,6 +621,43 @@
             <article class="pathfinder-route-card is-cheapest" id="pathfinder-card-cheapest"></article>
           </div>
         </section>
+
+        <details class="deep-details osi-directory-details" id="osi-directory-details">
+          <summary class="deep-details-summary">
+            <span class="deep-details-title">Official TfL Out-of-Station Interchanges (152 rules · Mar 2026)</span>
+            <svg class="deep-details-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3.5 5.25L7 8.75l3.5-3.5"/>
+            </svg>
+          </summary>
+          <div class="deep-details-body">
+            <p class="osi-note">OSIs charge two separate gateline touches as a single through-journey when completed within the listed time window. TfL may also enable temporary ad hoc OSIs during service disruption.</p>
+            <div class="filter-bar">
+              <input type="search" id="osi-search" class="input filter-search" placeholder="Search station (e.g. Hammersmith, Putney, Euston)..." aria-label="Filter OSI stations">
+              <select id="osi-type-filter" class="input filter-select" aria-label="Filter OSI ticket validity">
+                <option value="ALL">All ticket types</option>
+                <option value="Magnetic & PAYG">Magnetic &amp; PAYG (Paper + Contactless/Oyster)</option>
+                <option value="PAYG only">PAYG only (Oyster / Contactless)</option>
+                <option value="Contactless Only">Contactless Only</option>
+                <option value="Same NLC">Same-station gateline OSI</option>
+              </select>
+              <span class="spacer"></span>
+              <span class="meta num" id="osi-count">152 rules</span>
+            </div>
+            <div class="table-wrap">
+              <table class="osi-table">
+                <thead>
+                  <tr>
+                    <th>Station A</th>
+                    <th>Station B / Transfer</th>
+                    <th class="n">Time Limit (A-&gt;B / B-&gt;A)</th>
+                    <th>Ticket Validity</th>
+                  </tr>
+                </thead>
+                <tbody id="osi-directory-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
       </section>
 
       <!-- ==================== VIEW 2: MKC-EUS BENCHMARK ==================== -->
