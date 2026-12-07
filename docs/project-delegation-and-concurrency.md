@@ -148,6 +148,7 @@ Six hot files are touched by more than one stream across the roadmap. Agents MUS
 | **Checkpoint M3** | Wave 3.2 | `TICK-P03-01`, `TICK-P03-02`, `TICK-P03-03`, `TICK-P03-04` | `npm test` (exit 0); `npm run check` (exit 0); `npm run build:dist` (exit 0); `npm run test:smoke` (100% pass across routing, saved routes, keyboard/ARIA accessibility, and offline PWA SW tests); CI workflow green on PR dry-run. |
 | **Checkpoint M4** | Wave 4.1 | `TICK-P04-01`, `TICK-P04-02`, `TICK-P04-03` | `npm run build:anomalies` + `npm test` (0 failures, including Z1–2 `NLC 0790` fares across all 6 corridors and Monthly/Annual season math); `node scripts/verify-fares.mjs` (exit 0); `npm run check` (exit 0). |
 | **Checkpoint M5** | Wave 5.1 | `TICK-P05-01`, `TICK-P05-02`, `TICK-P05-03` | `npm run build:anomalies` + `npm test` (0 failures across all 10 corridors including GWML, GEML, SEML/HS1); `node scripts/verify-fares.mjs` (exit 0); `npm run check` (exit 0); `npm run test:smoke` (exit 0); `npm run build:dist` (exit 0). |
+| **Checkpoint M6** | Wave 6.3 | `TICK-P06-01`, `TICK-P06-02`, `TICK-P06-03`, `TICK-P06-04`, `TICK-P06-05` | `npm run check` (enforcing RDM National Rail/RDG attribution, non-endorsement, `"as is"` notice, and zero leaked keys); `npm run sync:rdm:stations && npm run sync:rdm:fares`; `npm test` + `node --test tests/rdm-etl.test.mjs tests/worker.test.mjs tests/journey-planner.test.mjs tests/pathfinder.test.mjs` (0 failures); `python scripts/verify-ticket-queue.py --by-wave --strict --check-bidirectional` (exit 0). |
 
 ---
 
@@ -200,3 +201,19 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 - [ ] **Stream A (`P4`):** `TICK-P05-01` (Add GWML & Elizabeth line corridor Paddington–Reading/Oxford fares, routing, and tests)
 - [ ] **Stream A (`P4`):** `TICK-P05-02` (Add GEML corridor Liverpool Street–Shenfield/Chelmsford/Colchester fares, routing, and tests)
 - [ ] **Stream A (`P4`):** `TICK-P05-03` (Add SEML & HS1 Kent corridor St Pancras/Charing Cross–Ashford/Kent fares, routing, and tests)
+
+### Queue Batch 6 — Milestone M6: Rail Data Marketplace, Multi-Terminus Planner & Cross-London Pathfinding
+
+#### Wave 6.1 — RDM Open Licence Gate & Cross-London Dijkstra Pathfinding (2-way parallel)
+
+- [ ] **Stream B (`P1`):** `TICK-P06-01` (Enforce RDM Open Licence compliance gate, National Rail/RDG attribution, `"as is"` notice, and secret hygiene)
+- [ ] **Stream A (`P1`):** `TICK-P06-05` (Build London multi-modal graph & multi-objective Dijkstra pathfinder for Shortest Time vs Cheapest Zone 1 avoidance e.g. `Putney -> Euston`)
+
+#### Wave 6.2 — Build-Time RDM ETL & Cached Darwin LDBWS Worker Endpoint (2-way parallel)
+
+- [ ] **Stream B (`P2`):** `TICK-P06-02` (Build-time RDM Knowledgebase Stations & Fares/Restrictions ETL compiling static `rdm-stations.js` & `rdm-restrictions.js`)
+- [ ] **Stream C (`P1`):** `TICK-P06-03` (Add single 30s-cached Cloudflare Worker endpoint `/api/departures` for Darwin LDBWS with `x-apikey` secret & licence metadata)
+
+#### Wave 6.3 — Multi-Terminus "Next Valid Train" & Quickest Journey Planner
+
+- [ ] **Stream A (`P1`):** `TICK-P06-04` (Build Multi-Terminus Quickest vs Cheapest Valid Train planner supporting `(STP | KGX | MOG) -> WGC` live or at a chosen time)
