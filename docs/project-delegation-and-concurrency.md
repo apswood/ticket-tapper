@@ -206,14 +206,14 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 6.1 — RDM Open Licence Gate & Cross-London Dijkstra Pathfinding (2-way parallel)
 
-- [ ] **Stream B (`P1`):** `TICK-P06-01` (Enforce RDM Open Licence compliance gate, National Rail/RDG attribution, `"as is"` notice, and secret hygiene)
-- [ ] **Stream A (`P1`):** `TICK-P06-05` (Build London multi-modal graph & multi-objective Dijkstra pathfinder for Shortest Time vs Cheapest Zone 1 avoidance e.g. `Putney -> Euston`)
+- [x] **Stream B (`P1`):** `TICK-P06-01` (Enforce RDM Open Licence compliance gate, National Rail/RDG attribution, `"as is"` notice, and secret hygiene)
+- [x] **Stream A (`P1`):** `TICK-P06-05` (Build London multi-modal graph & multi-objective Dijkstra pathfinder for Shortest Time vs Cheapest Zone 1 avoidance e.g. `Putney -> Euston`)
 
 #### Wave 6.2 — Build-Time RDM ETL & Cached Darwin LDBWS Worker Endpoint (2-way parallel)
 
-- [ ] **Stream B (`P2`):** `TICK-P06-02` (Build-time RDM Knowledgebase Stations & Fares/Restrictions ETL compiling static `rdm-stations.js` & `rdm-restrictions.js`)
-- [ ] **Stream C (`P1`):** `TICK-P06-03` (Add single 30s-cached Cloudflare Worker endpoint `/api/departures` for Darwin LDBWS with `x-apikey` secret & licence metadata)
+- [x] **Stream B (`P2`):** `TICK-P06-02` (Build-time RDM Knowledgebase Stations & Fares/Restrictions ETL compiling static `rdm-stations.js` & `rdm-restrictions.js`)
+- [x] **Stream C (`P1`):** `TICK-P06-03` (Add single 30s-cached Cloudflare Worker endpoint `/api/departures` for Darwin LDBWS with `x-apikey` secret & licence metadata)
 
 #### Wave 6.3 — Multi-Terminus "Next Valid Train" & Quickest Journey Planner
 
-- [ ] **Stream A (`P1`):** `TICK-P06-04` (Build Multi-Terminus Quickest vs Cheapest Valid Train planner supporting `(STP | KGX | MOG) -> WGC` live or at a chosen time)
+- [x] **Stream A (`P1`):** `TICK-P06-04` (Build Multi-Terminus Quickest vs Cheapest Valid Train planner supporting `(STP | KGX | MOG) -> WGC` live or at a chosen time)
