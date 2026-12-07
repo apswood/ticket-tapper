@@ -34,6 +34,7 @@
 | **M3** | Phase 3 | Accessibility, UX Polish & Verification Automation (ARIA/keyboard, search UX, SW banner, headless smoke tests) | `TICK-P03-01`..`04` (4) | E, D, C, F (CP) |
 | **M4** | Phase 4 | Fare Engine & Coverage Expansion (All-corridor Z1–2 `NLC 0790`, Monthly/Annual seasons, tariff verification tooling) | `TICK-P04-01`..`03` (3) | A (CP), B |
 | **M5** | Phase 5 | Next-Generation Corridors (GWML/Elizabeth line, GEML, SEML/HS1) | `TICK-P05-01`..`03` (3) | A |
+| **M6** | Phase 6 | Rail Data Marketplace (Open Licence Compliance, Build ETL, Cached Darwin LDBWS Worker), Multi-Terminus Planner & Cross-London Dijkstra Pathfinding | `TICK-P06-01`..`05` (5) | B (CP), C (CP), A (CP) |
 
 **Critical Path (longest dependency chain):**
 `TICK-P01-04` -> `TICK-P02-01` -> `TICK-P03-01` -> `TICK-P03-04` (UI/QA track)  
@@ -52,6 +53,7 @@
 | **D5** | Offline-first PWA Service Worker with complete precache manifest and version-safe cache matching | [ADR-0005](./adr/0005-offline-first-pwa-service-worker-strategy.md) | `1.3` (`TICK-P01-03`), `2.3` (`TICK-P02-03`), `3.3` (`TICK-P03-03`) |
 | **D6** | Data-driven multi-corridor routing (`ROUTE_META`, `alsoRoutes`, `crossFallback`, Thameslink core aliases) | [ADR-0006](./adr/0006-data-driven-multi-corridor-routing-and-thameslink-core.md) | `2.2` (`TICK-P02-02`), `4.1` (`TICK-P04-01`), `5.1`–`5.3` (`TICK-P05-01..03`) |
 | **D7** | Accessible progressive-disclosure UI with modular view controllers and headless browser verification | [ADR-0001](./adr/0001-zero-dependency-static-assets-cloudflare-workers.md), [ADR-0004](./adr/0004-strict-self-hosted-csp-and-privacy-by-construction.md) | `1.4` (`TICK-P01-04`), `2.1` (`TICK-P02-01`), `2.4` (`TICK-P02-04`), `3.1` (`TICK-P03-01`), `3.2` (`TICK-P03-02`), `3.4` (`TICK-P03-04`) |
+| **D8** | Rail Data Marketplace hybrid integration (build-time ETL + single cached Worker `/api/departures`) with strict Open Licence compliance (attribution, non-endorsement, `"as is"` notice, no raw resale, secret hygiene) | [ADR-0007](./adr/0007-rdm-data-integration-and-licence-compliance.md) | `6.1` (`TICK-P06-01`), `6.2` (`TICK-P06-02`), `6.3` (`TICK-P06-03`), `6.4` (`TICK-P06-04`), `6.5` (`TICK-P06-05`) |
 
 ---
 
@@ -107,3 +109,16 @@
   - **Done when:** `npm run build:anomalies && npm test && npm run check` exits `0` with automated GEML completeness and routing tests passing.
 - **Task 5.3 (`TICK-P05-03` | `P4` | Stream A — Concurrent):** Add **SEML / HS1** corridor (`London St Pancras` / `London Charing Cross` – Ebbsfleet International, Ashford International, Tonbridge, Sevenoaks, Tunbridge Wells) with HS1 vs Classic route-gap comparisons, regenerating `anomalies-data.js`.
   - **Done when:** `npm run build:anomalies && npm test && npm run check` exits `0` with automated SEML/HS1 completeness and route-gap tests passing.
+
+### Phase 6 — Milestone M6: Rail Data Marketplace, Multi-Terminus Planner & Cross-London Pathfinding (High Priority)
+
+- **Task 6.1 (`TICK-P06-01` | `P1` | Stream B — Critical Path):** Enforce RDM Open Licence compliance (`ADR-0007`) in `public/index.html` (National Rail & Rail Delivery Group attribution, non-endorsement, `"as is"` disclaimer), `.gitignore`/`.dev.vars.example`, and automated checks in `scripts/check-site.mjs`.
+  - **Done when:** `npm test && npm run check` exits `0` and `check-site.mjs` enforces attribution, disclaimer, and zero leaked API keys.
+- **Task 6.2 (`TICK-P06-02` | `P2` | Stream B — Concurrent):** Build RDM Knowledgebase Stations & Fares/Restrictions build-time ETL (`scripts/sync-rdm-knowledgebase.mjs`, `scripts/sync-rdm-fares.mjs`) compiling `public/js/rdm-stations.js` and `public/js/rdm-restrictions.js` with offline deterministic fallback and `tests/rdm-etl.test.mjs`.
+  - **Done when:** `npm run sync:rdm:stations && npm run sync:rdm:fares && node --test tests/rdm-etl.test.mjs && npm test && npm run check` exits `0`.
+- **Task 6.3 (`TICK-P06-03` | `P1` | Stream C — Critical Path):** Add single cached Cloudflare Worker endpoint (`src/worker.js` + `wrangler.jsonc`) for Darwin LDBWS (`GET /api/departures`) with 30s edge caching, CRS validation, `RDM_LDBWS_API_KEY` secret binding, same-origin guard, licence metadata envelope, and `tests/worker.test.mjs`.
+  - **Done when:** `node --test tests/worker.test.mjs && npm test && npm run check` exits `0`.
+- **Task 6.4 (`TICK-P06-04` | `P1` | Stream A — Critical Path):** Build Multi-Terminus "Next Valid Train" & Quickest Journey Planner (`public/js/journey-planner.js` + `tests/journey-planner.test.mjs`) supporting multi-origin queries such as `(STP | KGX | MOG) -> WGC` right now or at a chosen time, combining live/scheduled arrival time, restriction-code validity, and fare comparison.
+  - **Done when:** `node --test tests/journey-planner.test.mjs && npm test && npm run check` exits `0`.
+- **Task 6.5 (`TICK-P06-05` | `P1` | Stream A — Concurrent):** Build London multi-modal transit graph (`public/js/london-graph.js`) and multi-objective **Dijkstra's algorithm** pathfinder (`public/js/pathfinder.js` + `tests/pathfinder.test.mjs`) comparing Shortest Time vs Cheapest Cost (Zone 1 avoidance via Overground/orbital lines & Pink Card Readers, e.g. `Putney -> Euston`).
+  - **Done when:** `node --test tests/pathfinder.test.mjs && npm test && npm run check` exits `0`.

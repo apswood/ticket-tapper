@@ -14,7 +14,8 @@ This document is the authoritative backlog index, priority rubric, agent executi
 | **M3** | Accessibility, UX Polish & Verification Automation | Phase 3: Accessibility, Search UX & Automated UI Testing | 4 | 4 | 0 | **Open** |
 | **M4** | Fare Engine & Coverage Expansion | Phase 4: Zonal Fares, Season Modelling & Tariff Refresh | 3 | 3 | 0 | **Open** |
 | **M5** | Next-Generation Corridors | Phase 5: Strategic Corridor Expansions | 3 | 3 | 0 | **Open** |
-| **Total** | | **Phases 1–5** | **18** | **18** | **0** | **0 / 18 Landed** |
+| **M6** | Live Rail Data, Multi-Terminus Planner & Cross-London Pathfinding | Phase 6: RDM Licence, Build ETL, Darwin Worker, Journey Planner & Dijkstra | 5 | 5 | 0 | **Open** |
+| **Total** | | **Phases 1–6** | **23** | **23** | **0** | **0 / 23 Landed** |
 
 ---
 
@@ -69,6 +70,11 @@ Every agent or contributor picking up a ticket MUST follow this deterministic 6-
 | `TICK-P05-01` | Add GWML & Elizabeth line corridor (Paddington–Reading/Oxford) fares and routing | `P4` | Open | Phase 5 | M5 | Stream A (Core/Engine) | `feat/m5-phase5-corridor-gwml` | `TICK-P04-01`, `TICK-P04-03` | None | [TICK-P05-01-corridor-gwml-elizabeth-line.md](./TICK-P05-01-corridor-gwml-elizabeth-line.md) |
 | `TICK-P05-02` | Add GEML corridor (Liverpool Street–Shenfield/Chelmsford/Colchester) fares and routing | `P4` | Open | Phase 5 | M5 | Stream A (Core/Engine) | `feat/m5-phase5-corridor-geml` | `TICK-P04-01`, `TICK-P04-03` | None | [TICK-P05-02-corridor-geml-liverpool-st.md](./TICK-P05-02-corridor-geml-liverpool-st.md) |
 | `TICK-P05-03` | Add SEML & HS1 Kent corridor (St Pancras/Charing Cross–Ashford/Kent) fares and routing | `P4` | Open | Phase 5 | M5 | Stream A (Core/Engine) | `feat/m5-phase5-corridor-seml-hs1` | `TICK-P04-01`, `TICK-P04-03` | None | [TICK-P05-03-corridor-seml-hs1-kent.md](./TICK-P05-03-corridor-seml-hs1-kent.md) |
+| `TICK-P06-01` | Enforce RDM Open Licence compliance gate, attribution, and secret hygiene | `P1` | Open | Phase 6 | M6 | Stream B (Build/CI) | `chore/m6-phase6-rdm-licence-compliance` | None | `TICK-P06-02`, `TICK-P06-03` | [TICK-P06-01-rdm-licence-compliance-gate.md](./TICK-P06-01-rdm-licence-compliance-gate.md) |
+| `TICK-P06-02` | Build-time RDM Knowledgebase Stations & Fares/Restrictions ETL pipeline | `P2` | Open | Phase 6 | M6 | Stream B (Build/CI) | `feat/m6-phase6-rdm-build-etl` | `TICK-P06-01` | `TICK-P06-04` | [TICK-P06-02-rdm-build-time-stations-fares-etl.md](./TICK-P06-02-rdm-build-time-stations-fares-etl.md) |
+| `TICK-P06-03` | Add cached Cloudflare Worker endpoint (`/api/departures`) for Darwin LDBWS | `P1` | Open | Phase 6 | M6 | Stream C (PWA/Assets) | `feat/m6-phase6-darwin-ldbws-worker` | `TICK-P06-01` | `TICK-P06-04` | [TICK-P06-03-cached-darwin-ldbws-worker-endpoint.md](./TICK-P06-03-cached-darwin-ldbws-worker-endpoint.md) |
+| `TICK-P06-04` | Build Multi-Terminus "Next Valid Train" & Quickest Journey Planner (e.g. `(STP\|KGX\|MOG) -> WGC`) | `P1` | Open | Phase 6 | M6 | Stream A (Core/Engine) | `feat/m6-phase6-multi-terminus-journey-planner` | `TICK-P06-02`, `TICK-P06-03` | None | [TICK-P06-04-multi-terminus-journey-planner.md](./TICK-P06-04-multi-terminus-journey-planner.md) |
+| `TICK-P06-05` | Build Cross-London multi-objective Dijkstra pathfinder (Shortest Time vs Cheapest Zone 1 avoidance) | `P1` | Open | Phase 6 | M6 | Stream A (Core/Engine) | `feat/m6-phase6-cross-london-dijkstra-pathfinder` | None | None | [TICK-P06-05-cross-london-dijkstra-pathfinder.md](./TICK-P06-05-cross-london-dijkstra-pathfinder.md) |
 
 ---
 
