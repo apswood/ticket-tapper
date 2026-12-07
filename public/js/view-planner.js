@@ -1,9 +1,10 @@
 /**
- * M6 UI Controller: Multi-Terminus "Next Valid Train" Planner & Cross-London Dijkstra Pathfinder.
+ * Dedicated Multi-Terminus "Next Valid Train" Planner UI (#planner).
  *
- * Strictly zero-dependency native browser ESM, CSP-compliant (zero inline handlers/styles),
- * and RDM Open Licence compliant (strips & escapes Darwin nrccMessages HTML, attributes
- * National Rail / Rail Delivery Group with non-endorsement & "as is" notice).
+ * Uses a "Going to -> Travel from (multi-select origin chips)" workflow covering
+ * ECML/Great Northern, Elizabeth line/GWML/GEML, Brighton/Thameslink, WCML/SWR,
+ * and all 50 RDM stations. Zero dependencies, native browser ESM, strict CSP,
+ * and RDM Open Licence compliant (strips & escapes Darwin nrccMessages HTML).
  */
 import {
   MULTI_TERMINUS_GROUPS,
@@ -12,44 +13,27 @@ import {
   rankMultiTerminusDepartures,
   fetchLiveMultiTerminus,
 } from './journey-planner.js';
-import { findCrossLondonRoutes } from './pathfinder.js';
-import { LONDON_NODES } from './london-graph.js';
-import { getRdmStationInfo, RDM_STATIONS_META } from './rdm-stations.js';
+import { RDM_STATIONS, getRdmStationInfo, RDM_STATIONS_META } from './rdm-stations.js';
 
-const CROSS_LONDON_PRESETS = [
-  { id: 'put-eus', from: 'PUT', to: 'EUS', label: 'Putney -> Euston' },
-  { id: 'rmd-sra', from: 'RMD', to: 'SRA', label: 'Richmond -> Stratford' },
-  { id: 'wim-hhy', from: 'WIM', to: 'HHY', label: 'Wimbledon -> Highbury & Islington' },
+const MAX_ORIGINS = 6;
+const GROUP_ORDER = [
+  'ECML & Great Northern',
+  'Elizabeth line, GWML & GEML',
+  'Brighton & Thameslink',
+  'WCML & South Western',
 ];
-
-const PATHFINDER_RAILCARDS = [
-  { id: 'None', label: 'No Railcard' },
-  { id: '16-25', label: '16-25 Railcard' },
-  { id: '26-30', label: '26-30 Railcard' },
-  { id: 'Senior', label: 'Senior Railcard' },
-  { id: 'Disabled Persons', label: 'Disabled Persons Railcard' },
-];
-
-const MODE_BADGES = {
-  NR: { label: 'NR', cls: 'mode-nr' },
-  LU: { label: 'Tube', cls: 'mode-lu' },
-  LO: { label: 'Overground', cls: 'mode-lo' },
-  EL: { label: 'Elizabeth', cls: 'mode-el' },
-  WALK: { label: 'Walk', cls: 'mode-walk' },
-};
+const FALLBACK_ORIGINS = ['PAD', 'EAL', 'KGX', 'STP', 'VIC', 'WAT', 'LST', 'EUS'];
 
 const plannerState = {
   initialized: false,
   destination: 'WGC',
+  selectedOrigins: [...(MULTI_TERMINUS_GROUPS.WGC.defaultOrigins || MULTI_TERMINUS_GROUPS.WGC.origins)],
+  customOrigins: [],
   mode: 'live', // 'live' | 'scheduled'
   departTime: '09:00',
   dayType: 'weekday', // 'weekday' | 'weekend'
   splitCrs: '',
   fetchSeq: 0,
-  crossFrom: 'PUT',
-  crossTo: 'EUS',
-  crossWindow: 'offpeak',
-  crossRailcard: 'None',
 };
 
 const byId = (id) => document.getElementById(id);
@@ -100,188 +84,122 @@ function normalizedSplitCrs() {
   return /^[A-Z]{3}$/.test(cleaned) ? cleaned : null;
 }
 
-function ensureViewMarkup() {
-  const root = byId('view-planner');
-  if (!root || byId('planner-corridor')) return;
-  root.innerHTML = `
-    <div class="title-row">
-      <div>
-        <p class="eyebrow">Live &amp; orbital routing</p>
-        <h1>Journey planner &amp; cross-London routes</h1>
-        <p class="sub">Compare multi-terminus National Rail departures and Zone 1-avoiding cross-London routes.</p>
-      </div>
-    </div>
-
-    <section class="panel planner-panel" id="planner-termini-panel" aria-label="Multi-terminus departure planner">
-      <header>
-        <div>
-          <h2>Multi-terminus next valid train</h2>
-          <p class="meta">Compare London termini simultaneously for quickest arrival vs cheapest valid walk-up ticket.</p>
-        </div>
-        <span class="pill neutral" id="planner-status-badge">Ready</span>
-      </header>
-
-      <div class="planner-controls">
-        <div class="field planner-field-corridor">
-          <label for="planner-corridor">Destination corridor</label>
-          <select id="planner-corridor" class="input"></select>
-        </div>
-
-        <div class="field">
-          <label id="planner-mode-label">Departure source</label>
-          <div class="segmented" id="planner-mode-toggle" role="group" aria-labelledby="planner-mode-label">
-            <button type="button" data-planner-mode="live" aria-pressed="true">Live now</button>
-            <button type="button" data-planner-mode="scheduled" aria-pressed="false">Choose time</button>
-          </div>
-        </div>
-
-        <div class="field" id="planner-time-field" hidden>
-          <label for="planner-depart-time">Depart from</label>
-          <input type="time" id="planner-depart-time" class="input" value="09:00">
-        </div>
-
-        <div class="field">
-          <label id="planner-day-label">Day type</label>
-          <div class="segmented" id="planner-day-type" role="group" aria-labelledby="planner-day-label">
-            <button type="button" data-day-type="weekday" aria-pressed="true">Weekday</button>
-            <button type="button" data-day-type="weekend" aria-pressed="false">Weekend</button>
-          </div>
-        </div>
-
-        <div class="field planner-field-split">
-          <label for="planner-split-crs">Split stop (optional)</label>
-          <input type="text" id="planner-split-crs" class="input planner-crs-input" maxlength="3" placeholder="e.g. FPK, HAT, PBR" autocomplete="off">
-          <span class="hint" id="planner-split-hint"></span>
-        </div>
-
-        <div class="planner-refresh-wrap">
-          <button type="button" class="btn primary" id="planner-refresh-btn">Refresh</button>
-        </div>
-      </div>
-
-      <div class="notice-banner positive planner-tradeoff-banner" id="planner-tradeoff-banner" hidden></div>
-
-      <div class="planner-summary-grid" id="planner-summary-cards">
-        <article class="planner-summary-card is-quickest" id="planner-card-quickest"></article>
-        <article class="planner-summary-card is-cheapest" id="planner-card-cheapest"></article>
-      </div>
-
-      <div class="table-wrap">
-        <table class="planner-table">
-          <thead>
-            <tr>
-              <th>Origin</th>
-              <th>Dep</th>
-              <th>Est. Arrival</th>
-              <th class="n">Journey</th>
-              <th>Operator / Platform</th>
-              <th>Cheapest Valid Fare</th>
-              <th>Split-stop</th>
-            </tr>
-          </thead>
-          <tbody id="planner-departures-tbody"></tbody>
-        </table>
-      </div>
-
-      <section class="planner-notices" id="planner-notices" aria-label="National Rail service notices" hidden></section>
-      <footer class="planner-meta-footer" id="planner-meta-footer"></footer>
-    </section>
-
-    <section class="panel pathfinder-panel" id="planner-cross-london-panel" aria-label="Cross-London shortest vs cheapest pathfinder">
-      <header>
-        <div>
-          <h2>Cross-London shortest time vs cheapest path</h2>
-          <p class="meta">Multi-objective Dijkstra comparing Zone 1 direct routes vs Zone 1-avoiding Overground orbital links.</p>
-        </div>
-        <span class="pill accent">March 2026 PAYG</span>
-      </header>
-
-      <div class="pathfinder-presets" id="pathfinder-presets" role="group" aria-label="Quick-pick cross-London routes">
-        <button type="button" class="btn compact pathfinder-preset-btn" data-from="PUT" data-to="EUS" aria-pressed="true">Putney -&gt; Euston</button>
-        <button type="button" class="btn compact pathfinder-preset-btn" data-from="RMD" data-to="SRA" aria-pressed="false">Richmond -&gt; Stratford</button>
-        <button type="button" class="btn compact pathfinder-preset-btn" data-from="WIM" data-to="HHY" aria-pressed="false">Wimbledon -&gt; Highbury &amp; Islington</button>
-      </div>
-
-      <div class="pathfinder-controls">
-        <div class="field">
-          <label for="pathfinder-from">From station</label>
-          <select id="pathfinder-from" class="input"></select>
-        </div>
-        <div class="field">
-          <label for="pathfinder-to">To station</label>
-          <select id="pathfinder-to" class="input"></select>
-        </div>
-        <div class="field">
-          <label for="pathfinder-window">Travel window</label>
-          <select id="pathfinder-window" class="input">
-            <option value="offpeak">Off-Peak</option>
-            <option value="peak">Peak</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="pathfinder-railcard">Railcard</label>
-          <select id="pathfinder-railcard" class="input"></select>
-        </div>
-      </div>
-
-      <div class="notice-banner positive pathfinder-tradeoff" id="pathfinder-tradeoff"></div>
-
-      <div class="pathfinder-cards-grid" id="pathfinder-cards-grid">
-        <article class="pathfinder-route-card is-fastest" id="pathfinder-card-fastest"></article>
-        <article class="pathfinder-route-card is-cheapest" id="pathfinder-card-cheapest"></article>
-      </div>
-    </section>
-  `;
+function suggestedOriginsFor(destCrs) {
+  const dest = String(destCrs || '').toUpperCase();
+  const preset = MULTI_TERMINUS_GROUPS[dest];
+  if (preset) return preset.origins;
+  if (['SLO', 'MAI', 'HAY'].includes(dest)) {
+    return ['PAD', 'EAL', 'ZFD', 'LST'].filter((c) => c !== dest);
+  }
+  return ['KGX', 'STP', 'PAD', 'VIC', 'WAT', 'LST'].filter((c) => c !== dest).slice(0, 4);
 }
 
-function populateStaticSelects() {
-  const corridorEl = byId('planner-corridor');
-  if (corridorEl && corridorEl.options.length === 0) {
-    corridorEl.innerHTML = Object.values(MULTI_TERMINUS_GROUPS)
-      .map((g) => {
-        const label = `(${g.origins.join(' | ')}) -> ${g.destination} · ${g.label}`;
-        return `<option value="${escapeHtml(g.destination)}">${escapeHtml(label)}</option>`;
+function defaultSelectedOriginsFor(destCrs) {
+  const dest = String(destCrs || '').toUpperCase();
+  const preset = MULTI_TERMINUS_GROUPS[dest];
+  if (preset) return [...(preset.defaultOrigins || preset.origins)];
+  return suggestedOriginsFor(dest).slice(0, 3);
+}
+
+function resetOriginsForDestination(destCrs) {
+  plannerState.selectedOrigins = defaultSelectedOriginsFor(destCrs);
+  plannerState.customOrigins = [];
+}
+
+function allChipCrsForDestination(destCrs) {
+  const list = [...suggestedOriginsFor(destCrs)];
+  for (const c of plannerState.customOrigins) {
+    if (!list.includes(c) && c !== destCrs) list.push(c);
+  }
+  return list;
+}
+
+function populateDestinationSelect() {
+  const destEl = byId('planner-destination');
+  if (!destEl || destEl.options.length > 0) return;
+
+  const grouped = GROUP_ORDER.map((groupName) => {
+    const items = Object.values(MULTI_TERMINUS_GROUPS).filter((g) => g.corridorGroup === groupName);
+    if (!items.length) return '';
+    return `
+      <optgroup label="${escapeHtml(groupName)}">
+        ${items
+          .map((g) => `<option value="${escapeHtml(g.destination)}">${escapeHtml(g.label)} (${escapeHtml(g.destination)}) · ${escapeHtml(g.lineSummary)}</option>`)
+          .join('')}
+      </optgroup>
+    `;
+  }).join('');
+
+  const presetSet = new Set(Object.keys(MULTI_TERMINUS_GROUPS));
+  const otherStations = Object.values(RDM_STATIONS)
+    .filter((s) => !presetSet.has(s.crs))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
+
+  const otherHtml = otherStations.length
+    ? `
+      <optgroup label="Other RDM stations">
+        ${otherStations
+          .map((s) => `<option value="${escapeHtml(s.crs)}">${escapeHtml(s.name)} (${escapeHtml(s.crs)})</option>`)
+          .join('')}
+      </optgroup>
+    `
+    : '';
+
+  destEl.innerHTML = grouped + otherHtml;
+  destEl.value = plannerState.destination;
+}
+
+function renderOriginSelector() {
+  const chipsEl = byId('planner-origin-chips');
+  const addEl = byId('planner-add-origin');
+  const metaEl = byId('planner-origins-meta');
+
+  const dest = plannerState.destination;
+  const chipList = allChipCrsForDestination(dest);
+
+  if (chipsEl) {
+    chipsEl.innerHTML = chipList
+      .map((crs) => {
+        const active = plannerState.selectedOrigins.includes(crs);
+        const info = getRdmStationInfo(crs);
+        const shortName = info ? info.name.replace(/^London\s+/i, '') : crs;
+        return `
+          <button type="button" class="origin-chip" data-origin-chip="${escapeHtml(crs)}" aria-pressed="${String(active)}">
+            <span class="origin-chip-crs">${escapeHtml(crs)}</span>
+            <span class="origin-chip-name">${escapeHtml(shortName)}</span>
+          </button>
+        `;
       })
       .join('');
-    corridorEl.value = plannerState.destination;
   }
 
-  const nodeOptions = Object.values(LONDON_NODES)
-    .slice()
-    .sort((a, b) => a.name.localeCompare(b.name, 'en-GB'))
-    .map((n) => {
-      const zLabel = n.zones.length > 1 ? `Z${n.zones.join('/')}` : `Z${n.zones[0]}`;
-      return `<option value="${escapeHtml(n.id)}">${escapeHtml(n.name)} (${escapeHtml(n.id)} · ${escapeHtml(zLabel)})</option>`;
-    })
-    .join('');
+  if (addEl) {
+    const chipSet = new Set(chipList);
+    const available = Object.values(RDM_STATIONS)
+      .filter((s) => s.crs !== dest && !chipSet.has(s.crs))
+      .sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
 
-  const fromEl = byId('pathfinder-from');
-  if (fromEl && fromEl.options.length === 0) {
-    fromEl.innerHTML = nodeOptions;
-    fromEl.value = plannerState.crossFrom;
+    addEl.innerHTML = [
+      '<option value="">+ Add origin...</option>',
+      ...available.map(
+        (s) => `<option value="${escapeHtml(s.crs)}">${escapeHtml(s.name)} (${escapeHtml(s.crs)})</option>`
+      ),
+    ].join('');
+    addEl.disabled = available.length === 0 || plannerState.selectedOrigins.length >= MAX_ORIGINS;
   }
 
-  const toEl = byId('pathfinder-to');
-  if (toEl && toEl.options.length === 0) {
-    toEl.innerHTML = nodeOptions;
-    toEl.value = plannerState.crossTo;
+  if (metaEl) {
+    const preset = MULTI_TERMINUS_GROUPS[dest];
+    const lineNote = preset?.lineSummary ? `${preset.lineSummary} · ` : '';
+    metaEl.textContent = `${lineNote}${plannerState.selectedOrigins.length} of ${MAX_ORIGINS} origins selected`;
   }
-
-  const rcEl = byId('pathfinder-railcard');
-  if (rcEl && rcEl.options.length === 0) {
-    rcEl.innerHTML = PATHFINDER_RAILCARDS
-      .map((rc) => `<option value="${escapeHtml(rc.id)}">${escapeHtml(rc.label)}</option>`)
-      .join('');
-    rcEl.value = plannerState.crossRailcard;
-  }
-
-  const winEl = byId('pathfinder-window');
-  if (winEl) winEl.value = plannerState.crossWindow;
 }
 
 function syncControlsFromState() {
-  const corridorEl = byId('planner-corridor');
-  if (corridorEl) corridorEl.value = plannerState.destination;
+  const destEl = byId('planner-destination');
+  if (destEl) destEl.value = plannerState.destination;
+
+  renderOriginSelector();
 
   const modeToggle = byId('planner-mode-toggle');
   if (modeToggle) {
@@ -312,28 +230,7 @@ function syncControlsFromState() {
   const splitHint = byId('planner-split-hint');
   if (splitHint) {
     const raw = String(plannerState.splitCrs || '').trim().toUpperCase();
-    if (raw.length > 0 && !/^[A-Z]{3}$/.test(raw)) {
-      splitHint.textContent = 'Enter 3-letter CRS (e.g. FPK)';
-    } else {
-      splitHint.textContent = '';
-    }
-  }
-
-  const fromEl = byId('pathfinder-from');
-  const toEl = byId('pathfinder-to');
-  const winEl = byId('pathfinder-window');
-  const rcEl = byId('pathfinder-railcard');
-  if (fromEl) fromEl.value = plannerState.crossFrom;
-  if (toEl) toEl.value = plannerState.crossTo;
-  if (winEl) winEl.value = plannerState.crossWindow;
-  if (rcEl) rcEl.value = plannerState.crossRailcard;
-
-  const presetsEl = byId('pathfinder-presets');
-  if (presetsEl) {
-    presetsEl.querySelectorAll('button[data-from][data-to]').forEach((btn) => {
-      const match = btn.dataset.from === plannerState.crossFrom && btn.dataset.to === plannerState.crossTo;
-      btn.setAttribute('aria-pressed', String(match));
-    });
+    splitHint.textContent = raw.length > 0 && !/^[A-Z]{3}$/.test(raw) ? 'Enter 3-letter CRS (e.g. FPK)' : '';
   }
 }
 
@@ -370,7 +267,6 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
     renderStatusBadge('neutral', 'Scheduled timetable');
   }
 
-  // Tradeoff banner
   if (tradeoffEl) {
     if (ranked.tradeoff && ranked.tradeoff.saveGbp > 0) {
       tradeoffEl.hidden = false;
@@ -381,7 +277,6 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
     }
   }
 
-  // Highlight Card 1: Quickest Arrival
   if (quickestEl) {
     const q = ranked.quickest;
     if (q) {
@@ -407,12 +302,11 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
       quickestEl.innerHTML = `
         <div class="planner-card-head"><span class="pill accent">Quickest Arrival</span></div>
         <div class="planner-card-main">-</div>
-        <div class="planner-card-sub">No matching departures found for this filter.</div>
+        <div class="planner-card-sub">No matching departures found for the selected origins.</div>
       `;
     }
   }
 
-  // Highlight Card 2: Cheapest Valid Ticket
   if (cheapestEl) {
     const c = ranked.cheapestValid;
     if (c && c.cheapestValidTier) {
@@ -445,12 +339,11 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
     }
   }
 
-  // Ranked departures table
   if (tbody) {
     if (!ranked.candidates || ranked.candidates.length === 0) {
       const note = !isLive && splitCrs
         ? `No services call at ${escapeHtml(splitCrs)} in representative offline timetable mode. Switch to Live now or clear the split CRS filter.`
-        : 'No departures match the current corridor, time, or split-stop filter.';
+        : 'No departures match the current destination, origin selection, or split-stop filter.';
       tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">${note}</div></td></tr>`;
     } else {
       tbody.innerHTML = ranked.candidates
@@ -542,7 +435,6 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
     }
   }
 
-  // Darwin NRCC service notices (HTML stripped + escaped)
   if (noticesEl) {
     const rawNotices = [];
     for (const b of boards || []) {
@@ -565,7 +457,6 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
     }
   }
 
-  // Timestamp + Mandatory RDM Open Licence Attribution
   if (footerEl) {
     const lic = licence || PLANNER_LICENCE;
     const publisher = lic.publisher || RDM_STATIONS_META.publisher;
@@ -590,8 +481,9 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
 
 async function renderMultiTerminusPanel() {
   const dest = plannerState.destination;
-  const preset = MULTI_TERMINUS_GROUPS[dest] || MULTI_TERMINUS_GROUPS.WGC;
-  const origins = preset.origins;
+  const origins = plannerState.selectedOrigins.length
+    ? plannerState.selectedOrigins
+    : defaultSelectedOriginsFor(dest);
   const splitCrs = normalizedSplitCrs();
   const seq = ++plannerState.fetchSeq;
 
@@ -673,122 +565,51 @@ async function renderMultiTerminusPanel() {
   });
 }
 
-function renderRouteCardHtml(title, badgeCls, route) {
-  if (!route) {
-    return `<div class="empty-state">No route available.</div>`;
-  }
-  const z1Badge = route.avoidsZone1
-    ? '<span class="pill pos">Avoids Zone 1</span>'
-    : '<span class="pill neutral">Via Zone 1</span>';
-  const mixBadge = `<span class="pill accent">${escapeHtml(route.modeMix)}</span>`;
-
-  const pinkHtml = route.pinkCardReaderStations && route.pinkCardReaderStations.length > 0
-    ? `
-      <div class="pink-reader-callout" role="note">
-        <strong>Pink Card Reader tap required:</strong>
-        <span>Touch a pink reader at ${escapeHtml(route.pinkCardReaderStations.join(', '))} to prove Zone 1 avoidance.</span>
-      </div>
-    `
-    : '';
-
-  const legsHtml = (route.legs || []).length === 0
-    ? '<li class="route-leg-empty">Origin and destination are the same station.</li>'
-    : route.legs
-        .map((leg) => {
-          const mb = MODE_BADGES[leg.mode] || { label: leg.mode, cls: 'mode-nr' };
-          const stopsText = leg.mode !== 'WALK' && leg.stops > 1 ? ` · ${leg.stops} stops` : '';
-          return `
-            <li class="route-leg-item">
-              <div class="route-leg-top">
-                <span class="route-leg-stations">${escapeHtml(leg.fromName)} -&gt; ${escapeHtml(leg.toName)}</span>
-                <span class="route-leg-mins num">${escapeHtml(String(leg.mins))} min</span>
-              </div>
-              <div class="route-leg-meta">
-                <span class="mode-badge ${mb.cls}">${escapeHtml(mb.label)}</span>
-                <span class="route-leg-line">${escapeHtml(leg.line)}${escapeHtml(stopsText)}</span>
-              </div>
-            </li>
-          `;
-        })
-        .join('');
-
-  return `
-    <div class="pathfinder-card-head">
-      <h3>${escapeHtml(title)}</h3>
-      <div class="pathfinder-card-badges">
-        ${z1Badge}
-        ${mixBadge}
-      </div>
-    </div>
-    <div class="pathfinder-metrics">
-      <div class="pathfinder-metric">
-        <span class="pathfinder-metric-label">Total time</span>
-        <strong class="pathfinder-metric-val num">${escapeHtml(String(route.totalMins))} min</strong>
-      </div>
-      <div class="pathfinder-metric">
-        <span class="pathfinder-metric-label">PAYG fare</span>
-        <strong class="pathfinder-metric-val num ${badgeCls}">${escapeHtml(formatGbp(route.fareGbp))}</strong>
-      </div>
-    </div>
-    ${pinkHtml}
-    <ol class="route-legs">${legsHtml}</ol>
-  `;
-}
-
-function renderCrossLondonPanel() {
-  const tradeoffEl = byId('pathfinder-tradeoff');
-  const fastestEl = byId('pathfinder-card-fastest');
-  const cheapestEl = byId('pathfinder-card-cheapest');
-  if (!tradeoffEl || !fastestEl || !cheapestEl) return;
-
-  if (plannerState.crossFrom === plannerState.crossTo) {
-    tradeoffEl.className = 'notice-banner pathfinder-tradeoff';
-    tradeoffEl.innerHTML = '<strong>Same station selected:</strong> <p>Pick two different London stations to compare fastest vs Zone 1-avoiding routes.</p>';
-    fastestEl.innerHTML = '<div class="empty-state">Select a different destination station.</div>';
-    cheapestEl.innerHTML = '<div class="empty-state">Select a different destination station.</div>';
-    return;
-  }
-
-  const res = findCrossLondonRoutes(plannerState.crossFrom, plannerState.crossTo, {
-    window: plannerState.crossWindow,
-    railcard: plannerState.crossRailcard,
-  });
-
-  if (!res.ok) {
-    tradeoffEl.className = 'notice-banner pathfinder-tradeoff';
-    tradeoffEl.innerHTML = `<strong>Route unavailable:</strong> <p>${escapeHtml(res.error || 'Could not compute route.')}</p>`;
-    fastestEl.innerHTML = '';
-    cheapestEl.innerHTML = '';
-    return;
-  }
-
-  const { fastest, cheapest, tradeoff } = res;
-  if (tradeoff.costSavingGbp > 0) {
-    tradeoffEl.className = 'notice-banner positive pathfinder-tradeoff';
-    const rateNote = tradeoff.valuePerHourGbp
-      ? ` (${formatGbp(tradeoff.valuePerHourGbp)}/hr time tradeoff)`
-      : '';
-    tradeoffEl.innerHTML = `
-      <strong>Save ${escapeHtml(formatGbp(tradeoff.costSavingGbp))} for +${escapeHtml(String(tradeoff.timeDiffMins))} mins</strong>
-      <p>${escapeHtml(tradeoff.summary)}${escapeHtml(rateNote)}</p>
-    `;
-  } else {
-    tradeoffEl.className = 'notice-banner positive pathfinder-tradeoff';
-    tradeoffEl.innerHTML = `
-      <strong>Fastest is also cheapest (${escapeHtml(formatGbp(fastest.fareGbp))}, ${escapeHtml(String(fastest.totalMins))} mins)</strong>
-      <p>${escapeHtml(tradeoff.summary)}</p>
-    `;
-  }
-
-  fastestEl.innerHTML = renderRouteCardHtml('Fastest Path', 'is-accent-price', fastest);
-  cheapestEl.innerHTML = renderRouteCardHtml('Cheapest Path', 'is-positive-price', cheapest);
-}
-
 function bindEvents() {
-  const corridorEl = byId('planner-corridor');
-  if (corridorEl) {
-    corridorEl.addEventListener('change', (e) => {
-      plannerState.destination = e.target.value;
+  const destEl = byId('planner-destination');
+  if (destEl) {
+    destEl.addEventListener('change', (e) => {
+      const nextDest = String(e.target.value || '').toUpperCase();
+      if (!nextDest) return;
+      plannerState.destination = nextDest;
+      resetOriginsForDestination(nextDest);
+      syncControlsFromState();
+      renderMultiTerminusPanel();
+    });
+  }
+
+  const chipsEl = byId('planner-origin-chips');
+  if (chipsEl) {
+    chipsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-origin-chip]');
+      if (!btn) return;
+      const crs = btn.dataset.originChip;
+      const idx = plannerState.selectedOrigins.indexOf(crs);
+      if (idx >= 0) {
+        if (plannerState.selectedOrigins.length <= 1) return; // keep at least 1 active origin
+        plannerState.selectedOrigins.splice(idx, 1);
+      } else {
+        if (plannerState.selectedOrigins.length >= MAX_ORIGINS) return;
+        plannerState.selectedOrigins.push(crs);
+      }
+      renderOriginSelector();
+      renderMultiTerminusPanel();
+    });
+  }
+
+  const addEl = byId('planner-add-origin');
+  if (addEl) {
+    addEl.addEventListener('change', (e) => {
+      const crs = String(e.target.value || '').trim().toUpperCase();
+      e.target.value = '';
+      if (!crs || crs === plannerState.destination) return;
+      if (!plannerState.customOrigins.includes(crs) && !suggestedOriginsFor(plannerState.destination).includes(crs)) {
+        plannerState.customOrigins.push(crs);
+      }
+      if (!plannerState.selectedOrigins.includes(crs) && plannerState.selectedOrigins.length < MAX_ORIGINS) {
+        plannerState.selectedOrigins.push(crs);
+      }
+      renderOriginSelector();
       renderMultiTerminusPanel();
     });
   }
@@ -840,54 +661,39 @@ function bindEvents() {
       renderMultiTerminusPanel();
     });
   }
+}
 
-  const presetsEl = byId('pathfinder-presets');
-  if (presetsEl) {
-    presetsEl.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-from][data-to]');
-      if (!btn) return;
-      const from = btn.dataset.from;
-      const to = btn.dataset.to;
-      if (!LONDON_NODES[from] || !LONDON_NODES[to]) return;
-      plannerState.crossFrom = from;
-      plannerState.crossTo = to;
-      syncControlsFromState();
-      renderCrossLondonPanel();
-    });
+export function applyPlannerParams(rawParams) {
+  if (!rawParams) return;
+  const get = (k) => (typeof rawParams.get === 'function' ? rawParams.get(k) : rawParams[k]);
+  const toCrs = String(get('to') || '').trim().toUpperCase();
+  if (toCrs && (MULTI_TERMINUS_GROUPS[toCrs] || RDM_STATIONS[toCrs])) {
+    plannerState.destination = toCrs;
+    resetOriginsForDestination(toCrs);
   }
-
-  const fromEl = byId('pathfinder-from');
-  if (fromEl) {
-    fromEl.addEventListener('change', (e) => {
-      plannerState.crossFrom = e.target.value;
-      syncControlsFromState();
-      renderCrossLondonPanel();
-    });
+  const originsRaw = String(get('origins') || '').trim();
+  if (originsRaw) {
+    const parsed = originsRaw
+      .split(',')
+      .map((s) => s.trim().toUpperCase())
+      .filter((c) => /^[A-Z]{3}$/.test(c) && c !== plannerState.destination)
+      .slice(0, MAX_ORIGINS);
+    if (parsed.length > 0) {
+      plannerState.selectedOrigins = [...new Set(parsed)];
+      const suggested = suggestedOriginsFor(plannerState.destination);
+      plannerState.customOrigins = plannerState.selectedOrigins.filter((c) => !suggested.includes(c));
+    }
   }
+  const mode = String(get('mode') || '').trim().toLowerCase();
+  if (mode === 'live' || mode === 'scheduled') plannerState.mode = mode;
+  const time = String(get('time') || '').trim();
+  if (/^\d{2}:\d{2}$/.test(time)) plannerState.departTime = time;
+  const day = String(get('dayType') || get('day') || '').trim().toLowerCase();
+  if (day === 'weekday' || day === 'weekend') plannerState.dayType = day;
 
-  const toEl = byId('pathfinder-to');
-  if (toEl) {
-    toEl.addEventListener('change', (e) => {
-      plannerState.crossTo = e.target.value;
-      syncControlsFromState();
-      renderCrossLondonPanel();
-    });
-  }
-
-  const winEl = byId('pathfinder-window');
-  if (winEl) {
-    winEl.addEventListener('change', (e) => {
-      plannerState.crossWindow = e.target.value;
-      renderCrossLondonPanel();
-    });
-  }
-
-  const rcEl = byId('pathfinder-railcard');
-  if (rcEl) {
-    rcEl.addEventListener('change', (e) => {
-      plannerState.crossRailcard = e.target.value;
-      renderCrossLondonPanel();
-    });
+  if (plannerState.initialized) {
+    syncControlsFromState();
+    renderMultiTerminusPanel();
   }
 }
 
@@ -895,17 +701,14 @@ export function initPlannerView() {
   if (plannerState.initialized) return;
   const root = byId('view-planner');
   if (!root) return;
-  ensureViewMarkup();
-  populateStaticSelects();
+  populateDestinationSelect();
   syncControlsFromState();
   bindEvents();
   plannerState.initialized = true;
-  renderCrossLondonPanel();
 }
 
 export function renderPlannerView() {
   initPlannerView();
   syncControlsFromState();
-  renderCrossLondonPanel();
   return renderMultiTerminusPanel();
 }

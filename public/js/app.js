@@ -25,7 +25,7 @@ import {
   renderCalculatorChartOnly,
   renderCalculator,
   bindCalculatorInteractions,
-} from './view-calculator.js';
+} from './view-calculator.js?v=2';
 import {
   populateSecondaryControls,
   renderBenchmark,
@@ -36,7 +36,8 @@ import {
   renderAnomalies,
   bindSecondaryEvents,
 } from './view-secondary.js';
-import { initPlannerView, renderPlannerView } from './view-planner.js?v=1';
+import { initPlannerView, renderPlannerView, applyPlannerParams } from './view-planner.js?v=2';
+import { initCrossLondonView, renderCrossLondonView, applyCrossLondonParams } from './view-cross-london.js?v=1';
 
 // ---------- Application State ----------
 const DEFAULT_INPUT = {
@@ -139,6 +140,14 @@ async function readUrlState() {
   }
   if (!queryPart) return;
   const params = new URLSearchParams(queryPart);
+  if (viewPart === 'planner') {
+    applyPlannerParams(params);
+    return;
+  }
+  if (viewPart === 'cross-london') {
+    applyCrossLondonParams(params);
+    return;
+  }
   const byCrs = (code) => STATIONS.find((s) => s.crs.toUpperCase() === String(code).toUpperCase())?.name;
 
   const from = params.get('from');
@@ -206,7 +215,7 @@ function buildShareUrl() {
 function updateHash({ preserveQuery = false } = {}) {
   const target = `#${state.view}`;
   const current = window.location.hash;
-  if (preserveQuery && state.view === 'calculator' && current.startsWith('#calculator?')) {
+  if (preserveQuery && current.startsWith(`#${state.view}?`)) {
     return;
   }
   if (current !== target) {
@@ -313,12 +322,14 @@ function populateChrome() {
 // ---------- View Switching ----------
 const VIEW_TITLES = {
   calculator: 'Fare calculator',
-  planner: 'Journey & cross-London planner',
+  planner: 'Next train & termini',
+  'cross-london': 'Cross-London routes',
   benchmark: 'MKC–EUS benchmark',
   fares: 'Fares database',
   stations: 'Stations and caps',
   anomalies: 'Fare anomalies',
   zones: 'TfL zone lookup',
+  disclaimer: 'Disclaimer & licences',
 };
 
 const viewHandlers = new Map();
@@ -328,6 +339,7 @@ export function registerViewHandler(viewName, handler) {
 }
 
 registerViewHandler('planner', () => renderPlannerView());
+registerViewHandler('cross-london', () => renderCrossLondonView());
 
 function toggleMobileNav(open) {
   const sb = $('app-sidebar');
@@ -372,6 +384,7 @@ export function switchView(viewName, closeDrawer = true, { preserveQuery = false
   else if (viewName === 'stations') renderStations(state);
   else if (viewName === 'anomalies') return renderAnomalies();
   else if (viewName === 'zones') return loadAndRenderZonesView(state);
+  if (viewName === 'disclaimer') window.scrollTo(0, 0);
   // Hook point for additional views (e.g. 'planner' via registerViewHandler('planner', renderPlannerView))
 }
 
@@ -388,28 +401,13 @@ function onCalculatorInputChange() {
 
 // ---------- Event Listeners ----------
 function bindEvents() {
-  // Primary nav
-  document.querySelectorAll('.nav-item[data-view]').forEach((el) => {
+  // Primary nav and any view-switching links (e.g. sidebar disclaimer, back-to-calculator)
+  document.querySelectorAll('a[data-view], .nav-item[data-view]').forEach((el) => {
     el.addEventListener('click', (e) => {
       e.preventDefault();
-      switchView(el.dataset.view);
+      switchView(el.dataset.view, true);
     });
   });
-
-  // Sidebar disclaimer link closes mobile drawer and scrolls disclaimer into view
-  const disclaimerLink = document.querySelector('.desk-note a[href="#anomalies"]');
-  if (disclaimerLink) {
-    disclaimerLink.addEventListener('click', async (e) => {
-      e.preventDefault();
-      await switchView('anomalies', true);
-      const disclaimerEl = $('anomalies-disclaimer');
-      if (disclaimerEl) {
-        requestAnimationFrame(() => {
-          disclaimerEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-      }
-    });
-  }
 
   // Mobile nav drawer
   $('menu-open').addEventListener('click', () => {
@@ -787,6 +785,7 @@ function registerServiceWorker() {
 registerServiceWorker();
 populateChrome();
 initPlannerView();
+initCrossLondonView();
 initThemeToggle();
 bindEvents();
 (async () => {

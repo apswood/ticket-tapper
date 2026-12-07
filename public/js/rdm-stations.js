@@ -6,7 +6,7 @@
 export const RDM_STATIONS_META = {
   "source": "curated-snapshot",
   "generatedAt": "2026-12-07T00:00:00Z",
-  "stationCount": 42,
+  "stationCount": 50,
   "publisher": "Rail Delivery Group",
   "attribution": "National Rail",
   "licence": "Rail Data Marketplace Open Data Sharing Agreement",
@@ -15,6 +15,19 @@ export const RDM_STATIONS_META = {
 };
 
 export const RDM_STATIONS = {
+  "ABW": {
+    "crs": "ABW",
+    "name": "Abbey Wood",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Zone 4 Elizabeth line & Southeastern hub."
+  },
   "BDM": {
     "crs": "BDM",
     "name": "Bedford",
@@ -93,6 +106,19 @@ export const RDM_STATIONS = {
     "pinkReader": false,
     "notes": "Ludgate Hill & Holborn Viaduct entrances; closed Sundays."
   },
+  "EAL": {
+    "crs": "EAL",
+    "name": "Ealing Broadway",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Zone 3 Elizabeth line, GWR, Central & District interchange."
+  },
   "ECR": {
     "crs": "ECR",
     "name": "East Croydon",
@@ -119,6 +145,19 @@ export const RDM_STATIONS = {
     "pinkReader": false,
     "notes": "Step-free via concourse ramps; Overground & LU interchange."
   },
+  "FPK": {
+    "crs": "FPK",
+    "name": "Finsbury Park",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Zone 2 Great Northern, Thameslink, Victoria & Piccadilly hub."
+  },
   "GLD": {
     "crs": "GLD",
     "name": "Guildford",
@@ -144,6 +183,19 @@ export const RDM_STATIONS = {
     "contactless": true,
     "pinkReader": false,
     "notes": "BML Oyster & Contactless special fare zone."
+  },
+  "HAY": {
+    "crs": "HAY",
+    "name": "Hayes & Harlington",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Zone 5 Elizabeth line junction for Heathrow branch."
   },
   "HHE": {
     "crs": "HHE",
@@ -183,6 +235,19 @@ export const RDM_STATIONS = {
     "contactless": true,
     "pinkReader": false,
     "notes": "WCML LNR; Contactless PAYG enabled."
+  },
+  "HXX": {
+    "crs": "HXX",
+    "name": "Heathrow Terminals 2 & 3",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": false,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Zone 6 Elizabeth line & Heathrow Express."
   },
   "KGX": {
     "crs": "KGX",
@@ -248,6 +313,19 @@ export const RDM_STATIONS = {
     "contactless": true,
     "pinkReader": false,
     "notes": "MML Thameslink + EMR."
+  },
+  "MAI": {
+    "crs": "MAI",
+    "name": "Maidenhead",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": false,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Elizabeth line & GWR; Contactless PAYG enabled."
   },
   "MKC": {
     "crs": "MKC",
@@ -352,6 +430,32 @@ export const RDM_STATIONS = {
     "contactless": true,
     "pinkReader": false,
     "notes": "MML Thameslink; Contactless PAYG enabled."
+  },
+  "SLO": {
+    "crs": "SLO",
+    "name": "Slough",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": false,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Elizabeth line & GWR fast hub."
+  },
+  "SNF": {
+    "crs": "SNF",
+    "name": "Shenfield",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Elizabeth line eastern terminus & Greater Anglia junction."
   },
   "SNS": {
     "crs": "SNS",
