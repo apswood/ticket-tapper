@@ -196,12 +196,12 @@ for (const dir of scanDirs) {
   }
 }
 
-const workerPath = path.join(srcDir, 'worker.js');
-if (fs.existsSync(workerPath)) {
-  const workerText = fs.readFileSync(workerPath, 'utf8');
+const departuresPath = path.join(srcDir, 'departures.js');
+if (fs.existsSync(departuresPath)) {
+  const depText = fs.readFileSync(departuresPath, 'utf8');
   for (const token of ['National Rail', 'Rail Delivery Group', 'as is', 'generatedAt']) {
-    if (!workerText.includes(token)) {
-      fail(`src/worker.js missing required RDM licence/freshness field "${token}" (ADR-0007)`);
+    if (!depText.includes(token)) {
+      fail(`src/departures.js missing required RDM licence/freshness field "${token}" (ADR-0007)`);
     }
   }
 }

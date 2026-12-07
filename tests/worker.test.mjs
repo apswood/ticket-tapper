@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { handleDepartures, normalizeDarwinBoard, RDM_LICENCE_ENVELOPE } from '../src/worker.js';
+import * as workerModule from '../src/worker.js';
+import { handleDepartures, normalizeDarwinBoard, RDM_LICENCE_ENVELOPE } from '../src/departures.js';
+
+const worker = workerModule.default;
+
+test('src/worker.js exports only default ExportedHandler for Cloudflare workerd compatibility', () => {
+  assert.deepEqual(Object.keys(workerModule), ['default']);
+  assert.equal(typeof workerModule.default.fetch, 'function');
+});
 
 function createMemoryCache() {
   const store = new Map();
