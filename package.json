@@ -10,6 +10,8 @@
     "build": "node scripts/build-dist.mjs",
     "build:zones": "node scripts/build-tfl-zones.mjs",
     "build:anomalies": "node scripts/build-anomalies.mjs",
+    "sync:rdm:stations": "node scripts/sync-rdm-knowledgebase.mjs",
+    "sync:rdm:fares": "node scripts/sync-rdm-fares.mjs",
     "dev": "npx wrangler dev",
     "deploy:dry-run": "npx wrangler deploy --dry-run",
     "deploy": "npx wrangler deploy"
