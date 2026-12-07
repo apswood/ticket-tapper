@@ -4,6 +4,8 @@ import {
   FARES_META,
   STATIONS,
   FARES_DB,
+  OPEN_RETURN_FARES,
+  JOURNEY_TYPES,
   RAILCARDS,
   LONDON_ZONES_OPTIONS,
   SEASON_FARES,
@@ -1920,4 +1922,292 @@ test('Zone 1-2 only additional London travel applies £8.90 Z1–2 cap add-on an
   assert.equal(youth.londonAddon, 5.9);
   assert.match(youth.options[0].ticket, /\+ TfL Z1–2 cap \(£5\.90\)/);
   assert.match(youth.options[1].ticket, /\+ TfL Z1–2 cap \(£5\.90\)/);
+});
+
+test('Open Return (1 Month): JOURNEY_TYPES order, verified SVR/SOR/SSR pricing, railcards, Travelcard exclusion & PAYG 2-day comparison', () => {
+  // 1. JOURNEY_TYPES order: Single, Return, Open Return
+  assert.deepEqual(
+    JOURNEY_TYPES.map((t) => t.short),
+    ['Single', 'Return', 'Open Return']
+  );
+  assert.deepEqual(
+    JOURNEY_TYPES.map((t) => t.id),
+    ['Single (One-Way)', 'Return (Same Day)', 'Open Return (1 Month)']
+  );
+  assert.ok(OPEN_RETURN_FARES.length >= 20, 'Expected verified 2026 Open Return reference fares');
+  for (const f of OPEN_RETURN_FARES) {
+    assert.ok(['SVR', 'SOR', 'SSR'].includes(f.ticketCode), `Unexpected Open Return code on ${f.id}`);
+    assert.equal(f.isOpenReturn, true);
+  }
+
+  // 2. Verified MKC-EUS Super Off-Peak Open Return (SSR £29.90 adult, £19.90 with 16-25 RC)
+  const mkcAdult = evaluateJourney({
+    from: 'Milton Keynes Central',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Super Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Open Return (1 Month)',
+  });
+  assert.equal(mkcAdult.options[0].daily, 29.9);
+  assert.match(mkcAdult.options[0].ticket, /SSR/);
+  assert.equal(mkcAdult.options[2].daily, null);
+  assert.match(mkcAdult.options[2].notes, /same-day only/i);
+  assert.match(mkcAdult.practicalNote, /1 calendar month/i);
+  assert.ok(mkcAdult.rules.some((r) => r.code === 'Open Return'));
+
+  const mkcYouth = evaluateJourney({
+    from: 'Milton Keynes Central',
+    to: 'London Euston',
+    railcard: '16-25 Railcard',
+    travelWindow: 'Weekday Super Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Open Return (1 Month)',
+  });
+  assert.equal(mkcYouth.options[0].daily, floorTo5p(29.9 * 0.666)); // £19.90
+
+  // 3. Hemel Hempstead -> London Euston Off-Peak Open Return:
+  //    Adult: SVR £25.60 vs Contactless PAYG 2 separate days (£10.00 x 2 = £20.00) -> PAYG wins!
+  const hmlAdult = evaluateJourney({
+    from: 'Hemel Hempstead',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Open Return (1 Month)',
+  });
+  assert.equal(hmlAdult.options[0].daily, 25.6);
+  assert.match(hmlAdult.options[0].ticket, /SVR/);
+  assert.equal(hmlAdult.options[2].daily, null);
+  assert.equal(hmlAdult.options[3].daily, 20.0);
+  assert.match(hmlAdult.options[3].ticket, /2 separate days/);
+  assert.equal(hmlAdult.winner.id, 'contactless');
+
+  //    Network Railcard: SVR £25.60 -> £17.00 (above £13 min fare) beats Contactless PAYG £20.00
+  const hmlNet = evaluateJourney({
+    from: 'Hemel Hempstead',
+    to: 'London Euston',
+    railcard: 'Network Railcard',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Open Return (1 Month)',
+  });
+  assert.equal(hmlNet.options[0].daily, floorTo5p(25.6 * 0.666)); // £17.00
+  assert.equal(hmlNet.options[3].daily, 20.0);
+  assert.equal(hmlNet.winner.id, 'direct');
+
+  // 4. PAYG with Heavy London travel on Open Return: daily cap applies separately per direction day (2 x £25.60 = £51.20)
+  //    and Day Travelcard remains excluded even when London Zones is Heavy
+  const hmlHeavy = evaluateJourney({
+    from: 'Hemel Hempstead',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'Heavy (3+ trips / Daily Cap)',
+    daysLabel: '1 day',
+    journeyType: 'Open Return (1 Month)',
+  });
+  assert.equal(hmlHeavy.options[2].daily, null);
+  assert.match(hmlHeavy.options[2].notes, /same-day only/i);
+  assert.equal(hmlHeavy.options[3].daily, 51.2);
+
+  // 5. Fallback flow without verified Open Return (Tring -> London Euston) uses transparent Est. Period Return (2x single)
+  const tringEst = evaluateJourney({
+    from: 'Tring',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Open Return (1 Month)',
+  });
+  assert.equal(tringEst.options[0].daily, 22.2);
+  assert.match(tringEst.options[0].ticket, /Est\. Period Return/);
+  assert.equal(tringEst.options[2].daily, null);
+});
+
+test('TICK-P01-01: Senior & Disabled Persons Railcards apply Oyster off-peak daily caps and accurate Option 4 notes', () => {
+  for (const railcard of ['Senior Railcard', 'Disabled Persons Railcard']) {
+    // 1. Watford Junction -> London Euston (Weekday Off-Peak, Return): £16.05 dailyCap (vs £24.10 adult)
+    const wfjNone = evaluateJourney({
+      from: 'Watford Junction',
+      to: 'London Euston',
+      railcard,
+      travelWindow: 'Weekday Off-Peak',
+      londonZones: 'None (Terminus only)',
+      daysLabel: '1 day',
+      journeyType: 'Return (Same Day)',
+    });
+    assert.equal(wfjNone.options[3].dailyCap, 16.05, `${railcard} WFJ off-peak cap`);
+    assert.equal(wfjNone.options[3].daily, 9.55, `${railcard} WFJ PAYG return discounted`);
+    assert.ok(wfjNone.options[3].notes.includes(railcard), `${railcard} WFJ note names active railcard`);
+    assert.match(wfjNone.options[3].notes, /£16\.05 vs £24\.10 adult/);
+
+    const wfjHeavy = evaluateJourney({
+      from: 'Watford Junction',
+      to: 'London Euston',
+      railcard,
+      travelWindow: 'Weekday Off-Peak',
+      londonZones: 'Heavy (3+ trips / Daily Cap)',
+      daysLabel: '1 day',
+      journeyType: 'Return (Same Day)',
+    });
+    assert.equal(wfjHeavy.options[3].dailyCap, 16.05);
+    assert.equal(wfjHeavy.options[3].daily, 16.05);
+
+    // East Croydon -> London Victoria (Weekday Off-Peak, Heavy): £10.15 dailyCap (vs £15.30 adult)
+    const ecrHeavy = evaluateJourney({
+      from: 'East Croydon',
+      to: 'London Victoria',
+      railcard,
+      travelWindow: 'Weekday Off-Peak',
+      londonZones: 'Heavy (3+ trips / Daily Cap)',
+      daysLabel: '1 day',
+      journeyType: 'Return (Same Day)',
+    });
+    assert.equal(ecrHeavy.options[3].dailyCap, 10.15);
+    assert.equal(ecrHeavy.options[3].daily, 10.15);
+    assert.ok(ecrHeavy.options[3].notes.includes(railcard));
+
+    // 2. Pure Tube (TfL Zone 2 -> London Euston, Weekday Off-Peak, Heavy): £5.90 cap & accurate note
+    const z2TubeHeavy = evaluateJourney({
+      from: 'TfL Zone 2',
+      to: 'London Euston',
+      railcard,
+      travelWindow: 'Weekday Off-Peak',
+      londonZones: 'Heavy (3+ trips / Daily Cap)',
+      daysLabel: '1 day',
+      journeyType: 'Return (Same Day)',
+    });
+    assert.equal(z2TubeHeavy.options[3].dailyCap, 5.9, `${railcard} Z2 Pure Tube off-peak cap`);
+    assert.equal(z2TubeHeavy.options[3].daily, 5.9);
+    assert.ok(z2TubeHeavy.options[3].notes.includes(`linked ${railcard} Oyster off-peak discount applies`));
+    assert.match(z2TubeHeavy.practicalNote, new RegExp(railcard));
+
+    // Pure Tube with None (Terminus only): 2 x £2.05 = £4.10
+    const z2TubeSingle = evaluateJourney({
+      from: 'TfL Zone 2',
+      to: 'London Euston',
+      railcard,
+      travelWindow: 'Weekday Off-Peak',
+      londonZones: 'None (Terminus only)',
+      daysLabel: '1 day',
+      journeyType: 'Return (Same Day)',
+    });
+    assert.equal(z2TubeSingle.options[3].dailyCap, 5.9);
+    assert.equal(z2TubeSingle.options[3].daily, 4.1);
+
+    // Weekday Peak does NOT apply Oyster off-peak cap
+    const wfjPeak = evaluateJourney({
+      from: 'Watford Junction',
+      to: 'London Euston',
+      railcard,
+      travelWindow: 'Weekday Peak',
+      londonZones: 'Heavy (3+ trips / Daily Cap)',
+      daysLabel: '1 day',
+      journeyType: 'Return (Same Day)',
+    });
+    assert.equal(wfjPeak.options[3].dailyCap, 32.3);
+    assert.equal(wfjPeak.options[3].daily, 32.3);
+  }
+
+  // Pure Tube without Oyster discount railcard (or on Peak) must NOT claim 16-25/26-30 Oyster discount applies
+  const z2Adult = evaluateJourney({
+    from: 'TfL Zone 2',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'Heavy (3+ trips / Daily Cap)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.equal(z2Adult.options[3].dailyCap, 8.9);
+  assert.match(z2Adult.options[3].notes, /no Railcard discount on Contactless/);
+  assert.doesNotMatch(z2Adult.options[3].notes, /16–25\/26–30/);
+});
+
+test('TICK-P01-01: 16-17 Saver Oyster proxy behaviour and Zip Oyster guidance', () => {
+  assert.equal(
+    calcLondonAddon({ londonZones: 'Zone 1-2 only', lowOrder: 1, railcard: '16-17 Saver', travelWindow: 'Weekday Off-Peak' }),
+    5.9
+  );
+  assert.equal(
+    calcLondonAddon({ londonZones: 'Zone 1-2 only', lowOrder: 1, railcard: '16-17 Saver', travelWindow: 'Weekday Peak' }),
+    8.9
+  );
+
+  const wfj1617 = evaluateJourney({
+    from: 'Watford Junction',
+    to: 'London Euston',
+    railcard: '16-17 Saver',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'Heavy (3+ trips / Daily Cap)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.equal(wfj1617.options[3].dailyCap, 16.05);
+  assert.equal(wfj1617.options[3].daily, 16.05);
+  assert.match(wfj1617.options[3].notes, /16\+ Zip Oyster/);
+  const saverRule = wfj1617.rules.find((r) => r.code === '16–17 Saver');
+  assert.ok(saverRule);
+  assert.match(saverRule.body, /16\+ Zip Oyster photocard/);
+
+  const z21617 = evaluateJourney({
+    from: 'TfL Zone 2',
+    to: 'London Euston',
+    railcard: '16-17 Saver',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'Heavy (3+ trips / Daily Cap)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.equal(z21617.options[3].dailyCap, 5.9);
+  assert.equal(z21617.options[3].daily, 5.9);
+  assert.match(z21617.options[3].notes, /16\+ Zip Oyster/);
+});
+
+test('TICK-P01-01: Zone 1-2 only vs Heavy (3+ trips / Daily Cap) add-on parity and Option 4 cap distinction', () => {
+  for (const railcard of ['None', 'Senior Railcard', 'Disabled Persons Railcard']) {
+    for (const travelWindow of ['Weekday Peak', 'Weekday Off-Peak']) {
+      assert.equal(
+        calcLondonAddon({ londonZones: 'Zone 1-2 only', lowOrder: 1, railcard, travelWindow }),
+        calcLondonAddon({ londonZones: 'Heavy (3+ trips / Daily Cap)', lowOrder: 1, railcard, travelWindow }),
+        `Addon parity for ${railcard} (${travelWindow})`
+      );
+    }
+  }
+
+  // On Watford Junction -> London Euston (Weekday Off-Peak, Senior Railcard):
+  // Options 1 & 2 both receive the £5.90 Z1-2 add-on, whereas Option 4 distinguishes:
+  // - Zone 1-2 only: £9.55 rail PAYG + £5.90 Z1-2 cap = £15.45 (< £16.05 outer cap)
+  // - Heavy (3+ trips / Daily Cap): saturates outer dailyCap (£16.05)
+  const wfjZ12 = evaluateJourney({
+    from: 'Watford Junction',
+    to: 'London Euston',
+    railcard: 'Senior Railcard',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'Zone 1-2 only',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  const wfjHeavy = evaluateJourney({
+    from: 'Watford Junction',
+    to: 'London Euston',
+    railcard: 'Senior Railcard',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'Heavy (3+ trips / Daily Cap)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.equal(wfjZ12.londonAddon, 5.9);
+  assert.equal(wfjHeavy.londonAddon, 5.9);
+  assert.equal(wfjZ12.options[0].daily, wfjHeavy.options[0].daily);
+  assert.equal(wfjZ12.options[3].daily, 15.45);
+  assert.equal(wfjHeavy.options[3].daily, 16.05);
+  assert.equal(wfjZ12.options[3].dailyCap, 16.05);
+  assert.equal(wfjHeavy.options[3].dailyCap, 16.05);
 });
