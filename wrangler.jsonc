@@ -1,9 +1,11 @@
 {
   "name": "ticket-tapper",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-04",
   "previews": {},
   "assets": {
     "directory": "./public",
+    "binding": "ASSETS",
     "not_found_handling": "404-page"
   },
   "observability": {
