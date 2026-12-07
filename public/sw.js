@@ -1,14 +1,17 @@
-const CACHE_NAME = 'ticket-tapper-v8';
+const CACHE_NAME = 'ticket-tapper-v9';
 
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/404.html',
   '/favicon.svg',
+  '/icon-192.png',
+  '/icon-512.png',
   '/manifest.webmanifest',
   '/fonts/SchibstedGrotesk-wght.woff2',
   '/styles/app.css',
   '/styles/br.css',
+  '/styles/planner.css',
   '/js/theme-init.js',
   '/js/charts.js',
   '/js/app.js',
@@ -17,6 +20,16 @@ const PRECACHE_ASSETS = [
   '/js/tfl-lookup.js',
   '/js/tfl-zones.js',
   '/js/anomalies-data.js',
+  '/js/anomalies.js',
+  '/js/rdm-stations.js',
+  '/js/rdm-restrictions.js',
+  '/js/journey-planner.js',
+  '/js/london-graph.js',
+  '/js/pathfinder.js',
+  '/js/ui-utils.js',
+  '/js/view-calculator.js',
+  '/js/view-secondary.js',
+  '/js/view-planner.js',
 ];
 
 self.addEventListener('install', (event) => {
@@ -49,6 +62,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
   const isNavigation =
     request.mode === 'navigate' ||
@@ -76,21 +90,25 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
-      cache
-        .match(request)
-        .then((cached) => cached || cache.match(url.pathname))
-        .then((cached) => {
-          const networkFetch = fetch(request)
-            .then((response) => {
-              if (response && response.ok && response.type === 'basic') {
-                cache.put(request, response.clone());
-              }
-              return response;
-            })
-            .catch(() => cached);
+      cache.match(request).then((exactCached) => {
+        const networkFetch = fetch(request)
+          .then((response) => {
+            if (response && response.ok && response.type === 'basic') {
+              cache.put(request, response.clone());
+            }
+            return response;
+          })
+          .catch(async () => {
+            if (exactCached) return exactCached;
+            if (url.search) {
+              const bareCached = await cache.match(url.pathname);
+              if (bareCached) return bareCached;
+            }
+            return Response.error();
+          });
 
-          return cached || networkFetch;
-        })
+        return exactCached || networkFetch;
+      })
     )
   );
 });
