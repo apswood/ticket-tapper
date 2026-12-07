@@ -44,7 +44,9 @@ const BASELINE_STATIONS = [
   { crs: 'PAD', name: 'London Paddington', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'Step-free concourse & Elizabeth line interchange.' },
   { crs: 'LST', name: 'London Liverpool Street', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'Step-free concourse; Elizabeth line & Overground interchange.' },
   { crs: 'VXH', name: 'Vauxhall', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'SWR + Victoria line interchange (Zone 1/2).' },
+  { crs: 'EAL', name: 'Ealing Broadway', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'Zone 3 Elizabeth line, GWR, Central & District interchange.' },
   // Orbital / Zone 1 Avoidance & Pink Reader Hubs
+  { crs: 'FPK', name: 'Finsbury Park', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'Zone 2 Great Northern, Thameslink, Victoria & Piccadilly hub.' },
   { crs: 'CLJ', name: 'Clapham Junction', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: true, notes: 'Key Zone 2 orbital interchange (SWR, Southern, Overground); Pink Card Readers on Overground platforms.' },
   { crs: 'PUT', name: 'Putney', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'Zone 2/3 SWR station; short walk to East Putney (District line).' },
   { crs: 'WIJ', name: 'Willesden Junction', stepFree: 'full', tvm: true, todCollect: false, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: true, notes: 'Zone 2/3 Overground (Mildmay/Lioness) & Bakerloo hub; Pink Card Readers for Zone 1 avoidance.' },
@@ -75,6 +77,12 @@ const BASELINE_STATIONS = [
   { crs: 'BSK', name: 'Basingstoke', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: false, contactless: false, pinkReader: false, notes: 'SWML / CrossCountry junction.' },
   { crs: 'SNS', name: 'Staines', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: false, contactless: true, pinkReader: false, notes: 'WRL; Contactless PAYG enabled.' },
   { crs: 'RDG', name: 'Reading', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: false, contactless: true, pinkReader: false, notes: 'GWML / WRL / Elizabeth line hub.' },
+  { crs: 'HAY', name: 'Hayes & Harlington', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'Zone 5 Elizabeth line junction for Heathrow branch.' },
+  { crs: 'HXX', name: 'Heathrow Terminals 2 & 3', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: false, oyster: true, contactless: true, pinkReader: false, notes: 'Zone 6 Elizabeth line & Heathrow Express.' },
+  { crs: 'SLO', name: 'Slough', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: false, contactless: true, pinkReader: false, notes: 'Elizabeth line & GWR fast hub.' },
+  { crs: 'MAI', name: 'Maidenhead', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: false, contactless: true, pinkReader: false, notes: 'Elizabeth line & GWR; Contactless PAYG enabled.' },
+  { crs: 'SNF', name: 'Shenfield', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'Elizabeth line eastern terminus & Greater Anglia junction.' },
+  { crs: 'ABW', name: 'Abbey Wood', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'Zone 4 Elizabeth line & Southeastern hub.' },
 ];
 
 export function normalizeRdmStation(raw) {

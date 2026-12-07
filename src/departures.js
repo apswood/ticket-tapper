@@ -24,7 +24,7 @@ export const RDM_LICENCE_ENVELOPE = Object.freeze({
 });
 
 const CRS_RE = /^[A-Z]{3}$/;
-const MAX_ORIGINS = 5;
+const MAX_ORIGINS = 6;
 const CACHE_TTL_SECONDS = 30;
 
 function jsonResponse(body, status = 200, extraHeaders = {}) {

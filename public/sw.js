@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ticket-tapper-v9';
+const CACHE_NAME = 'ticket-tapper-v10';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -27,9 +27,11 @@ const PRECACHE_ASSETS = [
   '/js/london-graph.js',
   '/js/pathfinder.js',
   '/js/ui-utils.js',
+  '/js/corridor-svg.js',
   '/js/view-calculator.js',
   '/js/view-secondary.js',
   '/js/view-planner.js',
+  '/js/view-cross-london.js',
 ];
 
 self.addEventListener('install', (event) => {

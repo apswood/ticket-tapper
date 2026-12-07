@@ -9,7 +9,7 @@ import {
   ROUTE_META,
   MAIN_ROUTES,
 } from './data.js?v=7';
-import { evaluateJourney, calcWeeklyCurve, formatGBP } from './engine.js?v=7';
+import { evaluateJourney, calcWeeklyCurve, formatGBP } from './engine.js?v=8';
 import {
   ensureTflZonesLoaded,
   isTflZonesLoaded,
@@ -24,6 +24,11 @@ import {
   announceStatus,
   syncSegmentedThumb,
 } from './ui-utils.js';
+import { MULTI_TERMINUS_GROUPS } from './journey-planner.js';
+import { LONDON_NODES } from './london-graph.js';
+import { RDM_STATIONS } from './rdm-stations.js';
+import { renderCorridor } from './corridor-svg.js';
+export { renderCorridor };
 
 export const isTflZone = (v) =>
   typeof v === 'string' && (v.startsWith('TfL Zone ') || STATION_BY_NAME.get(v)?.route === 'CROSS');
@@ -182,143 +187,6 @@ export function setCalculatorSearched(state, val) {
   if (titleActions) titleActions.hidden = !state.hasSearched;
   const resultsRegion = $('search-results-region');
   if (resultsRegion) resultsRegion.hidden = !state.hasSearched;
-}
-
-// ---------- Render Route Corridor SVG ----------
-export function renderCorridor(result) {
-  const container = $('corridor-diagram');
-  const { corridor, route, fromStn, toStn } = result;
-  const stations = corridor.stations;
-
-  const titleEl = $('corridor-title');
-  const overhangLegend = $('legend-overhang');
-  overhangLegend.hidden = !corridor.shortStartOverhang;
-
-  if (route === 'MISMATCH') {
-    titleEl.textContent = 'Route corridor (select stations on one line)';
-    container.innerHTML = `<div class="empty-state">${escapeHtml(fromStn.crs)} and ${escapeHtml(toStn.crs)} are on different lines.</div>`;
-    return;
-  }
-
-  if (route === 'CROSS') {
-    titleEl.textContent =
-      fromStn.isNr || toStn.isNr
-        ? `London NR & TfL (${fromStn.crs} to ${toStn.crs})`
-        : `TfL Zones (${fromStn.crs} to ${toStn.crs})`;
-  } else {
-    titleEl.textContent =
-      corridor.route === 'TL'
-        ? `Thameslink through route (${fromStn.crs} to ${toStn.crs})`
-        : `${ROUTE_META[corridor.route]?.label || corridor.route} corridor (${fromStn.crs} to ${toStn.crs})`;
-  }
-
-  const n = stations.length;
-  const w = Math.max(580, n * 58);
-  const h = 78;
-  const padX = 28;
-  const trackY = 38;
-  const xOf = (idx) => padX + (idx * (w - padX * 2)) / Math.max(1, n - 1);
-
-  const idxOfOrder = (ord) => stations.findIndex((s) => s.order === ord);
-  const stationKey = (s) => (s ? s.id || s.name : '');
-  const fromKey = stationKey(fromStn);
-  const toKey = stationKey(toStn);
-  const idxOfStation = (stn) => {
-    const key = stationKey(stn);
-    const byId = stations.findIndex((s) => stationKey(s) === key);
-    return byId >= 0 ? byId : idxOfOrder(stn.order);
-  };
-  const fromIdx = idxOfStation(fromStn);
-  const toIdx = idxOfStation(toStn);
-  const loIdx = fromIdx >= 0 && toIdx >= 0 ? Math.min(fromIdx, toIdx) : idxOfOrder(corridor.lowOrder);
-  const hiIdx = fromIdx >= 0 && toIdx >= 0 ? Math.max(fromIdx, toIdx) : idxOfOrder(corridor.highOrder);
-  const oysterIdx = corridor.oysterLastOrder == null ? -1 : idxOfOrder(corridor.oysterLastOrder);
-  const contactlessIdx = corridor.contactlessLastOrder == null ? -1 : idxOfOrder(corridor.contactlessLastOrder);
-
-  const parts = [];
-  parts.push(
-    `<svg class="corridor-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeHtml(
-      corridor.route
-    )} station corridor from ${escapeHtml(stations[0].name)} to ${escapeHtml(stations[n - 1].name)}">`
-  );
-
-  // Base neutral track
-  parts.push(
-    `<line x1="${xOf(0)}" x2="${xOf(n - 1)}" y1="${trackY}" y2="${trackY}" class="cor-track"/>`
-  );
-
-  // Short-start overhang (dashed blue beyond user's outer stop)
-  if (corridor.shortStartOverhang) {
-    const ohStart = idxOfOrder(corridor.shortStartOverhang.fromOrder);
-    const ohEnd = idxOfOrder(corridor.shortStartOverhang.toOrder);
-    if (ohStart >= 0 && ohEnd >= 0) {
-      parts.push(
-        `<line x1="${xOf(ohStart)}" x2="${xOf(ohEnd)}" y1="${trackY}" y2="${trackY}" class="cor-overhang"/>`
-      );
-    }
-  }
-
-  // Active journey span in British Rail Blue
-  if (loIdx >= 0 && hiIdx >= 0 && loIdx !== hiIdx) {
-    parts.push(
-      `<line class="cor-span" x1="${xOf(loIdx)}" x2="${xOf(hiIdx)}" y1="${trackY}" y2="${trackY}" style="--len:${Math.ceil(xOf(hiIdx) - xOf(loIdx))}"/>`
-    );
-  }
-
-  // Oyster & Contactless boundary markers
-  if (oysterIdx >= 0 && oysterIdx < n - 1) {
-    const bx = (xOf(oysterIdx) + xOf(oysterIdx + 1)) / 2;
-    parts.push(`<line x1="${bx}" x2="${bx}" y1="14" y2="54" class="cor-boundary"/>`);
-    parts.push(
-      `<text class="cor-boundary-label" x="${bx}" y="11" text-anchor="middle">${
-        oysterIdx === contactlessIdx ? 'Oyster & Contactless limit' : 'Oyster limit'
-      }</text>`
-    );
-  }
-  if (contactlessIdx >= 0 && contactlessIdx < n - 1 && contactlessIdx !== oysterIdx) {
-    const bx = (xOf(contactlessIdx) + xOf(contactlessIdx + 1)) / 2;
-    parts.push(`<line x1="${bx}" x2="${bx}" y1="14" y2="54" class="cor-boundary"/>`);
-    parts.push(
-      `<text class="cor-boundary-label" x="${bx}" y="11" text-anchor="middle">Contactless limit</text>`
-    );
-  }
-
-  // Station dots & CRS labels
-  stations.forEach((s, i) => {
-    const cx = xOf(i);
-    const key = stationKey(s);
-    const isEndpoint =
-      (loIdx >= 0 && i === loIdx) ||
-      (hiIdx >= 0 && i === hiIdx) ||
-      key === fromKey ||
-      key === toKey;
-    const isBetween = loIdx >= 0 && hiIdx >= 0 && i > loIdx && i < hiIdx;
-    const isOverhangEnd = corridor.shortStartOverhang && s.order === corridor.shortStartOverhang.toOrder;
-
-    const r = isEndpoint ? 6 : isOverhangEnd ? 4.5 : 3.5;
-    const stopClass = isEndpoint ? ' is-end' : isOverhangEnd ? ' is-overhang' : isBetween ? ' is-between' : '';
-    const paygStatus = s.oysterValid
-      ? 'Oyster & Contactless'
-      : s.contactlessValid
-        ? 'Contactless only'
-        : 'Paper / e-ticket only';
-
-    parts.push(
-      `<g class="cor-stop cor-stop-btn${stopClass}" style="--i:${i}" tabindex="0" role="button" data-cor-station="${escapeHtml(
-        key
-      )}" aria-label="${escapeHtml(`${s.name} (${s.crs}), ${paygStatus}`)}"><title>${escapeHtml(s.name)} (${
-        s.crs
-      }) · ${paygStatus}</title>`
-    );
-    parts.push(`<circle cx="${cx}" cy="${trackY}" r="${r}"/>`);
-    parts.push(
-      `<text class="cor-crs" x="${cx}" y="63" text-anchor="middle">${escapeHtml(s.crs)}</text>`
-    );
-    parts.push(`</g>`);
-  });
-
-  parts.push('</svg>');
-  container.innerHTML = parts.join('');
 }
 
 // ---------- Render Calculator Charts ----------
@@ -719,19 +587,42 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
 
   const rcBreakEl = $('railcard-breakeven');
   if (rcBreakEl) {
-    const rb = res.railcardBreakeven;
-    if (rb) {
+    const advice = res.railcardAdvice;
+    if (advice && advice.mode === 'cheaper-without') {
       rcBreakEl.hidden = false;
-      const dayUnit = rb.tripsToPayBack === 1 ? 'day' : 'days';
+      rcBreakEl.className = 'railcard-breakeven is-warn';
       rcBreakEl.innerHTML = `
         <div class="railcard-breakeven-copy">
-          <div class="railcard-breakeven-title"><span class="pill pos">Railcard payback</span> ${escapeHtml(rb.railcard)} breaks even in ${rb.tripsToPayBack} ${dayUnit}</div>
-          <div class="railcard-breakeven-sub">Saves <span class="num">${formatGBP(rb.savingPerDay)}</span>/day (<span class="num">${formatGBP(rb.savingPerWeek)}</span> for ${escapeHtml(res.input.daysLabel)}) vs Adult (<span class="num">${formatGBP(rb.baselineWeekly)}</span>). Annual card cost <span class="num">${formatGBP(rb.annualCost)}</span>.</div>
+          <div class="railcard-breakeven-title"><span class="pill warn">Cheaper without railcard</span> Skip ${escapeHtml(advice.railcard)} — <span class="num">${formatGBP(advice.adultPrice)}</span> adult fare saves <span class="num">${formatGBP(advice.savingWithout)}</span></div>
+          <div class="railcard-breakeven-sub">${escapeHtml(advice.reason)}</div>
         </div>
-        <div class="railcard-breakeven-stat num">${rb.tripsToPayBack} ${dayUnit}</div>
+        <button type="button" class="btn compact railcard-advice-btn" data-set-railcard="None">Switch to No Railcard</button>
+      `;
+    } else if (advice && advice.mode === 'suggest') {
+      rcBreakEl.hidden = false;
+      rcBreakEl.className = 'railcard-breakeven is-suggest';
+      const tripUnit = advice.tripsToPayBack === 1 ? 'trip' : 'trips';
+      rcBreakEl.innerHTML = `
+        <div class="railcard-breakeven-copy">
+          <div class="railcard-breakeven-title"><span class="pill accent">Railcard tip</span> ${escapeHtml(advice.suggestedRailcard)} pays for itself in ${advice.tripsToPayBack} ${tripUnit}</div>
+          <div class="railcard-breakeven-sub">Saves <span class="num">${formatGBP(advice.savingPerDay)}</span>/day (<span class="num">${formatGBP(advice.railcardPrice)}</span> vs <span class="num">${formatGBP(advice.currentPrice)}</span>). Annual card cost <span class="num">${formatGBP(advice.annualCost)}</span>.</div>
+        </div>
+        <button type="button" class="btn compact railcard-advice-btn" data-set-railcard="${escapeHtml(advice.suggestedRailcard)}">Apply ${escapeHtml(advice.suggestedRailcard)}</button>
+      `;
+    } else if (advice && advice.mode === 'saving') {
+      rcBreakEl.hidden = false;
+      rcBreakEl.className = 'railcard-breakeven';
+      const dayUnit = advice.tripsToPayBack === 1 ? 'day' : 'days';
+      rcBreakEl.innerHTML = `
+        <div class="railcard-breakeven-copy">
+          <div class="railcard-breakeven-title"><span class="pill pos">Railcard payback</span> ${escapeHtml(advice.railcard)} breaks even in ${advice.tripsToPayBack} ${dayUnit}</div>
+          <div class="railcard-breakeven-sub">Saves <span class="num">${formatGBP(advice.savingPerDay)}</span>/day (<span class="num">${formatGBP(advice.savingPerWeek)}</span> for ${escapeHtml(res.input.daysLabel)}) vs Adult (<span class="num">${formatGBP(advice.baselineWeekly)}</span>). Annual card cost <span class="num">${formatGBP(advice.annualCost)}</span>.</div>
+        </div>
+        <div class="railcard-breakeven-stat num">${advice.tripsToPayBack} ${dayUnit}</div>
       `;
     } else {
       rcBreakEl.hidden = true;
+      rcBreakEl.className = 'railcard-breakeven';
       rcBreakEl.innerHTML = '';
     }
   }
@@ -789,10 +680,111 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
     )
     .join('');
 
+  renderContextualLinks(res);
+
   requestAnimationFrame(() => {
     syncSegmentedThumb($('in-days'));
     syncSegmentedThumb($('in-type'));
   });
+}
+
+function normStationKey(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/^nr:/, '')
+    .replace(/\b(london|international|intl|rail station|underground station)\b/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function resolveLondonNodeId(station, tflName) {
+  const candidates = [tflName, station?.crs, station?.name].filter(Boolean);
+  for (const c of candidates) {
+    const upper = String(c).trim().toUpperCase();
+    if (LONDON_NODES[upper]) return upper;
+    if (upper === 'STP') return 'KGX';
+    const key = normStationKey(c);
+    if (!key) continue;
+    if (key.includes('st pancras') || key.includes('kings cross') || key.includes("king's cross")) return 'KGX';
+    if (key.includes('highbury') && key.includes('islington')) return 'HHY';
+    if (key.includes('shepherd') && key.includes('bush')) return 'SPB';
+    if (key.includes('earls court') || key.includes("earl's court")) return 'ECT';
+    if (key === 'east putney') return 'EPU';
+    for (const node of Object.values(LONDON_NODES)) {
+      if (normStationKey(node.name) === key) return node.id;
+    }
+  }
+  return null;
+}
+
+function resolveRdmDestCrs(station, tflName) {
+  const crs = String(station?.crs || '').toUpperCase();
+  if (crs && (MULTI_TERMINUS_GROUPS[crs] || RDM_STATIONS[crs])) return crs;
+  const key = normStationKey(tflName || station?.name);
+  if (!key) return null;
+  for (const rdm of Object.values(RDM_STATIONS)) {
+    if (normStationKey(rdm.name) === key) return rdm.crs;
+  }
+  return null;
+}
+
+function mapPathfinderRailcard(rc) {
+  const s = String(rc || '').replace(/\s*Railcard$/i, '').trim();
+  return ['16-25', '26-30', 'Senior', 'Disabled Persons'].includes(s) ? s : 'None';
+}
+
+function renderContextualLinks(res) {
+  const slot = $('calc-context-links');
+  if (!slot) return;
+  if (!res || res.sameStation || res.walkingEgg) {
+    slot.hidden = true;
+    slot.innerHTML = '';
+    return;
+  }
+
+  const links = [];
+  const fromCrs = resolveRdmDestCrs(res.fromStn, res.input.fromTflName);
+  const toCrs = resolveRdmDestCrs(res.toStn, res.input.toTflName);
+  const plannerDest =
+    [res.outerStation?.crs, toCrs, fromCrs].find((c) => c && MULTI_TERMINUS_GROUPS[c]) ||
+    [res.outerStation?.crs, toCrs, fromCrs].find((c) => c && RDM_STATIONS[c]);
+
+  if (plannerDest) {
+    const destLabel = MULTI_TERMINUS_GROUPS[plannerDest]?.label || RDM_STATIONS[plannerDest]?.name || plannerDest;
+    const qs = new URLSearchParams({ to: plannerDest }).toString();
+    links.push(
+      `<a class="btn compact calc-context-link" href="#planner?${qs}">Next trains to ${escapeHtml(destLabel)} (${escapeHtml(plannerDest)})</a>`
+    );
+  }
+
+  const nFrom = resolveLondonNodeId(res.fromStn, res.input.fromTflName);
+  const nTo = resolveLondonNodeId(res.toStn, res.input.toTflName);
+  const crossRelevant = (nFrom && nTo && nFrom !== nTo) || res.isCrossLondon || res.isPureTube || res.input.londonZones !== 'None';
+  if (crossRelevant) {
+    let crossFrom = nFrom || (nTo === 'PUT' ? 'EUS' : 'PUT');
+    let crossTo = nTo || (crossFrom === 'EUS' ? 'PUT' : 'EUS');
+    if (crossFrom === crossTo) {
+      crossFrom = 'PUT';
+      crossTo = 'EUS';
+    }
+    const win = /peak/i.test(res.input.travelWindow) && !/off-peak/i.test(res.input.travelWindow) ? 'peak' : 'offpeak';
+    const rc = mapPathfinderRailcard(res.input.railcard);
+    const qs = new URLSearchParams({ from: crossFrom, to: crossTo, window: win, rc }).toString();
+    const fromName = LONDON_NODES[crossFrom]?.name || crossFrom;
+    const toName = LONDON_NODES[crossTo]?.name || crossTo;
+    links.push(
+      `<a class="btn compact calc-context-link" href="#cross-london?${qs}">Cross-London routes (${escapeHtml(fromName)} to ${escapeHtml(toName)})</a>`
+    );
+  }
+
+  if (links.length === 0) {
+    slot.hidden = true;
+    slot.innerHTML = '';
+    return;
+  }
+
+  slot.hidden = false;
+  slot.innerHTML = `<span class="calc-context-label">Live &amp; routing tools</span>${links.join('')}`;
 }
 
 // ---------- Inline Station Search Combobox & Corridor Interactions ----------
@@ -906,6 +898,21 @@ export function bindCalculatorInteractions({ state, onInputChange, onOpenBenchma
       if (!row || row !== e.target) return;
       e.preventDefault();
       toggleStrategy(row);
+    });
+  }
+
+  const rcBreakEl = $('railcard-breakeven');
+  if (rcBreakEl) {
+    rcBreakEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-set-railcard]');
+      if (!btn) return;
+      const nextRc = btn.dataset.setRailcard;
+      if (!nextRc || state.input.railcard === nextRc) return;
+      state.input.railcard = nextRc;
+      onInputChange();
+      announceStatus(
+        nextRc === 'None' ? 'Switched to No Railcard (Adult fares).' : `Applied ${nextRc}.`
+      );
     });
   }
 

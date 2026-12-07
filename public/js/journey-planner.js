@@ -21,9 +21,12 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
   WGC: {
     destination: 'WGC',
     label: 'Welwyn Garden City',
-    origins: ['KGX', 'MOG', 'STP'],
-    defaultWalkMins: { KGX: 0, STP: 4, MOG: 0 },
-    typicalJourneyMins: { KGX: 25, MOG: 43, STP: 33 },
+    corridorGroup: 'ECML & Great Northern',
+    lineSummary: 'Great Northern & Thameslink',
+    origins: ['KGX', 'STP', 'MOG', 'FPK'],
+    defaultOrigins: ['KGX', 'STP', 'MOG'],
+    defaultWalkMins: { KGX: 0, STP: 4, MOG: 0, FPK: 0 },
+    typicalJourneyMins: { KGX: 25, MOG: 43, STP: 33, FPK: 20 },
     defaultFareTiers: [
       { id: 'super-offpeak', label: 'Super Off-Peak Day Return', restrictionCode: 'US', price: 12.10 },
       { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: 'C4', price: 14.90 },
@@ -34,14 +37,18 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
       KGX: [6, 22, 36, 52],
       MOG: [8, 28, 48],
       STP: [14, 44],
+      FPK: [11, 27, 41, 57],
     },
   },
   SVG: {
     destination: 'SVG',
     label: 'Stevenage',
-    origins: ['KGX', 'MOG', 'STP'],
-    defaultWalkMins: { KGX: 0, STP: 4, MOG: 0 },
-    typicalJourneyMins: { KGX: 23, MOG: 51, STP: 38 },
+    corridorGroup: 'ECML & Great Northern',
+    lineSummary: 'ECML, Great Northern & Thameslink',
+    origins: ['KGX', 'STP', 'MOG', 'FPK'],
+    defaultOrigins: ['KGX', 'STP', 'MOG'],
+    defaultWalkMins: { KGX: 0, STP: 4, MOG: 0, FPK: 0 },
+    typicalJourneyMins: { KGX: 23, MOG: 51, STP: 38, FPK: 18 },
     defaultFareTiers: [
       { id: 'super-offpeak', label: 'Super Off-Peak Day Return', restrictionCode: 'US', price: 15.60 },
       { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: 'C4', price: 19.40 },
@@ -51,14 +58,100 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
       KGX: [5, 22, 35, 52],
       MOG: [12, 42],
       STP: [14, 44],
+      FPK: [10, 27, 40, 57],
+    },
+  },
+  RDG: {
+    destination: 'RDG',
+    label: 'Reading',
+    corridorGroup: 'Elizabeth line, GWML & GEML',
+    lineSummary: 'Elizabeth line, GWR & South Western Railway',
+    origins: ['PAD', 'EAL', 'ZFD', 'LST', 'WAT'],
+    defaultOrigins: ['PAD', 'EAL', 'ZFD', 'WAT'],
+    defaultWalkMins: { PAD: 0, EAL: 0, ZFD: 0, LST: 0, WAT: 0 },
+    typicalJourneyMins: { PAD: 28, EAL: 44, ZFD: 60, LST: 65, WAT: 78 },
+    defaultFareTiers: [
+      { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: 'B1', price: 24.40 },
+      { id: 'anytime', label: 'Anytime Day Return', restrictionCode: 'ANY', price: 33.70 },
+    ],
+    typicalDepartMinutes: {
+      PAD: [2, 15, 32, 45],
+      EAL: [10, 25, 40, 55],
+      ZFD: [6, 36],
+      LST: [1, 31],
+      WAT: [20, 50],
+    },
+  },
+  HXX: {
+    destination: 'HXX',
+    label: 'Heathrow T2 & T3',
+    corridorGroup: 'Elizabeth line, GWML & GEML',
+    lineSummary: 'Elizabeth line & Heathrow Express',
+    origins: ['PAD', 'EAL', 'ZFD', 'LST', 'SRA'],
+    defaultOrigins: ['PAD', 'EAL', 'ZFD', 'LST'],
+    defaultWalkMins: { PAD: 0, EAL: 0, ZFD: 0, LST: 0, SRA: 0 },
+    typicalJourneyMins: { PAD: 24, EAL: 19, ZFD: 37, LST: 42, SRA: 50 },
+    defaultFareTiers: [
+      { id: 'el-payg-offpeak', label: 'Elizabeth line PAYG (Off-Peak)', restrictionCode: '8A', price: 13.90 },
+      { id: 'el-payg-peak', label: 'Elizabeth line PAYG (Peak)', restrictionCode: 'ANY', price: 13.90 },
+    ],
+    typicalDepartMinutes: {
+      PAD: [0, 15, 30, 45],
+      EAL: [8, 23, 38, 53],
+      ZFD: [4, 19, 34, 49],
+      LST: [0, 15, 30, 45],
+      SRA: [6, 36],
+    },
+  },
+  SNF: {
+    destination: 'SNF',
+    label: 'Shenfield',
+    corridorGroup: 'Elizabeth line, GWML & GEML',
+    lineSummary: 'Elizabeth line & Greater Anglia',
+    origins: ['LST', 'SRA', 'ZFD', 'PAD'],
+    defaultOrigins: ['LST', 'SRA', 'ZFD', 'PAD'],
+    defaultWalkMins: { LST: 0, SRA: 0, ZFD: 0, PAD: 0 },
+    typicalJourneyMins: { LST: 24, SRA: 16, ZFD: 47, PAD: 55 },
+    defaultFareTiers: [
+      { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: 'B1', price: 15.80 },
+      { id: 'anytime', label: 'Anytime Day Return', restrictionCode: 'ANY', price: 23.40 },
+    ],
+    typicalDepartMinutes: {
+      LST: [5, 20, 35, 50],
+      SRA: [13, 28, 43, 58],
+      ZFD: [1, 16, 31, 46],
+      PAD: [9, 24, 39, 54],
+    },
+  },
+  ABW: {
+    destination: 'ABW',
+    label: 'Abbey Wood',
+    corridorGroup: 'Elizabeth line, GWML & GEML',
+    lineSummary: 'Elizabeth line & Southeastern',
+    origins: ['PAD', 'ZFD', 'LST', 'LBG'],
+    defaultOrigins: ['PAD', 'ZFD', 'LST', 'LBG'],
+    defaultWalkMins: { PAD: 0, ZFD: 0, LST: 0, LBG: 0 },
+    typicalJourneyMins: { PAD: 29, ZFD: 20, LST: 16, LBG: 24 },
+    defaultFareTiers: [
+      { id: 'z1-4-offpeak', label: 'Zones 1-4 PAYG (Off-Peak)', restrictionCode: '8A', price: 3.40 },
+      { id: 'z1-4-peak', label: 'Zones 1-4 PAYG (Peak)', restrictionCode: 'ANY', price: 4.60 },
+    ],
+    typicalDepartMinutes: {
+      PAD: [3, 18, 33, 48],
+      ZFD: [11, 26, 41, 56],
+      LST: [14, 29, 44, 59],
+      LBG: [7, 22, 37, 52],
     },
   },
   BTN: {
     destination: 'BTN',
     label: 'Brighton',
-    origins: ['VIC', 'LBG', 'BFR', 'STP'],
-    defaultWalkMins: { VIC: 0, LBG: 0, BFR: 0, STP: 0 },
-    typicalJourneyMins: { VIC: 58, LBG: 63, BFR: 70, STP: 82 },
+    corridorGroup: 'Brighton & Thameslink',
+    lineSummary: 'Southern, Thameslink & Gatwick Express',
+    origins: ['VIC', 'LBG', 'BFR', 'STP', 'CLJ'],
+    defaultOrigins: ['VIC', 'LBG', 'BFR', 'STP'],
+    defaultWalkMins: { VIC: 0, LBG: 0, BFR: 0, STP: 0, CLJ: 0 },
+    typicalJourneyMins: { VIC: 58, LBG: 63, BFR: 70, STP: 82, CLJ: 51 },
     defaultFareTiers: [
       { id: 'thameslink-offpeak', label: 'Thameslink Only Off-Peak', restrictionCode: 'B1', price: 22.80, operatorFilter: 'TL' },
       { id: 'any-offpeak', label: 'Any Permitted Off-Peak', restrictionCode: 'B1', price: 29.50 },
@@ -69,14 +162,18 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
       LBG: [7, 22, 37, 52],
       BFR: [1, 16, 31, 46],
       STP: [25, 55],
+      CLJ: [7, 22, 37, 52],
     },
   },
   SAC: {
     destination: 'SAC',
     label: 'St Albans City',
-    origins: ['STP', 'ZFD', 'BFR'],
-    defaultWalkMins: { STP: 0, ZFD: 0, BFR: 0 },
-    typicalJourneyMins: { STP: 20, ZFD: 25, BFR: 29 },
+    corridorGroup: 'Brighton & Thameslink',
+    lineSummary: 'Thameslink',
+    origins: ['STP', 'ZFD', 'CTK', 'BFR', 'LBG'],
+    defaultOrigins: ['STP', 'ZFD', 'BFR'],
+    defaultWalkMins: { STP: 0, ZFD: 0, CTK: 0, BFR: 0, LBG: 0 },
+    typicalJourneyMins: { STP: 20, ZFD: 25, CTK: 27, BFR: 29, LBG: 34 },
     defaultFareTiers: [
       { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: '8A', price: 14.30 },
       { id: 'anytime', label: 'Anytime Day Return', restrictionCode: 'ANY', price: 21.00 },
@@ -84,7 +181,48 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
     typicalDepartMinutes: {
       STP: [3, 12, 23, 32, 43, 52],
       ZFD: [8, 17, 28, 37, 48, 57],
+      CTK: [6, 26, 46],
       BFR: [4, 13, 24, 33, 44, 53],
+      LBG: [10, 30, 50],
+    },
+  },
+  MKC: {
+    destination: 'MKC',
+    label: 'Milton Keynes Central',
+    corridorGroup: 'WCML & South Western',
+    lineSummary: 'London Northwestern & Avanti West Coast',
+    origins: ['EUS', 'CLJ', 'WFJ'],
+    defaultOrigins: ['EUS', 'CLJ'],
+    defaultWalkMins: { EUS: 0, CLJ: 0, WFJ: 0 },
+    typicalJourneyMins: { EUS: 35, CLJ: 66, WFJ: 29 },
+    defaultFareTiers: [
+      { id: 'super-offpeak', label: 'LNR Super Off-Peak Day Return', restrictionCode: 'KM', price: 24.40 },
+      { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: 'B1', price: 32.10 },
+      { id: 'anytime', label: 'Anytime Day Return', restrictionCode: 'ANY', price: 54.00 },
+    ],
+    typicalDepartMinutes: {
+      EUS: [4, 24, 34, 54],
+      CLJ: [16, 46],
+      WFJ: [19, 49],
+    },
+  },
+  WOK: {
+    destination: 'WOK',
+    label: 'Woking',
+    corridorGroup: 'WCML & South Western',
+    lineSummary: 'South Western Railway',
+    origins: ['WAT', 'CLJ', 'WIM'],
+    defaultOrigins: ['WAT', 'CLJ'],
+    defaultWalkMins: { WAT: 0, CLJ: 0, WIM: 0 },
+    typicalJourneyMins: { WAT: 27, CLJ: 21, WIM: 18 },
+    defaultFareTiers: [
+      { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: '8A', price: 19.30 },
+      { id: 'anytime', label: 'Anytime Day Return', restrictionCode: 'ANY', price: 27.90 },
+    ],
+    typicalDepartMinutes: {
+      WAT: [5, 20, 35, 50],
+      CLJ: [12, 27, 42, 57],
+      WIM: [16, 46],
     },
   },
 });
@@ -102,21 +240,52 @@ function formatHHMM(totalMinutes) {
   return `${hh}:${mm}`;
 }
 
+function parseIsoToLondonMinutes(isoStr) {
+  if (!isoStr || typeof isoStr !== 'string') return null;
+  const dt = new Date(isoStr);
+  if (!Number.isNaN(dt.getTime())) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/London',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).formatToParts(dt);
+      const hPart = parts.find((p) => p.type === 'hour')?.value;
+      const mPart = parts.find((p) => p.type === 'minute')?.value;
+      if (hPart != null && mPart != null) {
+        return (Number(hPart) % 24) * 60 + Number(mPart);
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+  const m = isoStr.match(/T(\d{2}):(\d{2})/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
 /**
  * Generate representative scheduled boards for a chosen departure time (when planning
  * ahead or when live Darwin LDBWS is offline/unconfigured).
  */
 export function buildScheduledBoards(destinationCrs, { origins, departTime = '09:00', horizonMinutes = 90 } = {}) {
-  const preset = MULTI_TERMINUS_GROUPS[String(destinationCrs || '').toUpperCase()];
-  if (!preset) return [];
+  const destUpper = String(destinationCrs || '').trim().toUpperCase();
+  const preset = MULTI_TERMINUS_GROUPS[destUpper] || null;
+  const destInfo = getRdmStationInfo(destUpper);
+  if (!preset && !destInfo) return [];
   const startMin = parseHHMM(departTime) ?? 540;
-  const targetOrigins = origins?.length ? origins.map((c) => c.toUpperCase()) : preset.origins;
+  const targetOrigins = origins?.length
+    ? origins.map((c) => c.toUpperCase())
+    : preset?.defaultOrigins || preset?.origins || ['KGX', 'STP'];
 
   return targetOrigins.map((crs) => {
-    const minsList = preset.typicalDepartMinutes[crs] || [10, 40];
-    const journeyMins = preset.typicalJourneyMins[crs] || 30;
+    const minsList = preset?.typicalDepartMinutes?.[crs] || [10, 40];
+    const journeyMins = preset?.typicalJourneyMins?.[crs] || 35;
     const services = [];
     const startHour = Math.floor(startMin / 60);
+    const destLabel = preset?.label || destInfo?.name || destUpper;
+    const isThameslinkOrigin = crs === 'STP' || crs === 'ZFD' || crs === 'BFR' || crs === 'CTK';
+    const isElizabethOrigin = ['PAD', 'EAL', 'LST', 'SRA', 'ABW', 'SNF', 'HXX', 'HAY'].includes(crs) && ['RDG', 'HXX', 'SNF', 'ABW'].includes(destUpper);
 
     for (let h = startHour; h <= startHour + Math.ceil(horizonMinutes / 60) + 1; h++) {
       for (const mm of minsList) {
@@ -125,17 +294,17 @@ export function buildScheduledBoards(destinationCrs, { origins, departTime = '09
         const std = formatHHMM(depMin);
         const arr = formatHHMM(depMin + journeyMins);
         services.push({
-          serviceId: `sched-${crs}-${std}`,
+          serviceId: `sched-${crs}-${destUpper}-${std}`,
           originCrs: crs,
-          destinationCrs: preset.destination,
+          destinationCrs: destUpper,
           std,
           etd: 'On time',
           effectiveDep: std,
           isCancelled: false,
           platform: null,
-          operator: crs === 'STP' || crs === 'ZFD' || crs === 'BFR' ? 'Thameslink' : 'Great Northern',
-          operatorCode: crs === 'STP' || crs === 'ZFD' || crs === 'BFR' ? 'TL' : 'GN',
-          callingPoints: [{ crs: preset.destination, name: preset.label, st: arr, et: 'On time', isCancelled: false }],
+          operator: isElizabethOrigin ? 'Elizabeth line' : isThameslinkOrigin ? 'Thameslink' : 'National Rail',
+          operatorCode: isElizabethOrigin ? 'XR' : isThameslinkOrigin ? 'TL' : null,
+          callingPoints: [{ crs: destUpper, name: destLabel, st: arr, et: 'On time', isCancelled: false }],
           estimatedArrival: arr,
           journeyMinutes: journeyMins,
         });
@@ -145,7 +314,7 @@ export function buildScheduledBoards(destinationCrs, { origins, departTime = '09
     return {
       originCrs: crs,
       locationName: getRdmStationInfo(crs)?.name || crs,
-      filterToCrs: preset.destination,
+      filterToCrs: destUpper,
       generatedAt: new Date().toISOString(),
       services,
     };
@@ -154,7 +323,7 @@ export function buildScheduledBoards(destinationCrs, { origins, departTime = '09
 
 /**
  * Rank departures across multiple origins (e.g. STP, KGX, MOG -> WGC) by:
- * 1. Quickest Arrival (effective arrival minutes accounting for walk offset)
+ * 1. Quickest Arrival (effective arrival minutes accounting for walk offset & midnight rollover)
  * 2. Cheapest Valid Ticket (evaluating National Rail restriction codes + split-station calls)
  */
 export function rankMultiTerminusDepartures({
@@ -162,6 +331,7 @@ export function rankMultiTerminusDepartures({
   destination,
   boards = [],
   departTime = null,
+  referenceTime = null,
   dayType = 'weekday',
   direction = 'fromLondon',
   fareTiers = null,
@@ -171,16 +341,38 @@ export function rankMultiTerminusDepartures({
   const destCrs = String(destination || '').toUpperCase();
   const preset = MULTI_TERMINUS_GROUPS[destCrs] || null;
   const tiers = (fareTiers && fareTiers.length ? fareTiers : preset?.defaultFareTiers || [
-    { id: 'anytime', label: 'Anytime', restrictionCode: 'ANY', price: 0 },
+    { id: 'offpeak', label: 'Off-Peak / Walk-up', restrictionCode: 'B1', price: 18.00 },
+    { id: 'anytime', label: 'Anytime', restrictionCode: 'ANY', price: 28.00 },
   ]).slice().sort((a, b) => a.price - b.price);
 
   const activeBoards =
     boards && boards.length
       ? boards
-      : buildScheduledBoards(destCrs, { origins: origins || preset?.origins, departTime: departTime || '09:00' });
+      : buildScheduledBoards(destCrs, { origins: origins || preset?.defaultOrigins || preset?.origins, departTime: departTime || '09:00' });
 
   const baseClockMin = departTime ? parseHHMM(departTime) : null;
   const splitTarget = requiredSplitCrs ? String(requiredSplitCrs).toUpperCase() : null;
+
+  // Determine service-day anchor clock in minutes so post-midnight departures (00:11)
+  // sort AFTER late-evening departures (23:22) instead of at the top of the board.
+  let refClockMin = baseClockMin ?? (referenceTime ? parseHHMM(referenceTime) : null);
+  if (refClockMin === null) {
+    const rawDepMins = [];
+    for (const b of activeBoards) {
+      for (const s of b.services || []) {
+        const m = parseHHMM(s.effectiveDep || s.std);
+        if (m !== null) rawDepMins.push(m);
+      }
+    }
+    const genClockMin = parseIsoToLondonMinutes(activeBoards[0]?.generatedAt);
+    const lateEvening = rawDepMins.filter((m) => m >= 1080); // 18:00-23:59
+    const earlyMorning = rawDepMins.filter((m) => m < 360); // 00:00-05:59
+    if (lateEvening.length > 0 && earlyMorning.length > 0) {
+      refClockMin = genClockMin !== null && genClockMin >= 1080 ? genClockMin : Math.min(...lateEvening);
+    } else if (genClockMin !== null) {
+      refClockMin = genClockMin;
+    }
+  }
 
   const candidates = [];
   for (const board of activeBoards) {
@@ -190,18 +382,26 @@ export function rankMultiTerminusDepartures({
 
     for (const svc of board.services || []) {
       const depHHMM = svc.effectiveDep || svc.std;
-      const depMin = parseHHMM(depHHMM);
+      let depMin = parseHHMM(depHHMM);
       if (depMin === null) continue;
+
+      if (refClockMin !== null && depMin < refClockMin - 120) {
+        depMin += 1440;
+      }
 
       // Must be reachable given departTime + walk offset
       if (baseClockMin !== null && depMin < baseClockMin + walkMins) {
         continue;
       }
 
-      const fallbackDur = preset?.typicalJourneyMins?.[origCrs] || 30;
+      const fallbackDur = preset?.typicalJourneyMins?.[origCrs] || 35;
       const journeyMins = typeof svc.journeyMinutes === 'number' ? svc.journeyMinutes : fallbackDur;
       let arrMin = svc.estimatedArrival ? parseHHMM(svc.estimatedArrival) : depMin + journeyMins;
-      if (arrMin !== null && arrMin < depMin) arrMin += 1440; // midnight rollover
+      if (arrMin !== null) {
+        while (arrMin < depMin) arrMin += 1440; // midnight rollover
+      } else {
+        arrMin = depMin + journeyMins;
+      }
       const arrHHMM = svc.estimatedArrival || formatHHMM(arrMin);
 
       const callingCrs = (svc.callingPoints || []).map((c) => String(c.crs || '').toUpperCase());
@@ -237,6 +437,7 @@ export function rankMultiTerminusDepartures({
         etd: svc.etd,
         effectiveDep: depHHMM,
         estimatedArrival: arrHHMM,
+        departureMinutes: depMin,
         arrivalMinutes: arrMin,
         journeyMinutes: journeyMins,
         walkMinutes: walkMins,
@@ -256,11 +457,19 @@ export function rankMultiTerminusDepartures({
 
   const runnable = candidates.filter((c) => !c.isCancelled && c.callsAtSplit);
   const byArrival = [...runnable].sort(
-    (a, b) => a.arrivalMinutes - b.arrivalMinutes || (a.cheapestValidTier?.price ?? Infinity) - (b.cheapestValidTier?.price ?? Infinity)
+    (a, b) =>
+      a.arrivalMinutes - b.arrivalMinutes ||
+      a.departureMinutes - b.departureMinutes ||
+      (a.cheapestValidTier?.price ?? Infinity) - (b.cheapestValidTier?.price ?? Infinity)
   );
   const byCheapest = [...runnable]
     .filter((c) => c.cheapestValidTier)
-    .sort((a, b) => a.cheapestValidTier.price - b.cheapestValidTier.price || a.arrivalMinutes - b.arrivalMinutes);
+    .sort(
+      (a, b) =>
+        a.cheapestValidTier.price - b.cheapestValidTier.price ||
+        a.arrivalMinutes - b.arrivalMinutes ||
+        a.departureMinutes - b.departureMinutes
+    );
 
   const quickest = byArrival[0] || null;
   const cheapestValid = byCheapest[0] || null;

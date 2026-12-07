@@ -206,3 +206,91 @@ test('fetchLiveMultiTerminus handles unconfigured / offline Worker gracefully', 
   assert.equal(res.mode, 'unconfigured');
   assert.equal(res.licence.publisher, 'Rail Delivery Group');
 });
+
+test('Midnight rollover sorts late-night 23:22 train BEFORE 00:11 post-midnight train (live & scheduled)', () => {
+  const lateBoards = [
+    {
+      originCrs: 'KGX',
+      locationName: "London King's Cross",
+      generatedAt: '2026-12-07T23:15:00+00:00',
+      services: [
+        {
+          serviceId: 'kgx-midnight',
+          originCrs: 'KGX',
+          std: '00:11',
+          etd: 'On time',
+          effectiveDep: '00:11',
+          isCancelled: false,
+          operator: 'Great Northern',
+          operatorCode: 'GN',
+          callingPoints: [{ crs: 'WGC', st: '00:41', et: 'On time' }],
+          estimatedArrival: '00:41',
+          journeyMinutes: 30,
+        },
+        {
+          serviceId: 'kgx-late',
+          originCrs: 'KGX',
+          std: '23:22',
+          etd: 'On time',
+          effectiveDep: '23:22',
+          isCancelled: false,
+          operator: 'Great Northern',
+          operatorCode: 'GN',
+          callingPoints: [{ crs: 'WGC', st: '23:52', et: 'On time' }],
+          estimatedArrival: '23:52',
+          journeyMinutes: 30,
+        },
+      ],
+    },
+  ];
+
+  const liveRanked = rankMultiTerminusDepartures({
+    origins: ['KGX'],
+    destination: 'WGC',
+    boards: lateBoards,
+    departTime: null,
+    dayType: 'weekday',
+  });
+  assert.equal(liveRanked.candidates[0].std, '23:22');
+  assert.equal(liveRanked.candidates[1].std, '00:11');
+  assert.equal(liveRanked.quickest.std, '23:22');
+  assert.ok(liveRanked.candidates[1].arrivalMinutes > liveRanked.candidates[0].arrivalMinutes);
+
+  // Also test scheduled mode crossing midnight at 23:15
+  const schedBoards = buildScheduledBoards('WGC', {
+    origins: ['KGX', 'STP'],
+    departTime: '23:15',
+    horizonMinutes: 90,
+  });
+  const schedRanked = rankMultiTerminusDepartures({
+    origins: ['KGX', 'STP'],
+    destination: 'WGC',
+    boards: schedBoards,
+    departTime: '23:15',
+    dayType: 'weekday',
+  });
+  assert.ok(schedRanked.candidates.length >= 2);
+  assert.ok(schedRanked.candidates[0].std.startsWith('23:'), `Expected 23:xx first, got ${schedRanked.candidates[0].std}`);
+  const idx00 = schedRanked.candidates.findIndex((c) => c.std.startsWith('00:'));
+  assert.ok(idx00 > 0, '00:xx services should appear after 23:xx services');
+});
+
+test('Elizabeth line presets (RDG & HXX) and non-preset RDM destinations plan cleanly across multi-selected origins', () => {
+  const rdgPreset = MULTI_TERMINUS_GROUPS.RDG;
+  assert.ok(rdgPreset.origins.includes('PAD') && rdgPreset.origins.includes('EAL') && rdgPreset.origins.includes('ZFD'));
+  const rdgBoards = buildScheduledBoards('RDG', { origins: ['PAD', 'EAL', 'ZFD', 'WAT'], departTime: '10:00' });
+  const rdgRanked = rankMultiTerminusDepartures({
+    origins: ['PAD', 'EAL', 'ZFD', 'WAT'],
+    destination: 'RDG',
+    boards: rdgBoards,
+    departTime: '10:00',
+  });
+  assert.ok(rdgRanked.quickest);
+  assert.equal(rdgRanked.quickest.originCrs, 'PAD');
+
+  // Custom RDM station not in MULTI_TERMINUS_GROUPS (e.g. SLO Slough)
+  const sloBoards = buildScheduledBoards('SLO', { origins: ['PAD', 'EAL'], departTime: '10:00' });
+  assert.equal(sloBoards.length, 2);
+  const sloRanked = rankMultiTerminusDepartures({ origins: ['PAD', 'EAL'], destination: 'SLO', boards: sloBoards, departTime: '10:00' });
+  assert.ok(sloRanked.quickest);
+});
