@@ -14,8 +14,8 @@ import {
   ROUTE_META,
   MAIN_ROUTES,
   stationRoutes,
-} from './data.js?v=5';
-import { evaluateJourney, calcWeeklyCurve, calcEffectiveFare, formatGBP } from './engine.js?v=5';
+} from './data.js?v=6';
+import { evaluateJourney, calcWeeklyCurve, calcEffectiveFare, formatGBP } from './engine.js?v=6';
 import {
   ensureTflZonesLoaded,
   isTflZonesLoaded,
@@ -33,21 +33,26 @@ import {
 } from './tfl-lookup.js?v=5';
 
 // ---------- Application State ----------
-const DEFAULT_INPUT = { ...JOURNEY_PRESETS[0].input };
+const DEFAULT_INPUT = { ...JOURNEY_PRESETS[0].input, fromTflName: null, toTflName: null, ticketFormat: 'all', avoidShortStart: false, stepFree: false };
 const SAVED_ROUTES_STORAGE_KEY = 'ticket-tapper-saved-routes:v1';
 const LEGACY_SAVED_ROUTES_KEY = 'br-ticket-saved-routes:v1';
 const THEME_STORAGE_KEY = 'ticket-tapper-theme';
 
+const isTflZone = (v) => typeof v === 'string' && (v.startsWith('TfL Zone ') || STATION_BY_NAME.get(v)?.route === 'CROSS');
+const cleanTflName = (v, n) => {
+  const t = typeof n === 'string' ? n.trim() : '';
+  return t && t !== v && isTflZone(v) ? t : null;
+};
+
 function routeKey(input) {
-  return [
-    input.from,
-    input.to,
-    input.railcard,
-    input.travelWindow,
-    input.londonZones,
-    input.daysLabel,
-    input.journeyType,
+  const base = [
+    input.from, input.to, input.railcard, input.travelWindow, input.londonZones,
+    input.daysLabel, input.journeyType, input.ticketFormat || 'all',
+    input.avoidShortStart ? 'noss' : '', input.stepFree ? 'sf' : '',
   ].join('|');
+  const fn = cleanTflName(input.from, input.fromTflName);
+  const tn = cleanTflName(input.to, input.toTflName);
+  return fn || tn ? `${base}|${fn || ''}|${tn || ''}` : base;
 }
 
 function loadSavedRoutes() {
@@ -95,6 +100,7 @@ function persistSavedRoutes() {
 
 const state = {
   view: 'calculator',
+  hasSearched: false,
   input: { ...DEFAULT_INPUT },
   savedRoutes: loadSavedRoutes(),
   chartMode: 'strategies',
@@ -103,6 +109,7 @@ const state = {
     search: '',
     route: 'ALL',
     window: 'ALL',
+    format: 'ALL',
     sortKey: 'effective',
     sortDir: 'asc',
   },
@@ -119,6 +126,7 @@ const $ = (id) => document.getElementById(id);
 
 // Strategy ids (as strings) whose explanation row the user has expanded
 const openStrategies = new Set();
+let lastCalcResult = null;
 
 // Colours come from the stylesheet tokens so charts and diagrams follow the design system.
 const tok = (name, fallback) =>
@@ -182,11 +190,18 @@ async function readUrlState() {
   };
   if (from) state.input.from = resolveParam(from) || state.input.from;
   if (to) state.input.to = resolveParam(to) || state.input.to;
+  state.input.fromTflName = cleanTflName(state.input.from, params.get('fn'));
+  state.input.toTflName = cleanTflName(state.input.to, params.get('tn'));
   if (params.get('rc') && RAILCARDS.some((r) => r.id === params.get('rc'))) state.input.railcard = params.get('rc');
   if (params.get('win') && TRAVEL_WINDOWS.some((w) => w.id === params.get('win'))) state.input.travelWindow = params.get('win');
   if (params.get('z') && LONDON_ZONES_OPTIONS.some((z) => z.id === params.get('z'))) state.input.londonZones = params.get('z');
   if (params.get('d') && DAYS_OPTIONS.some((d) => d.id === params.get('d'))) state.input.daysLabel = params.get('d');
   if (params.get('t') && JOURNEY_TYPES.some((t) => t.id === params.get('t'))) state.input.journeyType = params.get('t');
+  const fmt = params.get('fmt');
+  state.input.ticketFormat = ['all', 'digital', 'eticket', 'paper'].includes(fmt) ? fmt : params.get('dig') === '1' ? 'digital' : 'all';
+  state.input.avoidShortStart = params.get('noss') === '1';
+  state.input.stepFree = params.get('sf') === '1';
+  setSearched(true);
 }
 
 function buildShareUrl() {
@@ -196,14 +211,21 @@ function buildShareUrl() {
   };
   const fromCrs = encodeParam(state.input.from);
   const toCrs = encodeParam(state.input.to);
+  const fn = cleanTflName(state.input.from, state.input.fromTflName);
+  const tn = cleanTflName(state.input.to, state.input.toTflName);
   const params = new URLSearchParams({
     from: fromCrs,
     to: toCrs,
+    ...(fn ? { fn } : {}),
+    ...(tn ? { tn } : {}),
     rc: state.input.railcard,
     win: state.input.travelWindow,
     z: state.input.londonZones,
     d: state.input.daysLabel,
     t: state.input.journeyType,
+    ...(state.input.ticketFormat && state.input.ticketFormat !== 'all' ? { fmt: state.input.ticketFormat } : {}),
+    ...(state.input.avoidShortStart ? { noss: '1' } : {}),
+    ...(state.input.stepFree ? { sf: '1' } : {}),
   });
   const base = window.location.href.split('#')[0];
   return `${base}#calculator?${params.toString()}`;
@@ -299,31 +321,35 @@ function populateControls() {
   renderSavedRoutes();
 }
 
-function syncSelectStationOption(selectEl, value) {
-  selectEl.querySelectorAll('option[data-dynamic-nr]').forEach((o) => o.remove());
+function syncSelectStationOption(selectEl, value, tflName = null) {
+  selectEl.querySelectorAll('option[data-dynamic-nr], option[data-dynamic-tfl]').forEach((o) => o.remove());
   if (typeof value === 'string' && value.startsWith('NR:')) {
     const stn = resolveStation(value);
     if (stn) {
       const opt = document.createElement('option');
       opt.value = value;
       opt.dataset.dynamicNr = 'true';
-      const shortZone = stn.zone === '3/Trams fare zone' ? '3' : stn.zone;
-      opt.textContent = `${stn.crs} · ${stn.name} (NR · Z${shortZone})`;
+      opt.textContent = `${stn.crs} · ${stn.name} (NR · Z${stn.zone === '3/Trams fare zone' ? '3' : stn.zone})`;
       selectEl.prepend(opt);
     }
+    return;
+  }
+  const tfl = cleanTflName(value, tflName);
+  if (tfl) {
+    const opt = document.createElement('option');
+    opt.value = value;
+    opt.dataset.dynamicTfl = 'true';
+    opt.textContent = `${tfl} · ${value}`;
+    selectEl.prepend(opt);
   }
 }
 
 function formatSavedRouteMeta(input) {
-  const fromName = resolveStation(input.from)?.name || input.from;
-  const toName = resolveStation(input.to)?.name || input.to;
+  const fromName = cleanTflName(input.from, input.fromTflName) || resolveStation(input.from)?.name || input.from;
+  const toName = cleanTflName(input.to, input.toTflName) || resolveStation(input.to)?.name || input.to;
   const shortWindow = String(input.travelWindow || '').replace(/^Weekday\s+/, '');
-  const shortRailcard =
-    input.railcard === 'None' ? 'Adult' : String(input.railcard || '').replace('Railcard', 'RC');
-  return {
-    label: `${fromName} → ${toName}`,
-    sub: `${input.daysLabel} · ${shortWindow} · ${shortRailcard}`,
-  };
+  const shortRailcard = input.railcard === 'None' ? 'Adult' : String(input.railcard || '').replace('Railcard', 'RC');
+  return { label: `${fromName} → ${toName}`, sub: `${input.daysLabel} · ${shortWindow} · ${shortRailcard}` };
 }
 
 function isCurrentRouteSaved() {
@@ -388,14 +414,28 @@ function renderSavedRoutes() {
 }
 
 function syncInputsToDom() {
-  syncSelectStationOption($('in-from'), state.input.from);
-  syncSelectStationOption($('in-to'), state.input.to);
+  syncSelectStationOption($('in-from'), state.input.from, state.input.fromTflName);
+  syncSelectStationOption($('in-to'), state.input.to, state.input.toTflName);
   $('in-from').value = state.input.from;
   $('in-to').value = state.input.to;
   $('in-railcard').value = state.input.railcard;
   $('fares-rc-sync').value = state.input.railcard;
   $('in-window').value = state.input.travelWindow;
   $('in-zones').value = state.input.londonZones;
+  const setVal = (id, v) => { const el = $(id); if (el) el.value = v; };
+  setVal('in-format', state.input.ticketFormat || 'all');
+  setVal('in-short-start', state.input.avoidShortStart ? 'avoid' : 'allow');
+  setVal('in-step-free', state.input.stepFree ? 'step-free' : 'standard');
+  const advPills = $('advanced-summary-pills');
+  if (advPills) {
+    const fm = state.input.ticketFormat || 'all';
+    const tags = [
+      fm !== 'all' && (fm === 'eticket' ? 'E-ticket only' : fm === 'paper' ? 'Paper only' : 'Digital / PAYG'),
+      state.input.avoidShortStart && 'No short-start',
+      state.input.stepFree && 'Step-free',
+    ].filter(Boolean);
+    advPills.innerHTML = tags.map((t) => `<span class="options-pill">${escapeHtml(t)}</span>`).join('');
+  }
 
   $('in-days')
     .querySelectorAll('button')
@@ -615,7 +655,7 @@ function renderCalcChart(result) {
         at: winIdx,
         label: `Cheapest: ${gbpFmt(values[winIdx])}`,
         short: gbpFmt(values[winIdx]),
-        colour: tok('--chart-1', '#1f5f7a'),
+        colour: tok('--chart-1', '#1463c9'),
       });
     }
 
@@ -628,8 +668,8 @@ function renderCalcChart(result) {
       labels,
       values,
       highlight: winIdx,
-      colour: tok('--chart-1', '#1f5f7a'),
-      mutedColour: tok('--chart-muted', '#c2b8a5'),
+      colour: tok('--chart-1', '#1463c9'),
+      mutedColour: tok('--chart-muted', '#cbd5e1'),
       height: 212,
       format: gbpFmt,
       tickFormat: gbpTick,
@@ -657,14 +697,14 @@ function renderCalcChart(result) {
 
     const lineSeries = curve.series.map((s, idx) => ({
       ...s,
-      colour: idx === 0 ? tok('--chart-1', '#1f5f7a') : tok('--chart-2', '#7a7366'),
+      colour: idx === 0 ? tok('--chart-1', '#1463c9') : tok('--chart-2', '#64748b'),
     }));
 
     if (Array.isArray(curve.sevenDaySeries)) {
       lineSeries.push({
         name: '7-Day Season',
         values: curve.sevenDaySeries,
-        colour: tok('--positive', '#1b7a46'),
+        colour: tok('--positive', '#137a4b'),
         dash: true,
       });
     }
@@ -672,7 +712,7 @@ function renderCalcChart(result) {
       lineSeries.push({
         name: 'Flexi Season (8/28d)',
         values: curve.flexiWeekly,
-        colour: tok('--warning', '#b45309'),
+        colour: tok('--chart-3', '#94a3b8'),
         dash: true,
       });
     }
@@ -691,7 +731,7 @@ function renderCalcChart(result) {
           y: curve.capValue,
           label: `Weekly cap hit (${curve.labels[capIdx]})`,
           short: `Cap ${curve.labels[capIdx]}`,
-          colour: tok('--chart-1', '#1f5f7a'),
+          colour: tok('--chart-1', '#1463c9'),
         };
       }
     }
@@ -715,12 +755,29 @@ function renderCalcChart(result) {
 }
 
 // ---------- Render Calculator View ----------
+function setSearched(val) {
+  state.hasSearched = Boolean(val);
+  const calcView = $('view-calculator');
+  if (calcView) calcView.dataset.searched = String(state.hasSearched);
+  const titleActions = $('calc-title-actions');
+  if (titleActions) titleActions.hidden = !state.hasSearched;
+  const resultsRegion = $('search-results-region');
+  if (resultsRegion) resultsRegion.hidden = !state.hasSearched;
+  if (state.hasSearched) {
+    renderCalculator();
+    requestAnimationFrame(() => {
+      syncSegmentedThumb($('in-days'));
+      syncSegmentedThumb($('in-type'));
+    });
+  }
+}
+
 function renderCalculator() {
   syncInputsToDom();
   const res = evaluateJourney(state.input);
+  lastCalcResult = res;
 
-  // Verdict subtitle + verify link
-  $('calc-verdict-sub').textContent = res.verdict;
+  // Verify link
   $('btn-verify-brfares').href = res.links[0].url;
 
   // Mobile verdict bar
@@ -772,9 +829,11 @@ function renderCalculator() {
   $('zones-hint').textContent =
     res.lowOrder === 0
       ? 'TfL Zone cross-London tickets include Tube transfer; Zones 1–6 add-on is £0.00.'
-      : res.londonAddon > 0
-        ? `Adds £${res.londonAddon.toFixed(2)}/day PAYG to Direct and Short-Start options.`
-        : 'Terminus-to-terminus only (no Tube/Bus add-on).';
+      : res.input.londonZones === 'Zone 1-2 only'
+        ? `Adds TfL Zone 1–2 daily cap (£${res.londonAddon.toFixed(2)}) to rail tickets; compared against Z1–6 Day Travelcard and PAYG.`
+        : res.londonAddon > 0
+          ? `Adds £${res.londonAddon.toFixed(2)}/day PAYG to Direct and Short-Start options.`
+          : 'Terminus-to-terminus only (no Tube/Bus add-on).';
 
   // Special banner (walking Easter egg, route mismatch, or nearby Tube saving tip)
   const banner = $('calc-special-banner');
@@ -798,7 +857,7 @@ function renderCalculator() {
           <strong>Walk to ${escapeHtml(tip.tubeName)} (${escapeHtml(tip.calcZone)}) and save <span class="num">${formatGBP(tip.saving)}</span></strong>
           <p>${escapeHtml(nrName)} is ~<span class="num">${tip.distM}</span> m (<span class="num">${tip.walkMin}</span> min walk) from ${escapeHtml(tip.tubeName)} (${escapeHtml(tip.calcZone)}). Switching lowers your ${periodText} from <span class="num">${formatGBP(tip.nrTotal)}</span> to <span class="num">${formatGBP(tip.tubeTotal)}</span>.</p>
         </div>
-        <button type="button" class="btn compact notice-banner-btn" data-switch-tube="${escapeHtml(tip.calcZone)}" data-switch-which="${escapeHtml(tip.which)}">
+        <button type="button" class="btn compact notice-banner-btn" data-switch-tube="${escapeHtml(tip.calcZone)}" data-switch-tube-name="${escapeHtml(tip.tubeName)}" data-switch-which="${escapeHtml(tip.which)}">
           Switch to ${escapeHtml(tip.tubeName)} (${escapeHtml(tip.calcZone)})
         </button>
       </div>
@@ -864,7 +923,6 @@ function renderCalculator() {
   }
 
   replay($('calc-kpis'));
-  replay($('calc-verdict-sub'));
 
   // Corridor diagram
   renderCorridor(res);
@@ -887,6 +945,16 @@ function renderCalculator() {
   const rowClass = (opt, isWin) =>
     [isWin ? 'is-winner' : '', opt.notes ? 'is-expandable' : '', isOpen(opt) ? 'is-open' : ''].join(' ').trim();
 
+  const fulfilPillHtml = (opt) => {
+    if (opt.formatExcluded) return `<span class="pill warn">${escapeHtml(opt.excludedLabel || 'Skipped')}</span>`;
+    if (opt.luOriginBlocked) return `<span class="pill warn">${escapeHtml(opt.fulfilmentLabel)}</span>`;
+    if (opt.requiresPaper) return `<span class="pill">${escapeHtml(opt.fulfilmentLabel)}</span>`;
+    if ((res.startsAtLu || (res.ticketFormat && res.ticketFormat !== 'all')) && opt.fulfilmentLabel) {
+      return `<span class="pill pos">${escapeHtml(opt.fulfilmentLabel)}</span>`;
+    }
+    return '';
+  };
+
   $('strategies-tbody').innerHTML = res.options
     .map((opt) => {
       const isWin = res.winner && res.winner.id === opt.id;
@@ -900,25 +968,9 @@ function renderCalculator() {
             ? `<span class="strategy-route">+${formatGBP(diffVsWin)}</span>`
             : '';
 
-      return `
-        <tr class="${rowClass(opt, isWin)}" ${expandAttrs(opt)}>
-          <td>
-            <div class="strategy-name"><span>${strategyLabel(opt.label)}</span>${chevron(opt)}</div>
-            ${isWin ? '<div style="margin-top:4px;"><span class="pill pos">Cheapest</span></div>' : ''}
-          </td>
-          <td>
-            <div class="${available ? 'strategy-ticket' : 'strategy-na'}">${escapeHtml(opt.ticket)}</div>
-            ${opt.route ? `<div class="strategy-route">${escapeHtml(opt.route)}</div>` : ''}
-            ${opt.notes ? `<div class="strategy-note">${escapeHtml(opt.notes)}</div>` : ''}
-          </td>
-          <td class="strategy-operator">${opt.operator ? escapeHtml(opt.operator) : '—'}</td>
-          <td class="n num">${available ? formatGBP(opt.daily) : '<span class="strategy-na">—</span>'}</td>
-          <td class="n num ${available ? 'money' : 'strategy-na'}">
-            ${available ? formatGBP(opt.weekly) : '—'}
-            ${!isWin && pillHtml ? `<div>${pillHtml}</div>` : ''}
-          </td>
-        </tr>
-      `;
+      const fulfilPill = fulfilPillHtml(opt);
+
+      return `<tr class="${rowClass(opt, isWin)}" ${expandAttrs(opt)}><td><div class="strategy-name"><span>${strategyLabel(opt.label)}</span>${chevron(opt)}</div>${isWin || fulfilPill ? `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;">${isWin ? '<span class="pill pos">Cheapest</span>' : ''}${fulfilPill}</div>` : ''}</td><td><div class="${available ? 'strategy-ticket' : 'strategy-na'}">${escapeHtml(opt.ticket)}</div>${opt.route ? `<div class="strategy-route">${escapeHtml(opt.route)}</div>` : ''}${opt.notes ? `<div class="strategy-note">${escapeHtml(opt.notes)}</div>` : ''}</td><td class="strategy-operator">${opt.operator ? escapeHtml(opt.operator) : '—'}</td><td class="n num">${available ? formatGBP(opt.daily) : '<span class="strategy-na">—</span>'}</td><td class="n num ${available ? 'money' : 'strategy-na'}">${available ? formatGBP(opt.weekly) : '—'}${!isWin && pillHtml ? `<div>${pillHtml}</div>` : ''}</td></tr>`;
     })
     .join('');
 
@@ -927,25 +979,8 @@ function renderCalculator() {
       const isWin = res.winner && res.winner.id === opt.id;
       const available = opt.weekly != null;
       const diffVsWin = available && res.winner && !isWin ? opt.weekly - res.winner.weekly : 0;
-      return `
-        <div class="strategy-card ${rowClass(opt, isWin)}" ${expandAttrs(opt, 'button')}>
-          <div class="strategy-card-top">
-            <div class="strategy-name">
-              <span>${strategyLabel(opt.label)}</span>
-              ${chevron(opt)}
-              ${isWin ? '<span class="pill pos">Cheapest</span>' : ''}
-            </div>
-            <div class="strategy-card-price">
-              <span class="wk">${available ? formatGBP(opt.weekly) : '—'}</span>
-              ${available && res.days > 1 ? `<span class="day">${formatGBP(opt.daily)}/day</span>` : ''}
-              ${!isWin && diffVsWin > 0 ? `<span class="strategy-delta">+${formatGBP(diffVsWin)}</span>` : ''}
-            </div>
-          </div>
-          <div class="${available ? 'strategy-ticket' : 'strategy-na'}" style="margin-top:4px;">${escapeHtml(opt.ticket)}</div>
-          ${opt.route ? `<div class="strategy-route">${escapeHtml(opt.route)} · ${escapeHtml(opt.operator)}</div>` : ''}
-          ${opt.notes ? `<div class="strategy-note">${escapeHtml(opt.notes)}</div>` : ''}
-        </div>
-      `;
+      const fulfilPill = fulfilPillHtml(opt);
+      return `<div class="strategy-card ${rowClass(opt, isWin)}" ${expandAttrs(opt, 'button')}><div class="strategy-card-top"><div class="strategy-name"><span>${strategyLabel(opt.label)}</span>${chevron(opt)}${isWin ? '<span class="pill pos">Cheapest</span>' : ''}${fulfilPill}</div><div class="strategy-card-price"><span class="wk">${available ? formatGBP(opt.weekly) : '—'}</span>${available && res.days > 1 ? `<span class="day">${formatGBP(opt.daily)}/day</span>` : ''}${!isWin && diffVsWin > 0 ? `<span class="strategy-delta">+${formatGBP(diffVsWin)}</span>` : ''}</div></div><div class="${available ? 'strategy-ticket' : 'strategy-na'}" style="margin-top:4px;">${escapeHtml(opt.ticket)}</div>${opt.route ? `<div class="strategy-route">${escapeHtml(opt.route)} · ${escapeHtml(opt.operator)}</div>` : ''}${opt.notes ? `<div class="strategy-note">${escapeHtml(opt.notes)}</div>` : ''}</div>`;
     })
     .join('');
 
@@ -966,7 +1001,7 @@ function renderCalculator() {
           : '';
       seasonEl.innerHTML = `
         <div class="season-callout-head">
-          <div class="season-callout-title">Season &amp; Flexi Season (${escapeHtml(sc.crs)} · ${escapeHtml(sc.operator)})</div>
+          <div class="season-callout-title"><span class="pill accent">Season option</span> Season &amp; Flexi Season (${escapeHtml(sc.crs)} · ${escapeHtml(sc.operator)})</div>
           ${badgeHtml}
         </div>
         <div class="season-callout-grid">
@@ -998,7 +1033,7 @@ function renderCalculator() {
       const dayUnit = rb.tripsToPayBack === 1 ? 'day' : 'days';
       rcBreakEl.innerHTML = `
         <div class="railcard-breakeven-copy">
-          <div class="railcard-breakeven-title">${escapeHtml(rb.railcard)} breaks even in ${rb.tripsToPayBack} ${dayUnit}</div>
+          <div class="railcard-breakeven-title"><span class="pill pos">Railcard payback</span> ${escapeHtml(rb.railcard)} breaks even in ${rb.tripsToPayBack} ${dayUnit}</div>
           <div class="railcard-breakeven-sub">Saves <span class="num">${formatGBP(rb.savingPerDay)}</span>/day (<span class="num">${formatGBP(rb.savingPerWeek)}</span> for ${escapeHtml(res.input.daysLabel)}) vs Adult (<span class="num">${formatGBP(rb.baselineWeekly)}</span>). Annual card cost <span class="num">${formatGBP(rb.annualCost)}</span>.</div>
         </div>
         <div class="railcard-breakeven-stat num">${rb.tripsToPayBack} ${dayUnit}</div>
@@ -1159,8 +1194,9 @@ function renderFaresDb() {
   let rows = res.pricedFares.filter((f) => {
     if (state.faresFilter.route !== 'ALL' && f.route !== state.faresFilter.route) return false;
     if (state.faresFilter.window !== 'ALL' && f.travelWindow !== state.faresFilter.window) return false;
+    if (state.faresFilter.format !== 'ALL' && f.ticketFulfilment !== state.faresFilter.format) return false;
     if (q) {
-      const hay = `${f.route} ${f.origin} ${f.destination} ${f.ticketType} ${f.operator} ${f.validityCode} ${f.notes}`.toLowerCase();
+      const hay = `${f.route} ${f.origin} ${f.destination} ${f.ticketType} ${f.operator} ${f.validityCode} ${f.ticketFulfilment} ${f.notes}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -1197,11 +1233,17 @@ function renderFaresDb() {
           )}/" target="_blank" rel="noopener noreferrer">${escapeHtml(f.validityCode)}</a>`
         : '<span class="strategy-na">—</span>';
       const tcBadge = f.includesTravelcard ? ' <span class="pill">Z1–6</span>' : '';
+      const fmtBadge =
+        f.ticketFulfilment === 'eticket'
+          ? ' <span class="pill pos">E-ticket</span>'
+          : f.ticketFulfilment === 'paper'
+            ? ' <span class="pill warn">Paper only</span>'
+            : ' <span class="pill">PAYG</span>';
       return `
         <tr>
           <td><span class="crs-tag">${escapeHtml(f.route)}</span></td>
           <td>
-            <div style="font-weight:500;">${escapeHtml(f.origin)} → ${escapeHtml(f.destination)}${tcBadge}</div>
+            <div style="font-weight:500;">${escapeHtml(f.origin)} → ${escapeHtml(f.destination)}${tcBadge}${fmtBadge}</div>
             <div class="strategy-route">${escapeHtml(f.ticketType)}</div>
           </td>
           <td style="white-space:nowrap; color:var(--muted);">${escapeHtml(f.operator)}</td>
@@ -1246,8 +1288,8 @@ function renderStations() {
       labels,
       values,
       highlight: maxIdx,
-      colour: tok('--chart-1', '#1f5f7a'),
-      mutedColour: tok('--chart-muted', '#c2b8a5'),
+      colour: tok('--chart-1', '#1463c9'),
+      mutedColour: tok('--chart-muted', '#cbd5e1'),
       height: 190,
       format: (v) => `£${Number(v).toFixed(2)}`,
       tickFormat: (v) => `£${v}`,
@@ -1256,7 +1298,7 @@ function renderStations() {
           at: maxIdx,
           label: `Max cap ${chartStations[maxIdx].crs}: £${maxCap.toFixed(2)}`,
           short: `£${maxCap.toFixed(0)}`,
-          colour: tok('--chart-1', '#1f5f7a'),
+          colour: tok('--chart-1', '#1463c9'),
         },
       ],
     });
@@ -1297,20 +1339,7 @@ function renderZonesLookup() {
     const buckets = getZoneChartCounts();
     const labels = buckets.map((b) => b.label);
     const values = buckets.map((b) => b.count);
-    const hiIdx =
-      zoneGroup === '1'
-        ? 0
-        : zoneGroup === '2'
-          ? 1
-          : zoneGroup === '2/3'
-            ? 2
-            : zoneGroup === '3'
-              ? 3
-              : zoneGroup === '4-6'
-                ? [4, 5, 6]
-                : zoneGroup === '7+'
-                  ? 7
-                  : [0, 1, 2, 3, 4, 5, 6];
+    const hiIdx = { 1: 0, 2: 1, '2/3': 2, 3: 3, '4-6': [4, 5, 6], '7+': 7 }[zoneGroup] ?? [0, 1, 2, 3, 4, 5, 6];
 
     const bucketToGroup = ['1', '2', '2/3', '3', '4-6', '4-6', '4-6', '7+'];
 
@@ -1318,8 +1347,8 @@ function renderZonesLookup() {
       labels,
       values,
       highlight: hiIdx,
-      colour: tok('--chart-1', '#1f5f7a'),
-      mutedColour: tok('--chart-muted', '#c2b8a5'),
+      colour: tok('--chart-1', '#1463c9'),
+      mutedColour: tok('--chart-muted', '#cbd5e1'),
       height: 170,
       xAt: labels.map((_, i) => i),
       format: (v) => `${v} stations`,
@@ -1365,28 +1394,15 @@ function renderZonesLookup() {
       const calcTarget = nrSelectable ? `NR:${s.name}` : mapped ? mapped.calcStation : null;
       const zoneLabel = /tram|outside/i.test(s.zone) ? s.zone : `TfL Zone ${s.zone}`;
       const pillClass = calcTarget ? 'pill pos' : 'pill';
+      const tflNameAttr = calcTarget && cleanTflName(calcTarget, s.name) ? ` data-use-name="${escapeHtml(s.name)}"` : '';
       const actionHtml = calcTarget
         ? `<div class="zone-use-group">
-            <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}" data-use-target="from" aria-label="Set ${escapeHtml(s.name)} as From station">From</button>
-            <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}" data-use-target="to" aria-label="Set ${escapeHtml(s.name)} as To station">To</button>
+            <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}"${tflNameAttr} data-use-target="from" aria-label="Set ${escapeHtml(s.name)} as From station">From</button>
+            <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}"${tflNameAttr} data-use-target="to" aria-label="Set ${escapeHtml(s.name)} as To station">To</button>
           </div>`
         : `<span class="strategy-na" title="Calculator covers TfL Zones 1–6, WCML, ECML, MML, BML, SWML, PDL and WRL">Zone ${escapeHtml(s.zone)}</span>`;
 
-      return `
-        <tr>
-          <td>
-            <div style="font-weight:500;">${escapeHtml(s.name)}</div>
-            ${s.postcode ? `<div style="margin-top:2px;"><span class="crs-tag">${escapeHtml(s.postcode)}</span></div>` : ''}
-          </td>
-          <td><span class="${pillClass}">${escapeHtml(zoneLabel)}</span></td>
-          <td style="font-size:13px; color:var(--muted);">${s.linesText ? escapeHtml(s.linesText) : '—'}</td>
-          <td style="font-size:13px;">
-            <div class="num">${escapeHtml(tariff.summary)}</div>
-            <div class="strategy-route num">${escapeHtml(tariff.cap)}</div>
-          </td>
-          <td class="n">${actionHtml}</td>
-        </tr>
-      `;
+      return `<tr><td><div style="font-weight:500;">${escapeHtml(s.name)}</div>${s.postcode ? `<div style="margin-top:2px;"><span class="crs-tag">${escapeHtml(s.postcode)}</span></div>` : ''}</td><td><span class="${pillClass}">${escapeHtml(zoneLabel)}</span></td><td style="font-size:13px; color:var(--muted);">${s.linesText ? escapeHtml(s.linesText) : '—'}</td><td style="font-size:13px;"><div class="num">${escapeHtml(tariff.summary)}</div><div class="strategy-route num">${escapeHtml(tariff.cap)}</div></td><td class="n">${actionHtml}</td></tr>`;
     })
     .join('');
 }
@@ -1457,17 +1473,8 @@ function renderStationSearchResults(which) {
         firstSelectable = false;
         activeOptionId = optId;
       }
-      return `
-        <button type="button" id="${optId}" role="option" aria-selected="${String(isActive)}" class="quick-zone-item${
-          isActive ? ' is-active' : ''
-        }" ${m.calcStation ? `data-pick-station="${escapeHtml(m.calcStation)}"` : 'disabled aria-disabled="true"'}>
-          <span>
-            <span class="quick-zone-name">${escapeHtml(m.name)}</span>
-            <span class="quick-zone-meta">${escapeHtml(m.meta)}</span>
-          </span>
-          <span class="pill ${m.badgeTone}">${escapeHtml(m.badge)}</span>
-        </button>
-      `;
+      const tflNameAttr = m.calcStation && cleanTflName(m.calcStation, m.name) ? ` data-pick-tfl-name="${escapeHtml(m.name)}"` : '';
+      return `<button type="button" id="${optId}" role="option" aria-selected="${String(isActive)}" class="quick-zone-item${isActive ? ' is-active' : ''}" ${m.calcStation ? `data-pick-station="${escapeHtml(m.calcStation)}"${tflNameAttr}` : 'disabled aria-disabled="true"'}><span><span class="quick-zone-name">${escapeHtml(m.name)}</span><span class="quick-zone-meta">${escapeHtml(m.meta)}</span></span><span class="pill ${m.badgeTone}">${escapeHtml(m.badge)}</span></button>`;
     })
     .join('');
 
@@ -1475,8 +1482,9 @@ function renderStationSearchResults(which) {
   else searchEl.removeAttribute('aria-activedescendant');
 }
 
-function applyStationSearchPick(which, stationName) {
+function applyStationSearchPick(which, stationName, tflName = null) {
   state.input[which] = stationName;
+  state.input[which === 'from' ? 'fromTflName' : 'toTflName'] = cleanTflName(stationName, tflName);
   setStationSearchMode(which, false, true);
   renderCalculator();
 }
@@ -1513,56 +1521,27 @@ async function loadAndRenderZonesView() {
 
 // ---------- Fare anomalies (precomputed by scripts/build-anomalies.mjs, loaded on demand) ----------
 let anomaliesData = null;
+let buildAnomaliesHtml = null;
 async function renderAnomalies() {
   const tbody = $('anomalies-tbody');
-  if (!anomaliesData) {
+  if (!anomaliesData || !buildAnomaliesHtml) {
     try {
-      anomaliesData = (await import('./anomalies-data.js?v=2')).FARE_ANOMALIES;
+      const [dMod, vMod] = await Promise.all([
+        import('./anomalies-data.js?v=3'),
+        import('./anomalies.js?v=3'),
+      ]);
+      anomaliesData = dMod.FARE_ANOMALIES;
+      buildAnomaliesHtml = vMod.buildAnomaliesTablesHtml;
     } catch {
       tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">Could not load fare anomalies. Please try again.</div></td></tr>';
       return;
     }
   }
-  const { meta, anomalies } = anomaliesData;
-  $('anomalies-meta').textContent = `Adult · no Railcard · ${meta.evaluations.toLocaleString('en-GB')} journeys checked`;
-  const fare = (o) => `<span class="num">${formatGBP(o.daily)}</span>`;
-  tbody.innerHTML = anomalies
-    .map((a, idx) => {
-      const also = a.alsoFrom.length
-        ? `<div class="anomaly-also">Also from ${a.alsoFrom.map((x) => `${escapeHtml(x.station)} ${formatGBP(x.saving)}`).join(' · ')}</div>`
-        : '';
-      return `
-      <tr>
-        <td class="n"><span class="anomaly-rank">${a.rank}</span></td>
-        <td>
-          <div class="anomaly-journey">${escapeHtml(a.from)} → ${escapeHtml(a.to)}</div>
-          <div class="strategy-route">${escapeHtml(a.routeLabel)} · ${escapeHtml(a.travelWindow)} · ${escapeHtml(a.journeyType)}</div>
-          <span class="pill">${escapeHtml(a.kindLabel)}</span>
-        </td>
-        <td>${fare(a.direct)}<div class="strategy-route">${escapeHtml(a.direct.ticket)}${a.direct.operator ? ` · ${escapeHtml(a.direct.operator)}` : ''}</div></td>
-        <td>${fare(a.best)}<div class="strategy-route">${escapeHtml(a.best.ticket)}${a.best.route ? ` · ${escapeHtml(a.best.route)}` : ''}</div>${also}</td>
-        <td class="n money"><strong class="num">${formatGBP(a.saving)}</strong><div class="strategy-route">${a.pct.toFixed(0)}% less</div></td>
-        <td><button type="button" class="btn compact" data-anomaly-idx="${idx}" aria-label="Open ${escapeHtml(a.from)} to ${escapeHtml(a.to)} in the fare calculator">Open in calculator</button></td>
-      </tr>`;
-    })
-    .join('');
-
-  const gaps = anomaliesData.routeGaps || [];
-  $('route-gaps-tbody').innerHTML = gaps
-    .map(
-      (g) => `
-      <tr>
-        <td class="n"><span class="anomaly-rank">${g.rank}</span></td>
-        <td>
-          <div class="anomaly-journey">${escapeHtml(g.station)} → London</div>
-          <div class="strategy-route">${escapeHtml(g.routeLabel)} · ${escapeHtml(g.ticketType)} · ${escapeHtml(g.travelWindow)}</div>
-        </td>
-        <td><span class="num">${formatGBP(g.dear.fare)}</span><div class="strategy-route">${escapeHtml(g.dear.operator)} · to ${escapeHtml(g.dear.destination)}</div></td>
-        <td><span class="num">${formatGBP(g.cheap.fare)}</span><div class="strategy-route">${escapeHtml(g.cheap.operator)} · to ${escapeHtml(g.cheap.destination)}</div></td>
-        <td class="n money"><strong class="num">${formatGBP(g.gap)}</strong><div class="strategy-route">${g.pct.toFixed(0)}% less</div></td>
-      </tr>`
-    )
-    .join('');
+  const { metaText, anomaliesHtml, zonalHtml, gapsHtml } = buildAnomaliesHtml(anomaliesData, { escapeHtml, formatGBP });
+  $('anomalies-meta').textContent = metaText;
+  tbody.innerHTML = anomaliesHtml;
+  $('zonal-payg-tbody').innerHTML = zonalHtml;
+  $('route-gaps-tbody').innerHTML = gapsHtml;
 }
 
 function switchView(viewName, closeDrawer = true) {
@@ -1837,8 +1816,9 @@ function bindEvents() {
     if (starterBtn) {
       const preset = JOURNEY_PRESETS.find((p) => p.id === starterBtn.dataset.starterPreset);
       if (!preset) return;
-      state.input = { ...preset.input };
+      state.input = { ...preset.input, fromTflName: null, toTflName: null };
       switchView('calculator');
+      setSearched(true);
       return;
     }
     const btn = e.target.closest('button[data-saved-route]');
@@ -1855,8 +1835,13 @@ function bindEvents() {
         // Continue with available station data
       }
     }
-    state.input = { ...saved.input };
+    state.input = {
+      ...saved.input,
+      fromTflName: cleanTflName(saved.input.from, saved.input.fromTflName),
+      toTflName: cleanTflName(saved.input.to, saved.input.toTflName),
+    };
     switchView('calculator');
+    setSearched(true);
   });
 
   $('calc-practical-note').addEventListener('click', (e) => {
@@ -1867,14 +1852,15 @@ function bindEvents() {
   });
 
   // Calculator inputs
-  $('in-from').addEventListener('change', (e) => {
-    state.input.from = e.target.value;
-    renderCalculator();
-  });
-  $('in-to').addEventListener('change', (e) => {
-    state.input.to = e.target.value;
-    renderCalculator();
-  });
+  for (const which of ['from', 'to']) {
+    $(`in-${which}`).addEventListener('change', (e) => {
+      state.input[which] = e.target.value;
+      if (!e.target.selectedOptions?.[0]?.dataset?.dynamicTfl) {
+        state.input[which === 'from' ? 'fromTflName' : 'toTflName'] = null;
+      }
+      renderCalculator();
+    });
+  }
   $('in-railcard').addEventListener('change', (e) => {
     state.input.railcard = e.target.value;
     renderCalculator();
@@ -1887,6 +1873,10 @@ function bindEvents() {
     state.input.londonZones = e.target.value;
     renderCalculator();
   });
+  const bindAdv = (id, fn) => { const el = $(id); if (el) el.addEventListener('change', (e) => { fn(e.target.value); renderCalculator(); }); };
+  bindAdv('in-format', (v) => { state.input.ticketFormat = v; });
+  bindAdv('in-short-start', (v) => { state.input.avoidShortStart = v === 'avoid'; });
+  bindAdv('in-step-free', (v) => { state.input.stepFree = v === 'step-free'; });
 
   const selectDaysBtn = (btn) => {
     if (state.input.daysLabel === btn.dataset.days) return;
@@ -1915,9 +1905,10 @@ function bindEvents() {
   $('btn-swap').addEventListener('click', () => {
     setStationSearchMode('from', false);
     setStationSearchMode('to', false);
-    const prevFrom = state.input.from;
-    state.input.from = state.input.to;
-    state.input.to = prevFrom;
+    [state.input.from, state.input.to] = [state.input.to, state.input.from];
+    const [fn, tn] = [state.input.toTflName, state.input.fromTflName];
+    state.input.fromTflName = cleanTflName(state.input.from, fn);
+    state.input.toTflName = cleanTflName(state.input.to, tn);
     renderCalculator();
   });
 
@@ -1963,14 +1954,14 @@ function bindEvents() {
       if (e.key === 'Enter' && items.length > 0) {
         e.preventDefault();
         const active = items.find((el) => el.classList.contains('is-active')) || items[0];
-        applyStationSearchPick(which, active.dataset.pickStation);
+        applyStationSearchPick(which, active.dataset.pickStation, active.dataset.pickTflName || null);
       }
     });
 
     $(`results-${which}`).addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-pick-station]');
       if (!btn) return;
-      applyStationSearchPick(which, btn.dataset.pickStation);
+      applyStationSearchPick(which, btn.dataset.pickStation, btn.dataset.pickTflName || null);
     });
   }
 
@@ -2012,6 +2003,7 @@ function bindEvents() {
       target = fromIsLondon && !toIsLondon ? 'to' : 'from';
     }
     state.input[target] = stnKey;
+    state.input[target === 'from' ? 'fromTflName' : 'toTflName'] = null;
     renderCalculator();
     announceStatus(`Set ${target === 'from' ? 'From' : 'To'} station to ${stn.name} (${stn.crs}). ${paygInfo}.`);
   };
@@ -2032,16 +2024,44 @@ function bindEvents() {
 
   $('btn-reset-inputs').addEventListener('click', () => {
     state.input = { ...DEFAULT_INPUT };
-    renderCalculator();
+    setStationSearchMode('from', false);
+    setStationSearchMode('to', false);
+    for (const id of ['strategies-panel', 'details-corridor-charts', 'details-rules-notes']) {
+      const el = $(id);
+      if (el) el.open = false;
+    }
+    history.replaceState(null, '', '#calculator');
+    setSearched(false);
+    syncInputsToDom();
+    requestAnimationFrame(() => {
+      syncSegmentedThumb($('in-days'));
+      syncSegmentedThumb($('in-type'));
+    });
   });
+
+  const btnSearchFares = $('btn-search-fares');
+  if (btnSearchFares) {
+    btnSearchFares.addEventListener('click', () => {
+      setSearched(true);
+      announceStatus('Fare comparison updated.');
+    });
+  }
+
+  const mvJump = document.querySelector('.mv-jump');
+  if (mvJump) {
+    mvJump.addEventListener('click', () => {
+      const panel = $('strategies-panel');
+      if (panel) panel.open = true;
+    });
+  }
 
   $('calc-special-banner').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-switch-tube]');
     if (!btn) return;
-    const which = btn.dataset.switchWhich;
-    const calcZone = btn.dataset.switchTube;
+    const { switchWhich: which, switchTube: calcZone, switchTubeName: tubeName } = btn.dataset;
     if (which === 'from' || which === 'to') {
       state.input[which] = calcZone;
+      state.input[which === 'from' ? 'fromTflName' : 'toTflName'] = cleanTflName(calcZone, tubeName);
       setStationSearchMode(which, false);
       renderCalculator();
     }
@@ -2125,10 +2145,37 @@ function bindEvents() {
     syncSegmentedThumb($('chart-mode-toggle'));
   });
 
+  // Re-render corridor SVG, cost chart, and segmented thumb once progressive disclosure opens
+  const detailsCorridorCharts = $('details-corridor-charts');
+  if (detailsCorridorCharts) {
+    detailsCorridorCharts.addEventListener('toggle', () => {
+      if (!detailsCorridorCharts.open) return;
+      const res = lastCalcResult || evaluateJourney(state.input);
+      requestAnimationFrame(() => {
+        renderCorridor(res);
+        renderCalcChart(res);
+        syncSegmentedThumb($('chart-mode-toggle'));
+      });
+    });
+  }
+
+  // Resync sliding thumbs when mobile journey options disclosure opens
+  const calcOptionsDisclosure = $('calc-options-disclosure');
+  if (calcOptionsDisclosure) {
+    calcOptionsDisclosure.addEventListener('toggle', () => {
+      if (!calcOptionsDisclosure.open) return;
+      requestAnimationFrame(() => {
+        syncSegmentedThumb($('in-days'));
+        syncSegmentedThumb($('in-type'));
+      });
+    });
+  }
+
   // Benchmark controls
   $('btn-load-mkc-calc').addEventListener('click', () => {
-    state.input = { ...JOURNEY_PRESETS[1].input };
+    state.input = { ...JOURNEY_PRESETS[1].input, fromTflName: null, toTflName: null };
     switchView('calculator');
+    setSearched(true);
   });
 
   $('mkc-filter-boj').addEventListener('click', (e) => {
@@ -2173,6 +2220,12 @@ function bindEvents() {
     state.faresFilter.window = e.target.value;
     renderFaresDb();
   });
+  if ($('fares-format-filter')) {
+    $('fares-format-filter').addEventListener('change', (e) => {
+      state.faresFilter.format = e.target.value;
+      renderFaresDb();
+    });
+  }
   $('fares-rc-sync').addEventListener('change', (e) => {
     state.input.railcard = e.target.value;
     renderFaresDb();
@@ -2184,7 +2237,9 @@ function bindEvents() {
     state.faresFilter.route = 'ALL';
     state.faresFilter.window = 'ALL';
     $('fares-search').value = '';
+    state.faresFilter.format = 'ALL';
     $('fares-window-filter').value = 'ALL';
+    if ($('fares-format-filter')) $('fares-format-filter').value = 'ALL';
     $('fares-route-filter')
       .querySelectorAll('button')
       .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.route === 'ALL')));
@@ -2250,16 +2305,29 @@ function bindEvents() {
     const btn = e.target.closest('button[data-anomaly-idx]');
     const a = btn && anomaliesData?.anomalies[Number(btn.dataset.anomalyIdx)];
     if (!a) return;
-    state.input = { ...state.input, ...a.input };
+    state.input = { ...state.input, ...a.input, fromTflName: null, toTflName: null };
     switchView('calculator');
+    setSearched(true);
+  });
+
+  $('zonal-payg-tbody').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-zonal-idx]');
+    const z = btn && anomaliesData?.zonalBeatsPayg?.[Number(btn.dataset.zonalIdx)];
+    if (!z) return;
+    state.input = { ...state.input, ...z.input, fromTflName: null, toTflName: null };
+    switchView('calculator');
+    setSearched(true);
   });
 
   $('zones-tbody').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-use-calc]');
     if (!btn) return;
     const target = btn.dataset.useTarget === 'to' ? 'to' : 'from';
-    state.input[target] = btn.dataset.useCalc;
+    const calcVal = btn.dataset.useCalc;
+    state.input[target] = calcVal;
+    state.input[target === 'from' ? 'fromTflName' : 'toTflName'] = cleanTflName(calcVal, btn.dataset.useName);
     switchView('calculator');
+    setSearched(true);
   });
 
   // Hash navigation

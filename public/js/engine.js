@@ -7,8 +7,9 @@ import {
   SEASON_FARE_BY_STATION,
   ROUTE_META,
   THAMESLINK_CORE_NR,
+  TERMINUS_ACCESSIBILITY,
   stationRoutes,
-} from './data.js?v=5';
+} from './data.js?v=6';
 import { resolveStation, mapZoneToCalcZone } from './tfl-lookup.js?v=5';
 
 export function isYouthRailcard(railcard) {
@@ -206,6 +207,13 @@ export function calcLondonAddon({ londonZones, lowOrder, railcard, travelWindow 
     if (isOysterOffPeak) return 4.0;
     return travelWindow === 'Weekday Peak' ? 6.2 : 6.0;
   }
+  if (londonZones === 'Zone 1-2 only') {
+    const z12 = STATION_BY_NAME.get('TfL Zone 2');
+    if (isOysterOffPeak) return z12?.paygYouthOffPeakDailyCap ?? 5.9;
+    return travelWindow === 'Weekday Peak'
+      ? (z12?.paygDailyPeakCap ?? 8.9)
+      : (z12?.paygDailyOffPeakCap ?? 8.9);
+  }
   // Heavy (3+ trips / Daily Cap)
   return isOysterOffPeak ? 5.9 : 8.9;
 }
@@ -344,6 +352,12 @@ export function evaluateJourney(input, opts = {}) {
     railcard: input.railcard,
     travelWindow: input.travelWindow,
   });
+  const addonTag =
+    londonAddon > 0
+      ? input.londonZones === 'Zone 1-2 only'
+        ? ` + TfL Z1–2 cap (£${londonAddon.toFixed(2)})`
+        : ` + PAYG London (£${londonAddon.toFixed(2)})`
+      : '';
 
   // For intra-London CROSS↔CROSS, pick the outer-most zone for TfL tariff & cap
   const effectiveCrossStation = bothCross
@@ -361,6 +375,7 @@ export function evaluateJourney(input, opts = {}) {
   const isZone = lowOrder === 0;
   const isPureTube = bothCross || (isZone && highOrder === 1);
   // TfL Zone 2 and TfL Zone 2/3 share the exact Zones 1-2 cross-London fare rows in Fares_DB;
+  // Zones 1-2 Tube/DLR (NLC 0790, stored with origin 'TfL Zone 2') covers Zone 1, Zone 2 and Zone 2/3 boundary stations.
   // NR:Putney also matches those verified TfL Zone 2/3 +VIA LONDON paper rows.
   const crossMatchesFareOrigin = (fare) => {
     if (!crossStation) return true;
@@ -369,7 +384,9 @@ export function evaluateJourney(input, opts = {}) {
     }
     return (
       fare.origin === crossStation.name ||
-      (crossStation.name === 'TfL Zone 2' && fare.origin === 'TfL Zone 2/3')
+      (crossStation.name === 'TfL Zone 2' && fare.origin === 'TfL Zone 2/3') ||
+      (fare.origin === 'TfL Zone 2' &&
+        (crossStation.name === 'TfL Zone 1' || crossStation.name === 'TfL Zone 2/3'))
     );
   };
 
@@ -418,6 +435,11 @@ export function evaluateJourney(input, opts = {}) {
     fare: null,
   };
 
+  const ticketFormat = input.ticketFormat || (input.digitalOnly ? 'digital' : 'all');
+  const digitalOnly = ticketFormat === 'digital';
+  const avoidShortStart = Boolean(input.avoidShortStart);
+  const stepFree = Boolean(input.stepFree);
+
   if (route !== 'MISMATCH' && !sameStation && !isPureTube) {
     const candidates1 = pricedFares
       .filter(
@@ -428,7 +450,7 @@ export function evaluateJourney(input, opts = {}) {
             : f.lowOrder === lowOrder && f.highOrder === highOrder && londonEndOk(f)) &&
           (lowOrder > 0 || crossMatchesFareOrigin(f)) &&
           !f.includesTravelcard &&
-          (f.operator !== 'PAYG' || lowOrder > 0) &&
+          (f.operator !== 'PAYG' || (lowOrder > 0 && ticketFormat !== 'paper' && ticketFormat !== 'eticket')) &&
           windowMatches(f.travelWindow, input.travelWindow) &&
           (f.operator !== 'Fast TOC Only' || bothFastToc)
       )
@@ -439,7 +461,7 @@ export function evaluateJourney(input, opts = {}) {
       const daily = round2(best.effectivePrice + londonAddon);
       opt1 = {
         ...opt1,
-        ticket: best.ticketType + (londonAddon > 0 ? ` + PAYG London (£${londonAddon.toFixed(2)})` : ''),
+        ticket: best.ticketType + addonTag,
         route: `${crossStation ? crossStation.name : best.origin} - ${best.destination}`,
         operator: best.operator,
         daily,
@@ -471,6 +493,7 @@ export function evaluateJourney(input, opts = {}) {
     fare: null,
   };
 
+  let railOnlyClampedFare = null;
   if (route !== 'MISMATCH' && !sameStation && !isPureTube && !isThroughTl) {
     if (isZone) {
       const candidates2 = pricedFares
@@ -478,7 +501,7 @@ export function evaluateJourney(input, opts = {}) {
           (f) =>
             f.route === route &&
             f.lowOrder === 1 &&
-            f.highOrder >= highOrder &&
+            (avoidShortStart ? f.highOrder === highOrder : f.highOrder >= highOrder) &&
             f.bojOutward &&
             f.bojReturn &&
             f.operator !== 'PAYG' &&
@@ -488,25 +511,63 @@ export function evaluateJourney(input, opts = {}) {
         )
         .sort((a, b) => a.effectivePrice - b.effectivePrice);
 
-      if (candidates2.length > 0) {
-        const best = candidates2[0];
-        const daily = round2(zonePayg + best.effectivePrice);
+      const candidates2Short =
+        avoidShortStart || ticketFormat === 'digital' || ticketFormat === 'eticket'
+          ? []
+          : pricedFares
+            .filter(
+              (f) =>
+                f.route === route &&
+                f.lowOrder === 0 &&
+                f.highOrder > highOrder &&
+                crossMatchesFareOrigin(f) &&
+                f.bojOutward &&
+                f.bojReturn &&
+                f.operator !== 'PAYG' &&
+                !f.includesTravelcard &&
+                windowMatches(f.travelWindow, input.travelWindow) &&
+                (f.operator !== 'Fast TOC Only' || bothFastToc)
+            )
+            .sort((a, b) => a.effectivePrice - b.effectivePrice);
+
+      const bestSplit = candidates2[0] || null;
+      if (bestSplit?.clamped) railOnlyClampedFare = bestSplit;
+      const splitDaily = bestSplit ? round2(zonePayg + bestSplit.effectivePrice) : null;
+      const bestShort = candidates2Short[0] || null;
+      const shortDaily = bestShort ? round2(bestShort.effectivePrice) : null;
+
+      if (bestShort && (splitDaily == null || shortDaily < splitDaily)) {
+        opt2 = {
+          ...opt2,
+          label: '2. Start / Finish Short',
+          shortLabel: 'Start / Finish Short',
+          ticket: bestShort.ticketType,
+          route: `${crossStation.name} - ${bestShort.destination}`,
+          operator: bestShort.operator,
+          daily: shortDaily,
+          weekly: round2(shortDaily * days),
+          notes: `Start/finish short via ${bestShort.destination} • ${formatNote(bestShort)}`,
+          fare: bestShort,
+        };
+      } else if (bestSplit) {
         const isMixedNr = Boolean(crossStation.isNr && !crossStation.isTflRail);
         opt2 = {
           ...opt2,
-          ticket: `${crossStation.name} PAYG (£${zonePayg.toFixed(2)}) + ${best.ticketType}`,
+          ticket: `${crossStation.name} PAYG (£${zonePayg.toFixed(2)}) + ${bestSplit.ticketType}`,
           route: `${crossStation.crs}–${
             route === 'BML' || route === 'MML'
-              ? STATION_BY_NAME.get(fareLondonName(best))?.crs || routeMeta.terminusCrs
+              ? STATION_BY_NAME.get(fareLondonName(bestSplit))?.crs || routeMeta.terminusCrs
               : routeMeta?.terminusCrs || 'EUS'
-          } + ${best.origin} - ${best.destination}`,
-          operator: `${isMixedNr ? 'NR+Tube PAYG' : 'TfL PAYG'} + ${best.operator}`,
-          daily,
-          weekly: round2(daily * days),
-          notes: `Split via ${crossStation.name} ${isMixedNr ? 'NR+Tube mixed-mode' : 'Tube'} + ${formatNote(best)}`,
-          fare: best,
+          } + ${bestSplit.origin} - ${bestSplit.destination}`,
+          operator: `${isMixedNr ? 'NR+Tube PAYG' : 'TfL PAYG'} + ${bestSplit.operator}`,
+          daily: splitDaily,
+          weekly: round2(splitDaily * days),
+          notes: `Split via ${crossStation.name} ${isMixedNr ? 'NR+Tube mixed-mode' : 'Tube'} + ${formatNote(bestSplit)}`,
+          fare: bestSplit,
         };
       }
+    } else if (avoidShortStart) {
+      opt2 = { ...opt2, ticket: 'Disabled (direct tickets only)' };
     } else {
       const candidates2 = pricedFares
         .filter(
@@ -531,7 +592,7 @@ export function evaluateJourney(input, opts = {}) {
         const daily = round2(best.effectivePrice + londonAddon);
         opt2 = {
           ...opt2,
-          ticket: best.ticketType + (londonAddon > 0 ? ` + PAYG London (£${londonAddon.toFixed(2)})` : ''),
+          ticket: best.ticketType + addonTag,
           route: `${best.origin} - ${best.destination}`,
           operator: best.operator,
           daily,
@@ -759,11 +820,61 @@ export function evaluateJourney(input, opts = {}) {
   }
 
   const options = [opt1, opt2, opt3, opt4];
+  const startsAtLu = fromStn.order === 0 && !fromStn.isNr && !isPureTube;
+  const endsAtLu = toStn.order === 0 && !toStn.isNr && !isPureTube;
+
+  // London Underground barriers do not accept National Rail e-tickets, and LU-only stations
+  // cannot sell or ToD-print National Rail cross-London / Travelcard paper tickets.
+  for (const opt of options) {
+    const requiresPaper =
+      opt.weekly != null &&
+      (opt.id === 'travelcard' ||
+        (opt.id !== 'contactless' && Boolean(opt.fare && (opt.fare.lowOrder === 0 || opt.fare.includesTravelcard))));
+    const luOriginBlocked = Boolean(requiresPaper && startsAtLu);
+    const eticketAllowed =
+      opt.weekly != null && opt.id !== 'contactless' && !requiresPaper && Boolean(opt.fare?.eticketAllowed);
+    const paperAllowed = opt.weekly != null && opt.id !== 'contactless';
+    const formatExcluded =
+      opt.weekly != null &&
+      ((ticketFormat === 'digital' && requiresPaper) ||
+        (ticketFormat === 'eticket' && !eticketAllowed) ||
+        (ticketFormat === 'paper' && !paperAllowed));
+    opt.requiresPaper = requiresPaper;
+    opt.luOriginBlocked = luOriginBlocked;
+    opt.eticketAllowed = eticketAllowed;
+    opt.digitalExcluded = formatExcluded;
+    opt.formatExcluded = formatExcluded;
+    opt.excludedLabel =
+      !formatExcluded
+        ? ''
+        : ticketFormat === 'eticket'
+          ? 'Skipped (not e-ticket)'
+          : ticketFormat === 'paper'
+            ? 'Skipped (PAYG only)'
+            : 'Skipped (paper only)';
+    opt.fulfilment = luOriginBlocked ? 'paper-precollect' : requiresPaper ? 'paper-ok' : 'digital';
+    opt.fulfilmentLabel = luOriginBlocked
+      ? 'Paper only · collect at NR first'
+      : requiresPaper
+        ? 'Paper ticket only (no LU e-ticket)'
+        : opt.id === 'contactless'
+          ? 'Tap & go'
+          : isZone && opt.id === 'split'
+            ? 'Tap + e-ticket'
+            : eticketAllowed
+              ? 'E-ticket / paper'
+              : '';
+  }
+
   const validOptions = options.filter((o) => o.weekly != null);
+  const digitalOptions = validOptions.filter((o) => !o.requiresPaper);
+  const formatEligible = validOptions.filter((o) => !o.formatExcluded);
+  const eligibleOptions = formatEligible.length > 0 ? formatEligible : validOptions;
 
   // ---------- Winner & Verdict ----------
   const walkingEgg = checkWalkingEasterEgg(fromStn.name, toStn.name);
   let winner = null;
+  let digitalAlternative = null;
   let savingsVsDirect = null;
   let verdict = '';
   let practicalNote = '';
@@ -781,9 +892,15 @@ export function evaluateJourney(input, opts = {}) {
     verdict = 'No fares in database for this station pair.';
     practicalNote = 'Use the BR Fares verification link to inspect live National Rail fares for this exact pair.';
   } else {
-    // Match Google Sheets MATCH(MIN(G14:G17), G14:G17, 0) — first minimum wins ties
-    const minWeekly = Math.min(...validOptions.map((o) => o.weekly));
-    winner = options.find((o) => o.weekly === minWeekly) || null;
+    // Match Google Sheets MATCH(MIN(G14:G17), G14:G17, 0), except prefer a usable digital option on exact price ties
+    // when starting from a London Underground station that cannot print National Rail paper tickets.
+    const minWeekly = Math.min(...eligibleOptions.map((o) => o.weekly));
+    const tied = eligibleOptions.filter((o) => o.weekly === minWeekly);
+    winner = tied.find((o) => !o.luOriginBlocked) || tied[0] || null;
+    if (digitalOptions.length > 0) {
+      const minDigital = Math.min(...digitalOptions.map((o) => o.weekly));
+      digitalAlternative = digitalOptions.find((o) => o.weekly === minDigital) || null;
+    }
     if (opt1.weekly != null && winner.weekly < opt1.weekly) {
       savingsVsDirect = round2(opt1.weekly - winner.weekly);
     } else {
@@ -793,7 +910,16 @@ export function evaluateJourney(input, opts = {}) {
     const periodText = days > 1 ? ` total for ${input.daysLabel}` : '';
     const saveText =
       savingsVsDirect > 0 ? ` (saves £${savingsVsDirect.toFixed(2)} vs Direct)` : ' (cheapest option)';
-    verdict = `${winner.label} wins — £${winner.weekly.toFixed(2)}${periodText}${saveText}`;
+    const formatTag =
+      ticketFormat === 'eticket'
+        ? ' · e-ticket only'
+        : ticketFormat === 'paper'
+          ? ' · paper ticket only'
+          : ticketFormat === 'digital'
+            ? ' · digital/PAYG only'
+            : '';
+    const digitalSuffix = validOptions.some((o) => o.formatExcluded) ? formatTag : '';
+    verdict = `${winner.label} wins — £${winner.weekly.toFixed(2)}${periodText}${saveText}${digitalSuffix}`;
 
     // Practical note matching Calculator!C20 with dynamic London Zone guidance
     if (isPureTube) {
@@ -816,17 +942,31 @@ export function evaluateJourney(input, opts = {}) {
           ? 'TfL & NR PAYG'
           : 'NR+Tube mixed-mode PAYG'
         : 'Tube PAYG';
-      practicalNote = `${crossStation.name} tip: ${modeLabel} to ${
-        route === 'WCML' || route === 'ECML' ? 'Euston/KGX' : routeMeta?.defaultTerminal || 'the London terminal'
-      } is £${crossStation.tubeOffPeakSingle.toFixed(
-        2
-      )} off-peak / £${crossStation.tubePeakSingle.toFixed(
-        2
-      )} peak (£${crossStation.tubeYouthOffPeakSingle.toFixed(
-        2
-      )} with 16–25 or 26–30 Oyster). For Return trips, a Zones 1–6 Day Travelcard from HML/WGC also covers ${
-        crossStation.name
-      }.`;
+      if (winner.id === 'direct' && winner.fare?.origin === 'TfL Zone 2') {
+        const clampedUpgrade =
+          railOnlyClampedFare && railOnlyClampedFare.effectivePrice != null
+            ? ` Because the rail-only fare is clamped to the £${railOnlyClampedFare.effectivePrice.toFixed(
+                2
+              )} Railcard minimum, upgrading to Zones 1–2 Tube/DLR costs only £${round2(
+                winner.daily - railOnlyClampedFare.effectivePrice
+              ).toFixed(2)} extra for both Tube/DLR legs (vs £${zonePayg.toFixed(2)} tapping).`
+            : '';
+        practicalNote = `Zones 1–2 Tube/DLR through-ticket (NLC 0790) wins: includes one single Underground/DLR journey in Zones 1–2 in each direction (not unlimited travel like a Travelcard or Contactless daily cap).${clampedUpgrade} ${crossStation.name} ${modeLabel} alone is £${crossStation.tubeOffPeakSingle.toFixed(
+          2
+        )} off-peak / £${crossStation.tubePeakSingle.toFixed(2)} peak each way.`;
+      } else {
+        practicalNote = `${crossStation.name} tip: ${modeLabel} to ${
+          route === 'WCML' || route === 'ECML' ? 'Euston/KGX' : routeMeta?.defaultTerminal || 'the London terminal'
+        } is £${crossStation.tubeOffPeakSingle.toFixed(
+          2
+        )} off-peak / £${crossStation.tubePeakSingle.toFixed(
+          2
+        )} peak (£${crossStation.tubeYouthOffPeakSingle.toFixed(
+          2
+        )} with 16–25 or 26–30 Oyster). For Return trips, a Zones 1–6 Day Travelcard from ${
+          outerStation.name
+        } also covers ${crossStation.name}.`;
+      }
     } else if (winner.id === 'contactless' && opt4.hitsWeeklyCap) {
       practicalNote =
         'Contactless Mon–Sun Weekly Capping wins. Use the exact same contactless card or device for every journey Monday to Sunday.';
@@ -845,10 +985,49 @@ export function evaluateJourney(input, opts = {}) {
       practicalNote =
         "Standard ticket and PAYG rules apply. Under NRCoT 16.2, starting or finishing short is permitted unless explicitly barred by the ticket's restriction code.";
     }
+    if (startsAtLu && winner?.luOriginBlocked) {
+      const altText =
+        digitalAlternative && digitalAlternative.id !== winner.id
+          ? ` On the day without pre-collecting paper tickets, use ${digitalAlternative.shortLabel} (${formatGBP(
+              digitalAlternative.weekly
+            )}).`
+          : '';
+      practicalNote = `Paper ticket warning: London Underground stations cannot sell or print National Rail tickets, and e-tickets are not accepted on the Tube. Collect this paper ticket at a National Rail station in advance.${altText} ${practicalNote}`;
+    } else if (endsAtLu && winner?.requiresPaper) {
+      practicalNote = `${practicalNote} Paper ticket required: London Underground gates do not accept e-tickets — buy or collect your paper ticket at ${fromStn.name} before boarding.`;
+    }
   }
 
   // ---------- Dynamic Rule Cards (Calculator rows 24–27 / Mobile rows 31–32) ----------
   const rules = [];
+  if (stepFree) {
+    const terminusInfo =
+      TERMINUS_ACCESSIBILITY[route] ||
+      'Check National Rail & TfL step-free maps before travel; wide accessible gatelines accept Contactless, Oyster and paper tickets.';
+    const dprTip =
+      input.railcard !== 'Disabled Persons Railcard'
+        ? ' Tip: a Disabled Persons Railcard (£20/yr) gives 1/3 off for you and a companion at all times with no minimum fare.'
+        : '';
+    rules.push({
+      code: 'Step-Free',
+      title: 'Step-free access & Passenger Assistance',
+      body: `${terminusInfo} Book National Rail Passenger Assistance via the app or 0800 022 3720 (up to 2 hours ahead); TfL Underground & Overground offer Turn Up and Go assistance at staffed stations.${dprTip}`,
+    });
+  }
+
+  if (startsAtLu && validOptions.some((o) => o.luOriginBlocked)) {
+    rules.push({
+      code: 'LU Paper Only',
+      title: 'No e-tickets or NR printing at Tube stations',
+      body: `London Underground barriers do not accept National Rail e-tickets, and Tube stations cannot sell or ToD-print National Rail cross-London (+VIA LONDON / Zones 1–2) tickets or Day Travelcards. Starting from ${fromStn.name} requires collecting paper tickets at a National Rail station in advance, or using Split PAYG + Rail e-ticket / Contactless PAYG on the day.`,
+    });
+  } else if (endsAtLu && winner?.requiresPaper) {
+    rules.push({
+      code: 'Paper Only',
+      title: 'Physical paper ticket needed for London Underground',
+      body: `London Underground gates cannot scan National Rail e-tickets. Cross-London (+VIA LONDON), Zones 1–2 Tube/DLR, and Day Travelcard tickets must be printed as magnetic-stripe paper tickets at ${fromStn.name} (or posted in advance).`,
+    });
+  }
   const shortStartWins =
     winner?.id === 'split' &&
     ((!isZone && (opt1.weekly == null || opt2.weekly < opt1.weekly)) ||
@@ -1160,6 +1339,13 @@ export function evaluateJourney(input, opts = {}) {
     singleLegNote,
     options,
     winner,
+    digitalAlternative,
+    startsAtLu,
+    endsAtLu,
+    ticketFormat,
+    digitalOnly,
+    avoidShortStart,
+    stepFree,
     savingsVsDirect,
     verdict,
     practicalNote,

@@ -1,4 +1,4 @@
-import { STATIONS, STATION_BY_NAME, NR_MIXED_TARIFFS } from './data.js?v=5';
+import { STATIONS, STATION_BY_NAME, NR_MIXED_TARIFFS } from './data.js?v=6';
 
 // Shared state across module specifier variants (e.g. ?v=5 vs bare specifier in Node tests)
 const TFL_STATE_KEY = Symbol.for('ticket-tapper.tflZonesState');
@@ -456,8 +456,10 @@ export function searchUnifiedStations(query = '', limit = 8) {
       } else {
         const zoneLabel = /tram|outside/i.test(s.zone) ? s.zone : `TfL Zone ${s.zone}`;
         const detailParts = [s.linesText, s.postcode].filter(Boolean);
-        if (mapped && mapped.kind === 'zone') detailParts.push(`Sets ${mapped.calcStation}`);
-        else if (!mapped) detailParts.push('Outside Z1–6');
+        if (mapped && mapped.kind === 'zone') {
+          detailParts.push(`Sets ${mapped.calcStation}`);
+          if (!s.isNr) detailParts.push('No NR ticket printing');
+        } else if (!mapped) detailParts.push('Outside Z1–6');
 
         results.push({
           name: s.name,
