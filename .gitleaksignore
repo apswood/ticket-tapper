@@ -1,0 +1,2 @@
+# Dummy RDM key used only by the mocked fetch in tests/worker.test.mjs (not a real credential)
+eb3f2eddbef3b75c30fcabe5bc4aa13cba3d1ec7:tests/worker.test.mjs:generic-api-key:84
