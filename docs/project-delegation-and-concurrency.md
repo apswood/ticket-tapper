@@ -190,9 +190,9 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 4.1 — Cross-Corridor Zonal Fares, Season Modelling & Tariff Tooling (3-way parallel)
 
-- [ ] **Stream A (`P3`):** `TICK-P04-01` (Expand Zones 1-2 Tube/DLR `NLC 0790` fares across WCML, ECML, BML, SWML, and WRL corridors)
-- [ ] **Stream A (`P3`):** `TICK-P04-02` (Model Monthly and Annual season equivalents alongside 7-Day/Flexi and add Advance fare guidance links)
-- [ ] **Stream B (`P3`):** `TICK-P04-03` (Build repeatable BR Fares/TfL tariff verification script and annual fare-round refresh runbook)
+- [x] **Stream A (`P3`):** `TICK-P04-01` (Expand Zones 1-2 Tube/DLR `NLC 0790` fares across WCML, ECML, BML, SWML, and WRL corridors)
+- [x] **Stream A (`P3`):** `TICK-P04-02` (Model Monthly and Annual season equivalents alongside 7-Day/Flexi and add Advance fare guidance links)
+- [x] **Stream B (`P3`):** `TICK-P04-03` (Build repeatable BR Fares/TfL tariff verification script and annual fare-round refresh runbook)
 
 ### Queue Batch 5 — Milestone M5: Next-Generation Corridors
 
