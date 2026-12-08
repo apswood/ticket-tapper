@@ -271,7 +271,7 @@ export const FARE_ANOMALIES = {
       "rank": 1,
       "kind": "start-short",
       "kindLabel": "Cheaper longer journey",
-      "from": "Harpenden",
+      "from": "Luton Airport Parkway",
       "to": "London Victoria",
       "route": "MML",
       "routeLabel": "MML",
@@ -280,8 +280,8 @@ export const FARE_ANOMALIES = {
       "direct": {
         "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
         "operator": "Any Permitted",
-        "route": "TfL Zone 1 - Harpenden",
-        "daily": 20.8
+        "route": "TfL Zone 1 - Luton Airport Parkway",
+        "daily": 21.7
       },
       "best": {
         "id": "split",
@@ -291,10 +291,10 @@ export const FARE_ANOMALIES = {
         "route": "TfL Zone 1 - Luton",
         "daily": 11.6
       },
-      "saving": 9.2,
-      "pct": 44.23,
+      "saving": 10.1,
+      "pct": 46.54,
       "input": {
-        "from": "Harpenden",
+        "from": "Luton Airport Parkway",
         "to": "London Victoria",
         "railcard": "None",
         "travelWindow": "Weekday Off-Peak",
@@ -304,12 +304,12 @@ export const FARE_ANOMALIES = {
       },
       "alsoFrom": [
         {
-          "station": "St Albans City",
-          "saving": 6.8
+          "station": "Harpenden",
+          "saving": 9.2
         },
         {
-          "station": "Luton Airport Parkway",
-          "saving": 3.6
+          "station": "St Albans City",
+          "saving": 6.8
         }
       ]
     },
