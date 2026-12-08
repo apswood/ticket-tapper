@@ -1751,3 +1751,164 @@ body.nfd-open {
     text-align: left;
   }
 }
+
+/* ==================== Dashboard Themes: Modern (UK dot-matrix) & Classic (Solari split-flap) ==================== */
+
+/* Modern: UK station dot-matrix board (black bezel, white headers, amber LED rows on banded glass) */
+.nfd[data-nfd-theme="modern"] {
+  --nfd-amber: #ffb000;
+  background: #050505;
+  color: #ffb000;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-board {
+  position: relative;
+  background: #0c0a08;
+  border: 2px solid #1b1b1b;
+  border-radius: 6px;
+  padding: 4px 0;
+}
+
+/* 3px radial dot-matrix LED mask */
+.nfd[data-nfd-theme="modern"] .nfd-board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle, transparent 0 1px, #000 1.4px) 0 0 / 3px 3px;
+  opacity: 0.45;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-colhead {
+  background: #050505;
+  color: #fff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px 0;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-row[data-dep] {
+  background: #1c160d;
+  border-bottom: none;
+  color: #ffb000;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-time,
+.nfd[data-nfd-theme="modern"] .nfd-dest,
+.nfd[data-nfd-theme="modern"] .nfd-plat,
+.nfd[data-nfd-theme="modern"] .nfd-arr {
+  color: #ffb000;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-arr small {
+  color: rgba(255, 176, 0, 0.72);
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-next {
+  background: #1c160d;
+  border-left: 6px solid #ffb000;
+  color: #ffb000;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-next-label,
+.nfd[data-nfd-theme="modern"] .nfd-next-time,
+.nfd[data-nfd-theme="modern"] .nfd-next-dest,
+.nfd[data-nfd-theme="modern"] .nfd-ticker {
+  color: #ffb000;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-next-meta {
+  color: rgba(255, 176, 0, 0.78);
+}
+
+/* Classic: Solari split-flap departure board */
+.nfd[data-nfd-theme="classic"] {
+  --nfd-amber: #ffb000;
+  background: #0d0f11;
+  color: #ffb000;
+}
+
+.nfd[data-nfd-theme="classic"] .nfd-board {
+  background: #101214;
+  border: 2px solid #23272c;
+  border-radius: 6px;
+}
+
+.nfd[data-nfd-theme="classic"] .nfd-colhead {
+  background: #16191d;
+  color: #e6e2d8;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.nfd[data-nfd-theme="classic"] .nfd-row[data-dep] {
+  border-bottom: 1px solid rgba(255, 176, 0, 0.14);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.nfd[data-nfd-theme="classic"] .nfd-next {
+  background: #16191d;
+  border-left: 6px solid #ffb000;
+}
+
+.nfd.is-classic .sf-wrap {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  vertical-align: baseline;
+}
+
+.nfd.is-classic .sf-ch {
+  position: relative;
+  display: inline-block;
+  min-width: 0.62em;
+  text-align: center;
+  padding: 1px 2px;
+  border-radius: 2px;
+  background: #1a1e22;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 1px rgba(0, 0, 0, 0.65);
+  line-height: 1.15;
+}
+
+.nfd.is-classic .sf-ch::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.nfd.is-classic .sf-ch.sf-sp {
+  background: transparent;
+  box-shadow: none;
+  min-width: 0.35em;
+}
+
+.nfd.is-classic .sf-ch.sf-sp::after {
+  display: none;
+}
+
+.nfd.is-classic .sf-ch.sf-flip {
+  animation: nfd-sf-tick 0.11s ease-in-out;
+}
+
+@keyframes nfd-sf-tick {
+  0%   { transform: perspective(120px) rotateX(0deg); }
+  50%  { transform: perspective(120px) rotateX(-68deg); filter: brightness(0.7); }
+  100% { transform: perspective(120px) rotateX(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nfd.is-classic .sf-ch.sf-flip {
+    animation: none;
+  }
+}

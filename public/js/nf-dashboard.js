@@ -10,8 +10,107 @@ import { escapeHtml } from './ui-utils.js';
 
 export const PAGE_SECONDS = 12;
 export const STALE_AFTER_MS = 3 * 60 * 1000;
+export const BOARD_THEME_KEY = 'nfd-board-theme';
+export const FLAP_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/:&-. ';
 const DEPARTED_FADE_SEC = 60; // row fades one minute after its departure time
 const DEPARTED_GONE_SEC = 120; // and leaves the board a minute later
+
+/** Normalize a board theme value to 'modern' (default) or 'classic'. */
+export function normalizeBoardTheme(value) {
+  return value === 'classic' ? 'classic' : 'modern';
+}
+
+/**
+ * Render `target` into `el` as Solari split-flap character tiles, or static text when
+ * `reducedMotion` is true. Skips work if `el` already displays `target` (cell diffing).
+ * Returns true if a flap animation was started.
+ */
+export function flapCell(el, target, { reducedMotion = false, timers = [], prevText } = {}) {
+  if (!el) return false;
+  const next = String(target ?? '');
+  const prev = prevText !== undefined
+    ? String(prevText ?? '')
+    : (el.dataset?.flapText ?? el.getAttribute?.('aria-label') ?? el.textContent ?? '');
+
+  if (el.dataset?.flapRendered === '1' && prev === next) return false;
+
+  const isReduced = Boolean(
+    reducedMotion ||
+    (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  );
+
+  if (isReduced || !next.trim()) {
+    el.removeAttribute?.('aria-label');
+    el.textContent = next;
+    if (el.dataset) {
+      el.dataset.flapText = next;
+      el.dataset.flapRendered = '1';
+    }
+    return false;
+  }
+
+  const upper = next.toUpperCase();
+  const prevUpper = prev.toUpperCase();
+  el.setAttribute('aria-label', next);
+  el.textContent = '';
+  if (el.dataset) {
+    el.dataset.flapText = next;
+    el.dataset.flapRendered = '1';
+  }
+
+  const doc = el.ownerDocument || document;
+  const wrap = doc.createElement('span');
+  wrap.className = 'sf-wrap';
+  wrap.setAttribute('aria-hidden', 'true');
+
+  const spans = [];
+  for (let i = 0; i < upper.length; i++) {
+    const ch = doc.createElement('span');
+    ch.className = 'sf-ch' + (upper[i] === ' ' ? ' sf-sp' : '');
+    ch.textContent = prevUpper[i] && prevUpper[i] !== ' '
+      ? prevUpper[i]
+      : (upper[i] === ' ' ? '\u00a0' : FLAP_ALPHABET[(i * 7) % 26]);
+    wrap.appendChild(ch);
+    spans.push(ch);
+  }
+  el.appendChild(wrap);
+
+  spans.forEach((sp, idx) => {
+    const goal = upper[idx];
+    if (goal === ' ') {
+      sp.textContent = '\u00a0';
+      return;
+    }
+    if (prevUpper[idx] === goal && prevText !== undefined) {
+      sp.textContent = goal;
+      return;
+    }
+    const steps = 3 + (idx % 4);
+    const baseDelay = idx * 30;
+    for (let k = 1; k <= steps; k++) {
+      const isLast = k === steps;
+      const id = setTimeout(() => {
+        sp.textContent = isLast
+          ? goal
+          : FLAP_ALPHABET[Math.floor(Math.random() * (FLAP_ALPHABET.length - 1))];
+        sp.classList.remove('sf-flip');
+        void sp.offsetWidth;
+        sp.classList.add('sf-flip');
+      }, baseDelay + k * 60);
+      timers.push(id);
+    }
+  });
+  return true;
+}
+
+/** Restore a split-flap cell back to plain static text (for Modern theme). */
+export function restoreStaticCell(el) {
+  if (!el || el.dataset?.flapRendered !== '1') return;
+  const text = el.dataset.flapText ?? el.getAttribute?.('aria-label') ?? el.textContent ?? '';
+  el.removeAttribute?.('aria-label');
+  el.textContent = text;
+  delete el.dataset.flapRendered;
+}
 
 // ==================== Pure helpers ====================
 
@@ -158,6 +257,84 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
   let lastFocus = null;
   let nextKey = '';
   let lastUpdateStamp = '';
+  let theme = readSavedTheme();
+  const flapTimers = [];
+  const prevCells = new Map();
+
+  function readSavedTheme() {
+    try {
+      return normalizeBoardTheme(localStorage.getItem(BOARD_THEME_KEY));
+    } catch {
+      return 'modern';
+    }
+  }
+
+  function clearFlapTimers() {
+    while (flapTimers.length) clearTimeout(flapTimers.pop());
+  }
+
+  function applyThemeClasses() {
+    root.dataset.nfdTheme = theme;
+    root.classList.toggle('is-classic', theme === 'classic');
+    root.classList.toggle('is-modern', theme === 'modern');
+  }
+
+  function flapVisibleRows({ forceAll = false } = {}) {
+    if (theme !== 'classic') return;
+    const sel = '.nfd-dest, .nfd-time, .nfd-plat, .nfd-status';
+    el.board.querySelectorAll('.nfd-row[data-dep]:not([hidden])').forEach((row) => {
+      const key = row.dataset.key || '';
+      row.querySelectorAll(sel).forEach((cell) => {
+        const cls = cell.classList[0] || '';
+        const mapKey = `${key}|${cls}`;
+        const nextText = cell.dataset.flapText ?? cell.textContent ?? '';
+        const prevText = forceAll ? '' : prevCells.get(mapKey);
+        if (prevText === nextText && cell.dataset.flapRendered === '1') return;
+        if (prevText === nextText && !forceAll) {
+          // Unchanged across a 60s refresh: render static tiles immediately without re-flapping
+          flapCell(cell, nextText, { reducedMotion: true, timers: flapTimers, prevText });
+          // Keep static tile appearance in Classic mode without animation
+          cell.setAttribute('aria-label', nextText);
+          cell.textContent = '';
+          const wrap = document.createElement('span');
+          wrap.className = 'sf-wrap';
+          wrap.setAttribute('aria-hidden', 'true');
+          for (const ch of nextText.toUpperCase()) {
+            const sp = document.createElement('span');
+            sp.className = 'sf-ch' + (ch === ' ' ? ' sf-sp' : '');
+            sp.textContent = ch === ' ' ? '\u00a0' : ch;
+            wrap.appendChild(sp);
+          }
+          cell.appendChild(wrap);
+          cell.dataset.flapText = nextText;
+          cell.dataset.flapRendered = '1';
+          return;
+        }
+        flapCell(cell, nextText, { timers: flapTimers, prevText });
+        prevCells.set(mapKey, nextText);
+      });
+    });
+  }
+
+  function restoreAllStaticCells() {
+    clearFlapTimers();
+    el.board.querySelectorAll('[data-flap-rendered="1"]').forEach(restoreStaticCell);
+  }
+
+  function setTheme(next) {
+    const normalized = normalizeBoardTheme(next);
+    if (normalized === theme) return;
+    theme = normalized;
+    try { localStorage.setItem(BOARD_THEME_KEY, theme); } catch { /* ignore */ }
+    applyThemeClasses();
+    syncToolbar(getState());
+    if (theme === 'classic') {
+      clearFlapTimers();
+      flapVisibleRows({ forceAll: true });
+    } else {
+      restoreAllStaticCells();
+    }
+  }
 
   el.board.addEventListener('pointerenter', () => { paused = true; });
   el.board.addEventListener('pointerleave', () => { paused = false; });
@@ -318,6 +495,10 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
     if (page >= pages.length) page = 0;
     el.board.querySelectorAll('.nfd-row[data-dep]').forEach((r) => { r.hidden = true; });
     for (const r of pages[page] || []) r.hidden = false;
+    if (theme === 'classic') {
+      clearFlapTimers();
+      flapVisibleRows({ forceAll: Boolean(advance) });
+    }
     el.dots.innerHTML = pages.length > 1
       ? pages.map((_, i) => `<span class="nfd-dot${i === page ? ' is-on' : ''}"></span>`).join('') + `<span class="nfd-page-text">Page ${page + 1} of ${pages.length}</span>`
       : '';
@@ -331,6 +512,7 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
   // ---- toolbar ----
   function syncToolbar(state) {
     root.querySelectorAll('[data-nfd-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nfdMode === state.mode)));
+    root.querySelectorAll('[data-nfd-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nfdTheme === theme)));
     if (el.time) {
       el.time.hidden = state.mode !== 'scheduled';
       if (el.time.value !== state.departTime) el.time.value = state.departTime || '09:00';
@@ -422,6 +604,8 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
   function onClick(e) {
     const modeBtn = e.target.closest('[data-nfd-mode]');
     if (modeBtn) { onSource({ mode: modeBtn.dataset.nfdMode }); return; }
+    const themeBtn = e.target.closest('[data-nfd-theme]');
+    if (themeBtn) { setTheme(themeBtn.dataset.nfdTheme); return; }
     if (e.target.closest('#nfd-fullscreen')) { toggleFullscreen(); return; }
     if (e.target.closest('#nfd-close')) close();
   }
@@ -459,6 +643,8 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
     document.addEventListener('fullscreenchange', onFullscreenChange);
     if (el.time) el.time.addEventListener('change', onTimeChange);
     page = 0;
+    prevCells.clear();
+    applyThemeClasses();
     update();
     schedulePaging();
     showControls();
@@ -480,6 +666,7 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
     clearTimeout(tickTimer);
     clearTimeout(hideTimer);
     clearInterval(pageTimer);
+    clearFlapTimers();
     releaseWake();
     root.removeEventListener('click', onClick);
     root.removeEventListener('pointermove', showControls);
