@@ -102,3 +102,25 @@ test('Goldhawk Road (GHR) -> Earl\'s Court (ECT) via Hammersmith OSI merges into
   assert.equal(peak.cheapest.fareGbp, 2.10);
   assert.equal(peak.cheapest.osiSavingGbp, 2.10);
 });
+
+test('cross-London quick picks: recent first, then saved London routes, deduped and capped', async () => {
+  const { buildQuickPicks, pushRecentSearch } = await import('../public/js/view-cross-london.js');
+  assert.deepEqual(buildQuickPicks({ recent: [], saved: [] }), []);
+
+  const picks = buildQuickPicks({
+    recent: [{ from: 'PUT', to: 'EUS' }, { from: 'put', to: 'eus' }, { from: 'XXX', to: 'EUS' }, { from: 'EUS', to: 'EUS' }],
+    saved: [
+      { input: { from: 'RMD', to: 'SRA' } },
+      { input: { from: 'PUT', to: 'EUS' } }, // duplicate of a recent search
+      { input: { from: 'MAN', to: 'EUS' } }, // not on the London graph
+    ],
+  });
+  assert.deepEqual(picks.map((p) => `${p.from}>${p.to}`), ['PUT>EUS', 'RMD>SRA']);
+  assert.match(picks[0].label, /Putney.*Euston/);
+
+  const many = ['PUT', 'RMD', 'WIM', 'GHR', 'ECT'].map((f) => ({ from: f, to: 'EUS' }));
+  assert.equal(buildQuickPicks({ recent: many }).length, 4);
+
+  const next = pushRecentSearch([{ from: 'A', to: 'B' }, { from: 'C', to: 'D' }], 'C', 'D');
+  assert.deepEqual(next, [{ from: 'C', to: 'D' }, { from: 'A', to: 'B' }]);
+});

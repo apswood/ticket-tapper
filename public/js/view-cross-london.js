@@ -25,6 +25,10 @@ const MODE_BADGES = {
   WALK: { label: 'Walk', cls: 'mode-walk' },
 };
 
+const RECENT_STORAGE_KEY = 'ticket-tapper-pathfinder-recent:v1';
+const SAVED_ROUTES_KEY = 'ticket-tapper-saved-routes:v1';
+const MAX_QUICK_PICKS = 4;
+
 const crossState = {
   initialized: false,
   from: 'PUT',
@@ -58,6 +62,72 @@ function normalizeRailcardParam(raw) {
   const stripped = trimmed.replace(/\s*Railcard$/i, '').trim();
   const match = PATHFINDER_RAILCARDS.find((r) => r.id.toLowerCase() === stripped.toLowerCase());
   return match ? match.id : null;
+}
+
+function readStorageArray(key) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Quick picks come from the user's own history: recent cross-London searches
+ * first, then saved calculator routes whose two ends are both on the London
+ * graph. Unknown stations, same-station pairs and duplicates are dropped.
+ */
+export function buildQuickPicks({ recent = [], saved = [], nodes = LONDON_NODES, limit = MAX_QUICK_PICKS } = {}) {
+  const picks = [];
+  const seen = new Set();
+  const add = (from, to) => {
+    const f = String(from || '').toUpperCase();
+    const t = String(to || '').toUpperCase();
+    if (!nodes[f] || !nodes[t] || f === t) return;
+    const key = `${f}|${t}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    picks.push({ from: f, to: t, label: `${nodes[f].name} \u2192 ${nodes[t].name}` });
+  };
+  for (const r of recent) add(r?.from, r?.to);
+  for (const r of saved) add(r?.input?.from, r?.input?.to);
+  return picks.slice(0, limit);
+}
+
+export function pushRecentSearch(list, from, to, limit = MAX_QUICK_PICKS) {
+  const next = [{ from, to }, ...list.filter((r) => !(r?.from === from && r?.to === to))];
+  return next.slice(0, limit);
+}
+
+function recordRecentSearch() {
+  if (crossState.from === crossState.to) return;
+  try {
+    const next = pushRecentSearch(readStorageArray(RECENT_STORAGE_KEY), crossState.from, crossState.to);
+    window.localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* storage unavailable (private mode / quota): quick picks are optional */
+  }
+  renderQuickPicks();
+}
+
+function renderQuickPicks() {
+  const el = byId('pathfinder-presets');
+  if (!el) return;
+  const picks = buildQuickPicks({
+    recent: readStorageArray(RECENT_STORAGE_KEY),
+    saved: readStorageArray(SAVED_ROUTES_KEY),
+  });
+  el.hidden = picks.length === 0;
+  el.innerHTML = picks
+    .map(
+      (p) =>
+        `<button type="button" class="btn compact pathfinder-preset-btn" data-from="${escapeHtml(p.from)}" data-to="${escapeHtml(p.to)}" aria-pressed="${String(
+          p.from === crossState.from && p.to === crossState.to,
+        )}">${escapeHtml(p.label)}</button>`,
+    )
+    .join('');
 }
 
 function populateCrossSelects() {
@@ -345,6 +415,7 @@ function bindCrossEvents() {
       crossState.to = to;
       syncCrossControls();
       renderCrossRoutes();
+      recordRecentSearch();
     });
   }
 
@@ -354,6 +425,7 @@ function bindCrossEvents() {
       crossState.from = e.target.value;
       syncCrossControls();
       renderCrossRoutes();
+      recordRecentSearch();
     });
   }
 
@@ -363,6 +435,7 @@ function bindCrossEvents() {
       crossState.to = e.target.value;
       syncCrossControls();
       renderCrossRoutes();
+      recordRecentSearch();
     });
   }
 
@@ -372,6 +445,7 @@ function bindCrossEvents() {
       [crossState.from, crossState.to] = [crossState.to, crossState.from];
       syncCrossControls();
       renderCrossRoutes();
+      recordRecentSearch();
     });
   }
 
@@ -416,6 +490,7 @@ export function initCrossLondonView() {
   const root = byId('view-cross-london');
   if (!root) return;
   populateCrossSelects();
+  renderQuickPicks();
   syncCrossControls();
   bindCrossEvents();
   crossState.initialized = true;
