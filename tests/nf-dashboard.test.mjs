@@ -10,6 +10,9 @@ import {
   pageRows,
   freshnessState,
   callingAtText,
+  normalizeBoardTheme,
+  flapCell,
+  restoreStaticCell,
   STALE_AFTER_MS,
 } from '../public/js/nf-dashboard.js';
 
@@ -89,4 +92,40 @@ test('callingAtText stops at the arrival stop and skips cancelled calls', () => 
   };
   assert.equal(callingAtText(row), 'Finsbury Park · Welwyn Garden City');
   assert.equal(callingAtText({ destName: 'Bedford', service: {} }), 'Bedford');
+});
+
+test('normalizeBoardTheme defaults to modern and accepts classic', () => {
+  assert.equal(normalizeBoardTheme('classic'), 'classic');
+  assert.equal(normalizeBoardTheme('modern'), 'modern');
+  assert.equal(normalizeBoardTheme(''), 'modern');
+  assert.equal(normalizeBoardTheme(null), 'modern');
+  assert.equal(normalizeBoardTheme('other'), 'modern');
+});
+
+test('flapCell respects reducedMotion, diffs unchanged cells, and restoreStaticCell resets text', () => {
+  const attrs = new Map();
+  const fakeEl = {
+    textContent: 'On time',
+    dataset: {},
+    setAttribute(k, v) { attrs.set(k, v); },
+    getAttribute(k) { return attrs.get(k) ?? null; },
+    removeAttribute(k) { attrs.delete(k); },
+  };
+  const timers = [];
+
+  // Reduced motion renders static text without scheduling timers
+  assert.equal(flapCell(fakeEl, 'Exp 18:24', { reducedMotion: true, timers }), false);
+  assert.equal(fakeEl.textContent, 'Exp 18:24');
+  assert.equal(fakeEl.dataset.flapText, 'Exp 18:24');
+  assert.equal(fakeEl.dataset.flapRendered, '1');
+  assert.equal(timers.length, 0);
+
+  // Diffing: calling again with the same text is a no-op
+  assert.equal(flapCell(fakeEl, 'Exp 18:24', { reducedMotion: false, timers }), false);
+  assert.equal(timers.length, 0);
+
+  // Restoring static cell clears flapRendered and keeps text
+  restoreStaticCell(fakeEl);
+  assert.equal(fakeEl.textContent, 'Exp 18:24');
+  assert.equal(fakeEl.dataset.flapRendered, undefined);
 });
