@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ticket-tapper-v19';
+const CACHE_NAME = 'ticket-tapper-v21';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -15,6 +15,7 @@ const PRECACHE_ASSETS = [
   '/js/theme-init.js',
   '/js/charts.js',
   '/js/app.js',
+  '/js/sw-register.js',
   '/js/data.js',
   '/js/engine.js',
   '/js/tfl-lookup.js',
@@ -33,6 +34,7 @@ const PRECACHE_ASSETS = [
   '/js/ui-utils.js',
   '/js/corridor-svg.js',
   '/js/view-calculator.js',
+  '/js/calc-context-links.js',
   '/js/season-callout.js',
   '/js/view-secondary.js',
   '/js/view-planner.js',
