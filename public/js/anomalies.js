@@ -210,7 +210,7 @@ export function computeZonalBeatsPayg({ limit = 5 } = {}) {
 }
 
 /**
- * Same journey, different routes: the same ticket type, from the same station towards London, priced differently
+ * Same journey with a restricted route: the same ticket type, from the same station towards London, priced differently
  * depending on the route or trains it allows (e.g. Ascot Anytime Day Return £72.80 any permitted vs £32.60 via Staines).
  * Compares paper fares only, keeps the widest gap per station, and ranks by the price difference.
  */

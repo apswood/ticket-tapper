@@ -607,6 +607,13 @@ async function run() {
         return loadedTop && loadedMined ? { topCount: topRows.length, minedCount: minedRows.length } : null;
       }`, { label: 'lazy-loaded anomalies tables' });
       assert.ok(anomaliesStats.topCount > 0 && anomaliesStats.minedCount > 0);
+      const anomalyTabs = await cdp.waitFor(`() => {
+        const shown = () => [...document.querySelectorAll('#view-anomalies [role="tabpanel"]')].filter((p) => !p.hidden).map((p) => p.id);
+        const first = shown();
+        document.getElementById('anomaly-tab-splits').click();
+        return { first, second: shown(), note: !document.getElementById('mined-footnote').hidden };
+      }`, { label: 'anomaly tabs' });
+      assert.deepEqual(anomalyTabs, { first: ['anomaly-panel-savings'], second: ['anomaly-panel-splits'], note: true });
 
       await clickNav('fares');
       const faresCount = await cdp.waitFor(
