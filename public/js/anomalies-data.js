@@ -106,6 +106,66 @@ export const FARE_ANOMALIES = {
   "zonalBeatsPayg": [
     {
       "rank": 1,
+      "from": "Reading",
+      "to": "TfL Zone 2",
+      "route": "WRL",
+      "routeLabel": "WRL",
+      "travelWindow": "Weekday Peak",
+      "journeyType": "Return (Same Day)",
+      "validityCode": "",
+      "ticket": {
+        "name": "Anytime Day Return (Zones 1-2 Tube/DLR, SDR)",
+        "operator": "Via Staines",
+        "daily": 51.5
+      },
+      "payg": {
+        "label": "Contactless PAYG (Daily Cap)",
+        "daily": 71
+      },
+      "saving": 19.5,
+      "pct": 27.46,
+      "input": {
+        "from": "Reading",
+        "to": "TfL Zone 2",
+        "railcard": "None",
+        "travelWindow": "Weekday Peak",
+        "journeyType": "Return (Same Day)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      }
+    },
+    {
+      "rank": 2,
+      "from": "Hitchin",
+      "to": "TfL Zone 2",
+      "route": "ECML",
+      "routeLabel": "ECML",
+      "travelWindow": "Weekday Peak",
+      "journeyType": "Return (Same Day)",
+      "validityCode": "",
+      "ticket": {
+        "name": "Anytime Day Return (Zones 1-2 Tube/DLR, SDR)",
+        "operator": "Any Permitted",
+        "daily": 40.7
+      },
+      "payg": {
+        "label": "Contactless PAYG (Daily Cap)",
+        "daily": 46
+      },
+      "saving": 5.3,
+      "pct": 11.52,
+      "input": {
+        "from": "Hitchin",
+        "to": "TfL Zone 2",
+        "railcard": "None",
+        "travelWindow": "Weekday Peak",
+        "journeyType": "Return (Same Day)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      }
+    },
+    {
+      "rank": 3,
       "from": "Harpenden",
       "to": "TfL Zone 2",
       "route": "MML",
@@ -135,7 +195,7 @@ export const FARE_ANOMALIES = {
       }
     },
     {
-      "rank": 2,
+      "rank": 4,
       "from": "St Albans City",
       "to": "TfL Zone 2",
       "route": "MML",
@@ -165,7 +225,7 @@ export const FARE_ANOMALIES = {
       }
     },
     {
-      "rank": 3,
+      "rank": 5,
       "from": "Luton",
       "to": "TfL Zone 2",
       "route": "MML",
@@ -193,82 +253,133 @@ export const FARE_ANOMALIES = {
         "londonZones": "None (Terminus only)",
         "daysLabel": "1 day"
       }
-    },
-    {
-      "rank": 4,
-      "from": "Luton Airport Parkway",
-      "to": "TfL Zone 2",
-      "route": "MML",
-      "routeLabel": "MML",
-      "travelWindow": "Weekday Peak",
-      "journeyType": "Return (Same Day)",
-      "validityCode": "",
-      "ticket": {
-        "name": "Anytime Day Return (Zones 1-2 Tube/DLR, SDR)",
-        "operator": "Any Permitted",
-        "daily": 37.8
-      },
-      "payg": {
-        "label": "Contactless PAYG (Daily Cap)",
-        "daily": 40.4
-      },
-      "saving": 2.6,
-      "pct": 6.44,
-      "input": {
-        "from": "Luton Airport Parkway",
-        "to": "TfL Zone 2",
-        "railcard": "None",
-        "travelWindow": "Weekday Peak",
-        "journeyType": "Return (Same Day)",
-        "londonZones": "None (Terminus only)",
-        "daysLabel": "1 day"
-      }
-    },
-    {
-      "rank": 5,
-      "from": "Radlett",
-      "to": "TfL Zone 2",
-      "route": "MML",
-      "routeLabel": "MML",
-      "travelWindow": "Weekday Peak",
-      "journeyType": "Return (Same Day)",
-      "validityCode": "",
-      "ticket": {
-        "name": "Anytime Day Return (Zones 1-2 Tube/DLR, SDR)",
-        "operator": "Any Permitted",
-        "daily": 27.5
-      },
-      "payg": {
-        "label": "Contactless PAYG (Daily Cap)",
-        "daily": 28.4
-      },
-      "saving": 0.9,
-      "pct": 3.17,
-      "input": {
-        "from": "Radlett",
-        "to": "TfL Zone 2",
-        "railcard": "None",
-        "travelWindow": "Weekday Peak",
-        "journeyType": "Return (Same Day)",
-        "londonZones": "None (Terminus only)",
-        "daysLabel": "1 day"
-      }
     }
   ],
   "meta": {
     "routeGroups": 37,
-    "zonalGroups": 20,
+    "zonalGroups": 74,
     "stations": 73,
     "pairs": 2628,
     "travelWindows": 4,
     "journeyTypes": 2,
     "evaluations": 21024,
-    "anomalyGroups": 33,
+    "anomalyGroups": 73,
     "basis": "Adult, no Railcard, terminus to terminus, one day"
   },
   "anomalies": [
     {
       "rank": 1,
+      "kind": "contactless",
+      "kindLabel": "Contactless beats paper",
+      "from": "Watford Junction",
+      "to": "London Victoria",
+      "route": "WCML",
+      "routeLabel": "WCML",
+      "travelWindow": "Weekday Off-Peak",
+      "journeyType": "Return (Same Day)",
+      "direct": {
+        "ticket": "Anytime Day Return (Zones 1-2 Tube/DLR, SDR)",
+        "operator": "Any Permitted",
+        "route": "TfL Zone 1 - Watford Junction",
+        "daily": 31.6
+      },
+      "best": {
+        "id": "contactless",
+        "label": "Contactless PAYG",
+        "ticket": "Contactless PAYG (Daily Cap)",
+        "operator": "TfL / Contactless",
+        "route": "TfL Zone 1 - Watford Junction",
+        "daily": 20.4
+      },
+      "saving": 11.2,
+      "pct": 35.44,
+      "input": {
+        "from": "Watford Junction",
+        "to": "London Victoria",
+        "railcard": "None",
+        "travelWindow": "Weekday Off-Peak",
+        "journeyType": "Return (Same Day)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      },
+      "alsoFrom": []
+    },
+    {
+      "rank": 2,
+      "kind": "contactless",
+      "kindLabel": "Contactless beats paper",
+      "from": "Gatwick Airport",
+      "to": "London Waterloo",
+      "route": "BML",
+      "routeLabel": "BML",
+      "travelWindow": "Weekday Off-Peak",
+      "journeyType": "Single (One-Way)",
+      "direct": {
+        "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
+        "operator": "Not Gatwick Express",
+        "route": "TfL Zone 1 - Gatwick Airport",
+        "daily": 24.8
+      },
+      "best": {
+        "id": "contactless",
+        "label": "Contactless PAYG",
+        "ticket": "Contactless PAYG (Single)",
+        "operator": "TfL / Contactless",
+        "route": "TfL Zone 1 - Gatwick Airport",
+        "daily": 13.7
+      },
+      "saving": 11.1,
+      "pct": 44.76,
+      "input": {
+        "from": "Gatwick Airport",
+        "to": "London Waterloo",
+        "railcard": "None",
+        "travelWindow": "Weekday Off-Peak",
+        "journeyType": "Single (One-Way)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      },
+      "alsoFrom": []
+    },
+    {
+      "rank": 3,
+      "kind": "split-payg",
+      "kindLabel": "Split ticket (PAYG + rail)",
+      "from": "Reading",
+      "to": "London Victoria",
+      "route": "WRL",
+      "routeLabel": "WRL",
+      "travelWindow": "Weekday Off-Peak",
+      "journeyType": "Single (One-Way)",
+      "direct": {
+        "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
+        "operator": "Via Staines",
+        "route": "TfL Zone 1 - Reading",
+        "daily": 26.6
+      },
+      "best": {
+        "id": "split",
+        "label": "Split PAYG + Rail",
+        "ticket": "TfL Zone 1 PAYG (£3.00) + Off-Peak Day Return (CDR)",
+        "operator": "TfL PAYG + Via Staines",
+        "route": "Z1–WAT + Reading - London Waterloo",
+        "daily": 15.55
+      },
+      "saving": 11.05,
+      "pct": 41.54,
+      "input": {
+        "from": "Reading",
+        "to": "London Victoria",
+        "railcard": "None",
+        "travelWindow": "Weekday Off-Peak",
+        "journeyType": "Single (One-Way)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      },
+      "alsoFrom": []
+    },
+    {
+      "rank": 4,
       "kind": "start-short",
       "kindLabel": "Cheaper longer journey",
       "from": "Luton Airport Parkway",
@@ -314,157 +425,37 @@ export const FARE_ANOMALIES = {
       ]
     },
     {
-      "rank": 2,
+      "rank": 5,
       "kind": "split-payg",
       "kindLabel": "Split ticket (PAYG + rail)",
-      "from": "St Albans City",
+      "from": "Welwyn Garden City",
       "to": "London Victoria",
-      "route": "MML",
-      "routeLabel": "MML",
-      "travelWindow": "Weekday Super Off-Peak",
+      "route": "ECML",
+      "routeLabel": "ECML",
+      "travelWindow": "Weekend",
       "journeyType": "Single (One-Way)",
       "direct": {
         "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
         "operator": "Any Permitted",
-        "route": "TfL Zone 1 - St Albans City",
-        "daily": 18.4
+        "route": "TfL Zone 1 - Welwyn Garden City",
+        "daily": 18.7
       },
       "best": {
         "id": "split",
         "label": "Split PAYG + Rail",
-        "ticket": "TfL Zone 1 PAYG (£3.00) + Super Off-Peak Day Return (PDR)",
-        "operator": "TfL PAYG + Any Permitted",
-        "route": "Z1–STP + St Albans City - London St Pancras",
-        "daily": 11.4
+        "ticket": "TfL Zone 1 PAYG (£3.00) + Super Off-Peak Day Return (FB - Weekend)",
+        "operator": "TfL PAYG + TL & GN",
+        "route": "Z1–KGX + Welwyn Garden City - London King's Cross",
+        "daily": 9.4
       },
-      "saving": 7,
-      "pct": 38.04,
+      "saving": 9.3,
+      "pct": 49.73,
       "input": {
-        "from": "St Albans City",
+        "from": "Welwyn Garden City",
         "to": "London Victoria",
         "railcard": "None",
-        "travelWindow": "Weekday Super Off-Peak",
+        "travelWindow": "Weekend",
         "journeyType": "Single (One-Way)",
-        "londonZones": "None (Terminus only)",
-        "daysLabel": "1 day"
-      },
-      "alsoFrom": []
-    },
-    {
-      "rank": 3,
-      "kind": "split-payg",
-      "kindLabel": "Split ticket (PAYG + rail)",
-      "from": "Luton Airport Parkway",
-      "to": "London Victoria",
-      "route": "MML",
-      "routeLabel": "MML",
-      "travelWindow": "Weekend",
-      "journeyType": "Return (Same Day)",
-      "direct": {
-        "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
-        "operator": "Any Permitted",
-        "route": "TfL Zone 1 - Luton Airport Parkway",
-        "daily": 26.9
-      },
-      "best": {
-        "id": "split",
-        "label": "Split PAYG + Rail",
-        "ticket": "TfL Zone 1 PAYG (£6.00) + Super Off-Peak Day Return (CBA - Weekend)",
-        "operator": "TfL PAYG + Any Permitted",
-        "route": "Z1–STP + Luton Airport Parkway - London St Pancras",
-        "daily": 21.1
-      },
-      "saving": 5.8,
-      "pct": 21.56,
-      "input": {
-        "from": "Luton Airport Parkway",
-        "to": "London Victoria",
-        "railcard": "None",
-        "travelWindow": "Weekend",
-        "journeyType": "Return (Same Day)",
-        "londonZones": "None (Terminus only)",
-        "daysLabel": "1 day"
-      },
-      "alsoFrom": []
-    },
-    {
-      "rank": 4,
-      "kind": "start-short",
-      "kindLabel": "Cheaper longer journey",
-      "from": "Harlington",
-      "to": "London St Pancras",
-      "route": "MML",
-      "routeLabel": "MML",
-      "travelWindow": "Weekend",
-      "journeyType": "Return (Same Day)",
-      "direct": {
-        "ticket": "Off-Peak Day Return (DDR)",
-        "operator": "Any Permitted",
-        "route": "Harlington - London St Pancras",
-        "daily": 24.4
-      },
-      "best": {
-        "id": "split",
-        "label": "Start / Finish Short",
-        "ticket": "Super Off-Peak Day Return (CBA - Weekend)",
-        "operator": "Any Permitted",
-        "route": "Flitwick - London St Pancras",
-        "daily": 19.1
-      },
-      "saving": 5.3,
-      "pct": 21.72,
-      "input": {
-        "from": "Harlington",
-        "to": "London St Pancras",
-        "railcard": "None",
-        "travelWindow": "Weekend",
-        "journeyType": "Return (Same Day)",
-        "londonZones": "None (Terminus only)",
-        "daysLabel": "1 day"
-      },
-      "alsoFrom": [
-        {
-          "station": "Leagrave",
-          "saving": 1.9
-        },
-        {
-          "station": "Luton",
-          "saving": 1.9
-        }
-      ]
-    },
-    {
-      "rank": 5,
-      "kind": "contactless",
-      "kindLabel": "Contactless beats paper",
-      "from": "Finsbury Park",
-      "to": "London King's Cross",
-      "route": "ECML",
-      "routeLabel": "ECML",
-      "travelWindow": "Weekday Peak",
-      "journeyType": "Return (Same Day)",
-      "direct": {
-        "ticket": "Anytime Day Return (SDR)",
-        "operator": "TL & GN",
-        "route": "Finsbury Park - London King's Cross",
-        "daily": 14
-      },
-      "best": {
-        "id": "contactless",
-        "label": "Contactless PAYG",
-        "ticket": "Contactless PAYG (Daily Cap)",
-        "operator": "TfL / Contactless",
-        "route": "Finsbury Park - London Zones 1-6",
-        "daily": 8.9
-      },
-      "saving": 5.1,
-      "pct": 36.43,
-      "input": {
-        "from": "Finsbury Park",
-        "to": "London King's Cross",
-        "railcard": "None",
-        "travelWindow": "Weekday Peak",
-        "journeyType": "Return (Same Day)",
         "londonZones": "None (Terminus only)",
         "daysLabel": "1 day"
       },

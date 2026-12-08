@@ -258,19 +258,31 @@ export function computeRouteGaps({ limit = 5 } = {}) {
 }
 
 /** Builds HTML for the three Fare anomalies tables (used on demand by app.js). */
-export function buildAnomaliesTablesHtml(data, { escapeHtml, formatGBP }) {
+export function buildAnomaliesTablesHtml(data, { escapeHtml, formatGBP, corridor = 'ALL' }) {
   const { meta, anomalies, zonalBeatsPayg = [], routeGaps = [] } = data;
   const fare = (o) => `<span class="num">${formatGBP(o.daily)}</span>`;
+  const matchesCorridor = (item) =>
+    corridor === 'ALL' ||
+    item.route === corridor ||
+    (corridor === 'TL' && (item.route === 'TL' || item.routeLabel === 'Thameslink'));
+  const emptyRow = '<tr><td colspan="6"><div class="empty-state">No anomalies on this corridor.</div></td></tr>';
+
+  const filteredAnomalies = anomalies.map((a, idx) => ({ a, idx })).filter(({ a }) => matchesCorridor(a));
+  const filteredZonal = zonalBeatsPayg.map((z, idx) => ({ z, idx })).filter(({ z }) => matchesCorridor(z));
+  const filteredGaps = routeGaps.map((g, idx) => ({ g, idx })).filter(({ g }) => matchesCorridor(g));
+
   return {
     metaText: `Adult · no Railcard · ${meta.evaluations.toLocaleString('en-GB')} journeys checked`,
-    anomaliesHtml: anomalies
-      .map((a, idx) => {
-        const also = a.alsoFrom.length
-          ? `<div class="anomaly-also">Also from ${a.alsoFrom.map((x) => `${escapeHtml(x.station)} ${formatGBP(x.saving)}`).join(' · ')}</div>`
-          : '';
-        return `
+    anomaliesHtml: filteredAnomalies.length
+      ? filteredAnomalies
+          .map(({ a, idx }, pos) => {
+            const rank = corridor === 'ALL' ? a.rank : pos + 1;
+            const also = a.alsoFrom.length
+              ? `<div class="anomaly-also">Also from ${a.alsoFrom.map((x) => `${escapeHtml(x.station)} ${formatGBP(x.saving)}`).join(' · ')}</div>`
+              : '';
+            return `
       <tr>
-        <td class="n"><span class="anomaly-rank">${a.rank}</span></td>
+        <td class="n"><span class="anomaly-rank">${rank}</span></td>
         <td>
           <div class="anomaly-journey">${escapeHtml(a.from)} → ${escapeHtml(a.to)}</div>
           <div class="strategy-route">${escapeHtml(a.routeLabel)} · ${escapeHtml(a.travelWindow)} · ${escapeHtml(a.journeyType)}</div>
@@ -281,13 +293,16 @@ export function buildAnomaliesTablesHtml(data, { escapeHtml, formatGBP }) {
         <td class="n money"><strong class="num">${formatGBP(a.saving)}</strong><div class="strategy-route">${a.pct.toFixed(0)}% less</div></td>
         <td><button type="button" class="btn compact" data-anomaly-idx="${idx}" aria-label="Open ${escapeHtml(a.from)} to ${escapeHtml(a.to)} in the fare calculator">Open in calculator</button></td>
       </tr>`;
-      })
-      .join(''),
-    zonalHtml: zonalBeatsPayg
-      .map(
-        (z, idx) => `
+          })
+          .join('')
+      : emptyRow,
+    zonalHtml: filteredZonal.length
+      ? filteredZonal
+          .map(({ z, idx }, pos) => {
+            const rank = corridor === 'ALL' ? z.rank : pos + 1;
+            return `
       <tr>
-        <td class="n"><span class="anomaly-rank">${z.rank}</span></td>
+        <td class="n"><span class="anomaly-rank">${rank}</span></td>
         <td>
           <div class="anomaly-journey">${escapeHtml(z.from)} → Zones 1–2 Tube/DLR</div>
           <div class="strategy-route">${escapeHtml(z.routeLabel)} · ${escapeHtml(z.travelWindow)} · ${escapeHtml(z.journeyType)}</div>
@@ -297,14 +312,18 @@ export function buildAnomaliesTablesHtml(data, { escapeHtml, formatGBP }) {
         <td><span class="num">${formatGBP(z.ticket.daily)}</span><div class="strategy-route">${escapeHtml(z.ticket.name)}</div></td>
         <td class="n money"><strong class="num">${formatGBP(z.saving)}</strong><div class="strategy-route">${z.pct.toFixed(0)}% less</div></td>
         <td><button type="button" class="btn compact" data-zonal-idx="${idx}" aria-label="Open ${escapeHtml(z.from)} to Zones 1-2 in the fare calculator">Open in calculator</button></td>
-      </tr>`
-      )
-      .join(''),
-    gapsHtml: routeGaps
-      .map(
-        (g) => `
+      </tr>`;
+          })
+          .join('')
+      : emptyRow,
+    gapsHtml: filteredGaps.length
+      ? filteredGaps
+          .map(({ g, idx }, pos) => {
+            const rank = corridor === 'ALL' ? g.rank : pos + 1;
+            const dest = g.cheap?.destination || g.dear?.destination || 'London';
+            return `
       <tr>
-        <td class="n"><span class="anomaly-rank">${g.rank}</span></td>
+        <td class="n"><span class="anomaly-rank">${rank}</span></td>
         <td>
           <div class="anomaly-journey">${escapeHtml(g.station)} → London</div>
           <div class="strategy-route">${escapeHtml(g.routeLabel)} · ${escapeHtml(g.ticketType)} · ${escapeHtml(g.travelWindow)}</div>
@@ -312,8 +331,10 @@ export function buildAnomaliesTablesHtml(data, { escapeHtml, formatGBP }) {
         <td><span class="num">${formatGBP(g.dear.fare)}</span><div class="strategy-route">${escapeHtml(g.dear.operator)} · to ${escapeHtml(g.dear.destination)}</div></td>
         <td><span class="num">${formatGBP(g.cheap.fare)}</span><div class="strategy-route">${escapeHtml(g.cheap.operator)} · to ${escapeHtml(g.cheap.destination)}</div></td>
         <td class="n money"><strong class="num">${formatGBP(g.gap)}</strong><div class="strategy-route">${g.pct.toFixed(0)}% less</div></td>
-      </tr>`
-      )
-      .join(''),
+        <td><button type="button" class="btn compact" data-route-gap-idx="${idx}" aria-label="Open ${escapeHtml(g.station)} to ${escapeHtml(dest)} in the fare calculator">Open in calculator</button></td>
+      </tr>`;
+          })
+          .join('')
+      : emptyRow,
   };
 }

@@ -1,0 +1,840 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const PUBLIC_DIR = path.join(ROOT, 'public');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+const CSP_HEADER =
+  "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+
+function startStaticServer(rootDir) {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+      if (reqUrl.pathname === '/api/departures') {
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Security-Policy': CSP_HEADER,
+          'Cache-Control': 'no-store',
+        });
+        res.end(
+          JSON.stringify({
+            ok: false,
+            mode: 'unconfigured',
+            error: 'Offline static smoke server',
+          })
+        );
+        return;
+      }
+
+      const relPath = reqUrl.pathname === '/' ? 'index.html' : reqUrl.pathname.replace(/^\/+/, '');
+      const fullPath = path.resolve(rootDir, decodeURIComponent(relPath));
+      if (!fullPath.startsWith(rootDir + path.sep) && fullPath !== rootDir) {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+      }
+
+      fs.readFile(fullPath, (err, data) => {
+        if (err) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('Not found');
+          return;
+        }
+        const ext = path.extname(fullPath).toLowerCase();
+        res.writeHead(200, {
+          'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+          'Content-Security-Policy': CSP_HEADER,
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(data);
+      });
+    });
+
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({
+        server,
+        origin: `http://127.0.0.1:${addr.port}`,
+      });
+    });
+  });
+}
+
+function findBrowserBinary() {
+  const checked = [];
+  const candidates = [
+    process.env.CHROME_BIN,
+    process.env.EDGE_BIN,
+    process.env.BROWSER_BIN,
+  ].filter(Boolean);
+
+  if (process.platform === 'win32') {
+    const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+    candidates.push(
+      'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+      'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+      path.join(localAppData, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+      'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+      'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+      path.join(localAppData, 'Google', 'Chrome', 'Application', 'chrome.exe')
+    );
+  } else if (process.platform === 'darwin') {
+    candidates.push(
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+      '/Applications/Chromium.app/Contents/MacOS/Chromium'
+    );
+  } else {
+    candidates.push(
+      '/usr/bin/google-chrome',
+      '/usr/bin/google-chrome-stable',
+      '/usr/bin/chromium',
+      '/usr/bin/chromium-browser',
+      '/usr/bin/microsoft-edge',
+      '/snap/bin/chromium'
+    );
+  }
+
+  for (const candidate of candidates) {
+    checked.push(candidate);
+    if (fs.existsSync(candidate)) return { binary: candidate, checked };
+  }
+
+  const lookupCmd = process.platform === 'win32' ? 'where' : 'which';
+  for (const name of ['google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge', 'msedge', 'chrome']) {
+    checked.push(`${lookupCmd}:${name}`);
+    try {
+      const out = execFileSync(lookupCmd, [name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      const first = out.split(/\r?\n/).find((l) => l.trim());
+      if (first && fs.existsSync(first.trim())) return { binary: first.trim(), checked };
+    } catch {
+      // Continue checking remaining browser names
+    }
+  }
+
+  return { binary: null, checked };
+}
+
+function launchBrowser(binary, userDataDir) {
+  const args = [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-background-networking',
+    '--disable-component-update',
+    '--disable-default-apps',
+    '--disable-extensions',
+    '--disable-sync',
+    '--metrics-recording-only',
+    '--mute-audio',
+    '--window-size=1280,900',
+    ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
+    'about:blank',
+  ];
+
+  const child = spawn(binary, args, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  const wsPromise = new Promise((resolve, reject) => {
+    let stderr = '';
+    const timer = setTimeout(() => {
+      reject(new Error(`Timed out waiting for DevTools endpoint from ${binary}. stderr:\n${stderr}`));
+    }, 15000);
+
+    const onData = (chunk) => {
+      stderr += chunk.toString('utf8');
+      const match = stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+      if (match) {
+        clearTimeout(timer);
+        child.stderr.off('data', onData);
+        resolve(match[1]);
+      }
+    };
+
+    child.stderr.on('data', onData);
+    child.once('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`Browser exited early with code ${code}. stderr:\n${stderr}`));
+    });
+  });
+
+  return { child, wsPromise };
+}
+
+class CdpClient {
+  constructor(wsUrl) {
+    this.ws = new WebSocket(wsUrl);
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = new Map();
+  }
+
+  async connect() {
+    await new Promise((resolve, reject) => {
+      const onOpen = () => {
+        cleanup();
+        resolve();
+      };
+      const onError = (err) => {
+        cleanup();
+        reject(err?.error || new Error('WebSocket connection error'));
+      };
+      const cleanup = () => {
+        this.ws.removeEventListener('open', onOpen);
+        this.ws.removeEventListener('error', onError);
+      };
+      this.ws.addEventListener('open', onOpen);
+      this.ws.addEventListener('error', onError);
+    });
+
+    this.ws.addEventListener('message', (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.id) {
+        const entry = this.pending.get(msg.id);
+        if (!entry) return;
+        this.pending.delete(msg.id);
+        if (msg.error) entry.reject(new Error(`CDP ${entry.method}: ${msg.error.message}`));
+        else entry.resolve(msg.result);
+        return;
+      }
+      if (msg.method) {
+        const handlers = this.listeners.get(msg.method);
+        if (handlers) {
+          for (const fn of handlers) fn(msg.params);
+        }
+      }
+    });
+  }
+
+  on(method, fn) {
+    if (!this.listeners.has(method)) this.listeners.set(method, new Set());
+    this.listeners.get(method).add(fn);
+  }
+
+  send(method, params = {}) {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject, method });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async evaluate(expression) {
+    const res = await this.send('Runtime.evaluate', {
+      expression: `(async () => { const __v = (${expression}); return typeof __v === 'function' ? await __v() : await __v; })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (res.exceptionDetails) {
+      const desc =
+        res.exceptionDetails.exception?.description ||
+        res.exceptionDetails.text ||
+        'Runtime.evaluate exception';
+      throw new Error(desc);
+    }
+    return res.result?.value;
+  }
+
+  async waitFor(fnExpr, { timeoutMs = 8000, label = 'condition' } = {}) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const value = await this.evaluate(fnExpr);
+      if (value) return value;
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    throw new Error(`Timed out after ${timeoutMs}ms waiting for ${label}`);
+  }
+
+  async navigate(url) {
+    let handler;
+    const loadDone = new Promise((resolve) => {
+      handler = () => {
+        this.listeners.get('Page.loadEventFired')?.delete(handler);
+        resolve();
+      };
+      this.on('Page.loadEventFired', handler);
+    });
+    const navResult = await this.send('Page.navigate', { url });
+    if (!navResult?.loaderId) {
+      this.listeners.get('Page.loadEventFired')?.delete(handler);
+      return;
+    }
+    let timer;
+    try {
+      await Promise.race([
+        loadDone,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`Timed out loading ${url}`)), 10000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      this.listeners.get('Page.loadEventFired')?.delete(handler);
+    }
+  }
+
+  async reload() {
+    const loadDone = new Promise((resolve) => {
+      const handler = () => {
+        this.listeners.get('Page.loadEventFired')?.delete(handler);
+        resolve();
+      };
+      this.on('Page.loadEventFired', handler);
+    });
+    await this.send('Page.reload', {});
+    await Promise.race([
+      loadDone,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out reloading page')), 10000)),
+    ]);
+  }
+
+  async setViewport(width, height, mobile = false) {
+    await this.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile,
+    });
+  }
+
+  close() {
+    try {
+      this.ws.close();
+    } catch {
+      // Ignore close errors
+    }
+  }
+}
+
+async function getPageWsUrl(browserWsUrl) {
+  const origin = browserWsUrl.replace(/^ws:\/\//, 'http://').replace(/\/devtools\/browser\/.*$/, '');
+  const res = await fetch(`${origin}/json/list`);
+  const targets = await res.json();
+  const page = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+  if (!page) throw new Error(`No page target found in ${JSON.stringify(targets)}`);
+  return page.webSocketDebuggerUrl;
+}
+
+function isAllowedNetworkUrl(rawUrl) {
+  if (!/^https?:\/\//i.test(rawUrl)) return true;
+  const { hostname } = new URL(rawUrl);
+  return hostname === '127.0.0.1' || hostname === 'localhost';
+}
+
+async function waitForAppBoot(cdp) {
+  await cdp.waitFor(
+    `() => Boolean(
+      document.querySelector('#in-from option') &&
+      document.querySelector('#in-to option') &&
+      document.querySelector('#view-calculator')
+    )`,
+    { label: 'app boot controls' }
+  );
+}
+
+async function run() {
+  const suiteStart = performance.now();
+  const { binary, checked } = findBrowserBinary();
+  if (!binary) {
+    console.error(`UI smoke tests BLOCKED: no Edge/Chrome/Chromium binary found. Checked: ${checked.join(', ')}`);
+    process.exit(1);
+  }
+
+  const { server, origin } = await startStaticServer(PUBLIC_DIR);
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ticket-tapper-ui-'));
+  let child = null;
+  let cdp = null;
+
+  const consoleErrors = [];
+  const pageErrors = [];
+  const thirdPartyRequests = [];
+
+  const assertCleanRuntime = (stepName) => {
+    assert.deepEqual(pageErrors, [], `[${stepName}] Uncaught pageerror(s): ${pageErrors.join(' | ')}`);
+    assert.deepEqual(consoleErrors, [], `[${stepName}] console.error(s): ${consoleErrors.join(' | ')}`);
+    assert.deepEqual(
+      thirdPartyRequests,
+      [],
+      `[${stepName}] Third-party network request(s): ${thirdPartyRequests.join(' | ')}`
+    );
+  };
+
+  try {
+    const launched = launchBrowser(binary, userDataDir);
+    child = launched.child;
+    const browserWsUrl = await launched.wsPromise;
+    const pageWsUrl = await getPageWsUrl(browserWsUrl);
+
+    cdp = new CdpClient(pageWsUrl);
+    await cdp.connect();
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    await cdp.send('Network.enable');
+    await cdp.setViewport(1280, 900, false);
+
+    cdp.on('Runtime.consoleAPICalled', (params) => {
+      if (params.type === 'error') {
+        const text = (params.args || []).map((a) => a.value ?? a.description ?? '').join(' ');
+        consoleErrors.push(text || 'console.error');
+      }
+    });
+    cdp.on('Runtime.exceptionThrown', (params) => {
+      const d = params.exceptionDetails;
+      pageErrors.push(d?.exception?.description || d?.text || 'Uncaught exception');
+    });
+    cdp.on('Network.requestWillBeSent', (params) => {
+      const url = params?.request?.url;
+      if (url && !isAllowedNetworkUrl(url)) thirdPartyRequests.push(url);
+    });
+
+    const runScenario = async (name, fn) => {
+      const t0 = performance.now();
+      await fn();
+      assertCleanRuntime(name);
+      const ms = (performance.now() - t0).toFixed(0);
+      console.log(`PASS ${name} (${ms} ms)`);
+    };
+
+    // Scenario 1: Landing state -> pick stations -> submit -> KPIs, strategies, corridor SVG
+    await runScenario('1. Landing state, station selection, submit & corridor render', async () => {
+      await cdp.navigate(`${origin}/`);
+      await waitForAppBoot(cdp);
+
+      const landing = await cdp.evaluate(`() => ({
+        searched: document.getElementById('view-calculator').dataset.searched,
+        resultsHidden: document.getElementById('search-results-region').hidden,
+        actionsHidden: document.getElementById('calc-title-actions').hidden,
+        quickPicksHidden: document.getElementById('calc-quick-picks').hidden,
+      })`);
+      assert.equal(landing.searched, 'false');
+      assert.equal(landing.resultsHidden, true);
+      assert.equal(landing.actionsHidden, true);
+      assert.equal(landing.quickPicksHidden, false);
+
+      await cdp.evaluate(`() => {
+        const setSelect = (id, value) => {
+          const el = document.getElementById(id);
+          el.value = value;
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        setSelect('in-from', 'Hemel Hempstead');
+        setSelect('in-to', 'London Euston');
+        document.getElementById('calc-search-form').requestSubmit();
+      }`);
+
+      const searched = await cdp.waitFor(`() => {
+        const v = document.getElementById('view-calculator');
+        if (v.dataset.searched !== 'true') return null;
+        const winVal = document.getElementById('kpi-win-val')?.textContent || '';
+        if (!winVal.includes('£')) return null;
+        return {
+          searched: v.dataset.searched,
+          resultsHidden: document.getElementById('search-results-region').hidden,
+          actionsHidden: document.getElementById('calc-title-actions').hidden,
+          winVal,
+          strategyRows: document.querySelectorAll('#strategies-tbody tr').length,
+          svgCount: document.querySelectorAll('#corridor-diagram svg.corridor-svg').length,
+        };
+      }`, { label: 'calculator search results' });
+
+      assert.equal(searched.searched, 'true');
+      assert.equal(searched.resultsHidden, false);
+      assert.equal(searched.actionsHidden, false);
+      assert.equal(searched.strategyRows, 4);
+      assert.equal(searched.svgCount, 1);
+    });
+
+    // Scenario 2: Deep-link URL hash restoration & live URL sync on input change
+    await runScenario('2. Deep-link URL hash restoration & live URL sync', async () => {
+      const deepHash = '#calculator?from=MKC&to=EUS&rc=Network%20Railcard&fmt=digital&noss=1&sf=1';
+      await cdp.navigate('about:blank');
+      await cdp.navigate(`${origin}/${deepHash}`);
+      await cdp.waitFor(
+        `() => document.getElementById('view-calculator')?.dataset.searched === 'true' &&
+               document.getElementById('in-from')?.value === 'Milton Keynes Central'`,
+        { label: 'deep-link hash restoration' }
+      );
+
+      const restored = await cdp.evaluate(`() => ({
+        from: document.getElementById('in-from').value,
+        to: document.getElementById('in-to').value,
+        rc: document.getElementById('in-railcard').value,
+        fmt: document.getElementById('in-format').value,
+        noss: document.getElementById('in-short-start').value,
+        sf: document.getElementById('in-step-free').value,
+        winVal: document.getElementById('kpi-win-val').textContent,
+        meta: document.getElementById('strategies-meta').textContent,
+      })`);
+      assert.equal(restored.from, 'Milton Keynes Central');
+      assert.equal(restored.to, 'London Euston');
+      assert.equal(restored.rc, 'Network Railcard');
+      assert.equal(restored.fmt, 'digital');
+      assert.equal(restored.noss, 'avoid');
+      assert.equal(restored.sf, 'step-free');
+      assert.match(restored.winVal, /£/);
+      assert.match(restored.meta, /Network Railcard/);
+
+      const syncedHash = await cdp.evaluate(`() => {
+        const winEl = document.getElementById('in-window');
+        winEl.value = 'Weekday Off-Peak';
+        winEl.dispatchEvent(new Event('change', { bubbles: true }));
+        return window.location.hash;
+      }`);
+      assert.match(syncedHash, /^#calculator\?/);
+      const params = new URLSearchParams(syncedHash.split('?')[1]);
+      assert.equal(params.get('from'), 'MKC');
+      assert.equal(params.get('to'), 'EUS');
+      assert.equal(params.get('rc'), 'Network Railcard');
+      assert.equal(params.get('win'), 'Weekday Off-Peak');
+      assert.equal(params.get('fmt'), 'digital');
+      assert.equal(params.get('noss'), '1');
+      assert.equal(params.get('sf'), '1');
+    });
+
+    // Scenario 3: Save/remove favourite route in localStorage & reload persistence
+    await runScenario('3. Favourite route localStorage save/remove & reload persistence', async () => {
+      await cdp.evaluate(`() => {
+        localStorage.removeItem('ticket-tapper-saved-routes:v1');
+        localStorage.removeItem('br-ticket-saved-routes:v1');
+      }`);
+      await cdp.reload();
+      await cdp.waitFor(
+        `() => document.getElementById('view-calculator')?.dataset.searched === 'true' &&
+               document.getElementById('btn-favourite')?.getAttribute('aria-pressed') === 'false'`,
+        { label: 'clean favourite state' }
+      );
+
+      await cdp.evaluate(`() => document.getElementById('btn-favourite').click()`);
+      const afterSave = await cdp.evaluate(`() => ({
+        pressed: document.getElementById('btn-favourite').getAttribute('aria-pressed'),
+        savedButtons: document.querySelectorAll('#preset-list button[data-saved-route]').length,
+        stored: JSON.parse(localStorage.getItem('ticket-tapper-saved-routes:v1') || '[]'),
+      })`);
+      assert.equal(afterSave.pressed, 'true');
+      assert.equal(afterSave.savedButtons, 1);
+      assert.equal(afterSave.stored.length, 1);
+
+      await cdp.navigate(`${origin}/`);
+      await waitForAppBoot(cdp);
+      const afterReload = await cdp.evaluate(`() => ({
+        savedButtons: document.querySelectorAll('#preset-list button[data-saved-route]').length,
+        label: document.querySelector('#preset-list button[data-saved-route] .preset-title')?.textContent || '',
+      })`);
+      assert.equal(afterReload.savedButtons, 1);
+      assert.match(afterReload.label, /Milton Keynes Central/);
+
+      await cdp.evaluate(`() => document.querySelector('#preset-list button[data-remove-route]').click()`);
+      const afterRemove = await cdp.evaluate(`() => ({
+        savedButtons: document.querySelectorAll('#preset-list button[data-saved-route]').length,
+        starterButtons: document.querySelectorAll('#preset-list button[data-starter-preset]').length,
+        stored: JSON.parse(localStorage.getItem('ticket-tapper-saved-routes:v1') || '[]'),
+      })`);
+      assert.equal(afterRemove.savedButtons, 0);
+      assert.ok(afterRemove.starterButtons > 0, 'Starter presets should return after removing last saved route');
+      assert.equal(afterRemove.stored.length, 0);
+
+      await cdp.reload();
+      await waitForAppBoot(cdp);
+      const afterSecondReload = await cdp.evaluate(`() => ({
+        savedButtons: document.querySelectorAll('#preset-list button[data-saved-route]').length,
+        stored: JSON.parse(localStorage.getItem('ticket-tapper-saved-routes:v1') || '[]'),
+      })`);
+      assert.equal(afterSecondReload.savedButtons, 0);
+      assert.equal(afterSecondReload.stored.length, 0);
+    });
+
+    // Scenario 4: All views navigation, lazy tables, history back/forward, TICK-P03-05
+    await runScenario('4. All views navigation, lazy tables, history & TICK-P03-05 context links', async () => {
+      const clickNav = async (view) => {
+        await cdp.evaluate(`() => document.querySelector('.nav-item[data-view="${view}"]').click()`);
+        await cdp.waitFor(
+          `() => {
+            const p = document.querySelector('[data-view-panel="${view}"]');
+            return p && p.hidden === false;
+          }`,
+          { label: `view ${view} visible` }
+        );
+      };
+
+      await clickNav('planner');
+      const plannerStats = await cdp.waitFor(`() => {
+        const rows = document.querySelectorAll('#planner-departures-tbody tr').length;
+        const q = document.getElementById('planner-card-quickest')?.textContent?.trim() || '';
+        return rows > 0 && q.length > 0 ? { rows, qLen: q.length } : null;
+      }`, { label: 'planner departures table' });
+      assert.ok(plannerStats.rows > 0);
+
+      await clickNav('cross-london');
+      const crossStats = await cdp.waitFor(`() => {
+        const fast = document.getElementById('pathfinder-card-fastest')?.textContent?.trim() || '';
+        const cheap = document.getElementById('pathfinder-card-cheapest')?.textContent?.trim() || '';
+        return fast.length > 0 && cheap.length > 0 ? { fastLen: fast.length, cheapLen: cheap.length } : null;
+      }`, { label: 'cross-london pathfinder cards' });
+      assert.ok(crossStats.fastLen > 0 && crossStats.cheapLen > 0);
+
+      await clickNav('anomalies');
+      const anomaliesStats = await cdp.waitFor(`() => {
+        const topRows = [...document.querySelectorAll('#anomalies-tbody tr')];
+        const minedRows = [...document.querySelectorAll('#mined-short-starts-tbody tr')];
+        const loadedTop = topRows.some((r) => !r.textContent.includes('Loading'));
+        const loadedMined = minedRows.some((r) => !r.textContent.includes('Loading'));
+        return loadedTop && loadedMined ? { topCount: topRows.length, minedCount: minedRows.length } : null;
+      }`, { label: 'lazy-loaded anomalies tables' });
+      assert.ok(anomaliesStats.topCount > 0 && anomaliesStats.minedCount > 0);
+
+      await clickNav('fares');
+      const faresCount = await cdp.waitFor(
+        `() => document.querySelectorAll('#fares-tbody tr').length`,
+        { label: 'fares table rows' }
+      );
+      assert.ok(faresCount > 0);
+
+      await clickNav('stations');
+      const stationsStats = await cdp.waitFor(`() => {
+        const rows = document.querySelectorAll('#stations-tbody tr').length;
+        const svgs = document.querySelectorAll('#stations-cap-chart svg').length;
+        return rows > 0 && svgs > 0 ? { rows, svgs } : null;
+      }`, { label: 'stations table and chart' });
+      assert.ok(stationsStats.rows > 0 && stationsStats.svgs === 1);
+
+      await clickNav('zones');
+      const zonesStats = await cdp.waitFor(`() => {
+        const rows = [...document.querySelectorAll('#zones-tbody tr')];
+        const loaded = rows.length > 0 && !rows[0].textContent.includes('Loading');
+        const chart = document.querySelectorAll('#zones-dist-chart svg').length;
+        const countText = document.getElementById('zones-count')?.textContent || '';
+        return loaded && chart > 0 ? { rows: rows.length, countText } : null;
+      }`, { label: 'lazy-loaded zones table and chart' });
+      assert.ok(zonesStats.rows > 0);
+      assert.match(zonesStats.countText, /659/);
+
+      // Back / Forward history check (stations <-> zones)
+      await cdp.evaluate(`() => history.back()`);
+      await cdp.waitFor(
+        `() => window.location.hash === '#stations' && document.getElementById('view-stations').hidden === false`,
+        { label: 'history.back() to stations' }
+      );
+      await cdp.evaluate(`() => history.forward()`);
+      await cdp.waitFor(
+        `() => window.location.hash === '#zones' && document.getElementById('view-zones').hidden === false`,
+        { label: 'history.forward() to zones' }
+      );
+
+      // Navigate to benchmark view (via hash/link)
+      await cdp.evaluate(`() => { window.location.hash = '#benchmark'; }`);
+      const benchmarkStats = await cdp.waitFor(`() => {
+        const panel = document.getElementById('view-benchmark');
+        if (!panel || panel.hidden) return null;
+        const base = document.querySelectorAll('#mkc-baselines-tbody tr').length;
+        const comp = document.querySelectorAll('#mkc-comparisons-tbody tr').length;
+        return base > 0 && comp > 0 ? { base, comp } : null;
+      }`, { label: 'benchmark tables' });
+      assert.ok(benchmarkStats.base > 0 && benchmarkStats.comp > 0);
+
+      // Return to calculator and verify TICK-P03-05
+      await clickNav('calculator');
+
+      // TICK-P03-05 (a): TfL Zone 5 -> Bushey
+      await cdp.evaluate(`() => {
+        const setSelect = (id, value) => {
+          const el = document.getElementById(id);
+          el.value = value;
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        setSelect('in-from', 'TfL Zone 5');
+        setSelect('in-to', 'Bushey');
+        document.getElementById('calc-search-form').requestSubmit();
+      }`);
+      const ctxZone5Bushey = await cdp.waitFor(`() => {
+        const slot = document.getElementById('calc-context-links');
+        if (!slot || slot.hidden) return null;
+        return slot.textContent.includes('Next trains to Bushey (BSH)') ? slot.textContent : null;
+      }`, { label: 'TICK-P03-05 TfL Zone 5 -> Bushey context link' });
+      assert.match(ctxZone5Bushey, /Next trains to Bushey \(BSH\)/);
+      assert.equal(ctxZone5Bushey.includes('Putney to Euston'), false);
+
+      // TICK-P03-05 (b): NR:Putney -> London Euston (via unified station search combobox)
+      await cdp.evaluate(`() => {
+        document.getElementById('toggle-search-from').click();
+        const input = document.getElementById('search-from');
+        input.value = 'Putney';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }`);
+      await cdp.waitFor(
+        `() => Boolean(document.querySelector('#results-from button[data-pick-station="NR:Putney"]'))`,
+        { label: 'Putney NR station search result' }
+      );
+      await cdp.evaluate(`() => {
+        document.querySelector('#results-from button[data-pick-station="NR:Putney"]').click();
+        const toEl = document.getElementById('in-to');
+        toEl.value = 'London Euston';
+        toEl.dispatchEvent(new Event('change', { bubbles: true }));
+        document.getElementById('calc-search-form').requestSubmit();
+      }`);
+      const ctxPutneyEus = await cdp.waitFor(`() => {
+        const slot = document.getElementById('calc-context-links');
+        if (!slot || slot.hidden) return null;
+        return slot.textContent.includes('Cross-London routes (Putney to Euston)') ? slot.textContent : null;
+      }`, { label: 'TICK-P03-05 NR:Putney -> London Euston context link' });
+      assert.match(ctxPutneyEus, /Cross-London routes \(Putney to Euston\)/);
+    });
+
+    // Scenario 5: Responsive & accessibility checks
+    await runScenario('5. Responsive resize, mobile drawer inert, strategy buttons, labels & theme toggle', async () => {
+      // 5a. Resize 900px -> 1100px reopens #calc-options-disclosure (TICK-P01-04)
+      await cdp.setViewport(900, 800, false);
+      await cdp.waitFor(`() => window.matchMedia('(max-width: 960px)').matches`, { label: 'narrow viewport 900px' });
+      await cdp.evaluate(`() => { document.getElementById('calc-options-disclosure').open = false; }`);
+      await cdp.setViewport(1100, 800, false);
+      const reopened = await cdp.waitFor(
+        `() => document.getElementById('calc-options-disclosure').open === true`,
+        { label: 'calc-options-disclosure reopened at 1100px' }
+      );
+      assert.equal(reopened, true);
+
+      // 5b. Mobile drawer sets inert on .canvas AND header.mobile-bar (TICK-P03-01)
+      await cdp.setViewport(390, 844, true);
+      await cdp.waitFor(`() => window.matchMedia('(max-width: 768px)').matches`, { label: 'mobile viewport 390px' });
+      await cdp.evaluate(`() => document.getElementById('menu-open').click()`);
+      const drawerOpenState = await cdp.waitFor(`() => {
+        const sb = document.getElementById('app-sidebar');
+        if (!sb.classList.contains('open')) return null;
+        return {
+          sidebarOpen: sb.classList.contains('open'),
+          canvasInert: document.querySelector('.canvas').inert,
+          mobileBarInert: document.querySelector('header.mobile-bar').inert,
+        };
+      }`, { label: 'mobile drawer open with inert' });
+      assert.equal(drawerOpenState.sidebarOpen, true);
+      assert.equal(drawerOpenState.canvasInert, true);
+      assert.equal(drawerOpenState.mobileBarInert, true);
+
+      await cdp.evaluate(`() => document.getElementById('menu-close').click()`);
+      const drawerClosedState = await cdp.waitFor(`() => {
+        const sb = document.getElementById('app-sidebar');
+        if (sb.classList.contains('open')) return null;
+        return {
+          sidebarOpen: sb.classList.contains('open'),
+          canvasInert: document.querySelector('.canvas').inert,
+          mobileBarInert: document.querySelector('header.mobile-bar').inert,
+        };
+      }`, { label: 'mobile drawer closed' });
+      assert.equal(drawerClosedState.sidebarOpen, false);
+      assert.equal(drawerClosedState.canvasInert, false);
+      assert.equal(drawerClosedState.mobileBarInert, false);
+
+      // 5c. Strategy rows expose native <button class="strategy-toggle" aria-expanded> (TICK-P03-01)
+      await cdp.setViewport(1280, 900, false);
+      await cdp.evaluate(`() => {
+        const setSelect = (id, value) => {
+          const el = document.getElementById(id);
+          el.value = value;
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        setSelect('in-from', 'Milton Keynes Central');
+        setSelect('in-to', 'London Euston');
+        document.getElementById('calc-search-form').requestSubmit();
+        document.getElementById('strategies-panel').open = true;
+      }`);
+      const strategyButtons = await cdp.waitFor(`() => {
+        const btns = [...document.querySelectorAll('#strategies-tbody button.strategy-toggle[aria-expanded]')];
+        return btns.length > 0 ? btns.length : null;
+      }`, { label: 'native strategy-toggle buttons' });
+      assert.ok(strategyButtons > 0);
+      const toggled = await cdp.evaluate(`() => {
+        const btn = document.querySelector('#strategies-tbody button.strategy-toggle[aria-expanded]');
+        const before = btn.getAttribute('aria-expanded');
+        btn.click();
+        const after = document.querySelector('#strategies-tbody button.strategy-toggle[aria-expanded]').getAttribute('aria-expanded');
+        return { before, after };
+      }`);
+      assert.notEqual(toggled.before, toggled.after);
+
+      // 5d. #fares-search and #zones-search have non-empty accessible names
+      const searchLabels = await cdp.evaluate(`() => ({
+        fares: (document.getElementById('fares-search')?.getAttribute('aria-label') || '').trim(),
+        zones: (document.getElementById('zones-search')?.getAttribute('aria-label') || '').trim(),
+      })`);
+      assert.ok(searchLabels.fares.length > 0, '#fares-search must have non-empty aria-label');
+      assert.ok(searchLabels.zones.length > 0, '#zones-search must have non-empty aria-label');
+
+      // 5e. Dark-mode toggle (#theme-toggle) persists across reload
+      await cdp.evaluate(`() => {
+        localStorage.removeItem('ticket-tapper-theme');
+        document.documentElement.dataset.theme = 'light';
+        document.getElementById('theme-toggle').click();
+      }`);
+      const afterToggle = await cdp.evaluate(`() => ({
+        themeAttr: document.documentElement.dataset.theme,
+        storedTheme: localStorage.getItem('ticket-tapper-theme'),
+        pressed: document.getElementById('theme-toggle').getAttribute('aria-pressed'),
+      })`);
+      assert.equal(afterToggle.themeAttr, 'dark');
+      assert.equal(afterToggle.storedTheme, 'dark');
+      assert.equal(afterToggle.pressed, 'true');
+
+      await cdp.reload();
+      await waitForAppBoot(cdp);
+      const afterThemeReload = await cdp.evaluate(`() => ({
+        themeAttr: document.documentElement.dataset.theme,
+        storedTheme: localStorage.getItem('ticket-tapper-theme'),
+        pressed: document.getElementById('theme-toggle').getAttribute('aria-pressed'),
+      })`);
+      assert.equal(afterThemeReload.themeAttr, 'dark');
+      assert.equal(afterThemeReload.storedTheme, 'dark');
+      assert.equal(afterThemeReload.pressed, 'true');
+    });
+
+    const totalMs = (performance.now() - suiteStart).toFixed(0);
+    console.log(`ALL UI SMOKE SCENARIOS PASSED (${totalMs} ms)`);
+  } finally {
+    if (cdp) cdp.close();
+    if (child && !child.killed) {
+      child.kill();
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 2000);
+        child.once('exit', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+    await new Promise((resolve) => server.close(() => resolve()));
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        fs.rmSync(userDataDir, { recursive: true, force: true });
+        break;
+      } catch {
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    }
+  }
+}
+
+await run();

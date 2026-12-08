@@ -1400,3 +1400,122 @@ select.input {
   color: #fff;
   text-decoration-color: currentColor;
 }
+
+/* Strategy row native disclosure button & landing quick-pick corridor chips */
+.strategy-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.strategy-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.calc-quick-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+#view-calculator[data-searched="true"] .calc-quick-picks {
+  display: none;
+}
+
+.calc-quick-picks-label {
+  font-family: var(--font-head);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-right: 4px;
+}
+
+.calc-quick-chip {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 0.82rem;
+}
+
+/* Service worker update-ready toast banner */
+.sw-update-banner {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 300;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  max-width: min(440px, calc(100vw - 24px));
+  padding: 12px 14px 12px 16px;
+  border-radius: var(--radius-card);
+  border: 1px solid light-dark(var(--border), var(--navy-3));
+  background: light-dark(var(--surface), var(--navy-2));
+  color: var(--ink);
+  box-shadow: var(--shadow-lift);
+  animation: rise var(--t-ui) var(--ease-out) both;
+}
+
+.sw-update-banner-text {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.sw-update-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.sw-update-banner .btn {
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 0.85rem;
+}
+
+.sw-update-banner .sw-update-dismiss {
+  padding: 0 10px;
+}
+
+@media (max-width: 640px) {
+  .sw-update-banner {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-update-banner {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media print {
+  .sw-update-banner {
+    display: none !important;
+  }
+}

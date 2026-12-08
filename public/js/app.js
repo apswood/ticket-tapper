@@ -36,8 +36,9 @@ import {
   renderAnomalies,
   bindSecondaryEvents,
 } from './view-secondary.js';
-import { initPlannerView, renderPlannerView, applyPlannerParams } from './view-planner.js?v=5';
+import { initPlannerView, renderPlannerView, applyPlannerParams } from './view-planner.js?v=6';
 import { initCrossLondonView, renderCrossLondonView, applyCrossLondonParams } from './view-cross-london.js?v=2';
+import { registerServiceWorker } from './sw-register.js';
 
 // ---------- Application State ----------
 const DEFAULT_INPUT = {
@@ -122,6 +123,7 @@ const state = {
     sortDir: 'asc',
   },
   stationsRoute: 'WCML',
+  anomaliesCorridor: 'ALL',
   zonesLookup: {
     query: '',
     zoneGroup: 'ALL',
@@ -131,14 +133,23 @@ const state = {
 };
 
 // ---------- URL Hash / Query Serialization ----------
+let lastHandledHash = window.location.hash;
+
 async function readUrlState() {
   const raw = window.location.hash.replace(/^#/, '');
-  if (!raw) return;
+  if (!raw) {
+    state.view = 'calculator';
+    setCalculatorSearched(state, false);
+    return;
+  }
   const [viewPart, queryPart] = raw.split('?');
   if (Object.hasOwn(VIEW_TITLES, viewPart)) {
     state.view = viewPart;
   }
-  if (!queryPart) return;
+  if (!queryPart) {
+    if (viewPart === 'calculator') setCalculatorSearched(state, false);
+    return;
+  }
   const params = new URLSearchParams(queryPart);
   if (viewPart === 'planner') {
     applyPlannerParams(params);
@@ -187,7 +198,7 @@ async function readUrlState() {
   setCalculatorSearched(state, true);
 }
 
-function buildShareUrl() {
+function buildCalculatorParams() {
   const encodeParam = (val) => {
     if (typeof val === 'string' && val.startsWith('NR:')) return val;
     return STATION_BY_NAME.get(val)?.crs || val;
@@ -196,7 +207,7 @@ function buildShareUrl() {
   const toCrs = encodeParam(state.input.to);
   const fn = cleanTflName(state.input.from, state.input.fromTflName);
   const tn = cleanTflName(state.input.to, state.input.toTflName);
-  const params = new URLSearchParams({
+  return new URLSearchParams({
     from: fromCrs,
     to: toCrs,
     ...(fn ? { fn } : {}),
@@ -210,18 +221,29 @@ function buildShareUrl() {
     ...(state.input.avoidShortStart ? { noss: '1' } : {}),
     ...(state.input.stepFree ? { sf: '1' } : {}),
   });
-  const base = window.location.href.split('#')[0];
-  return `${base}#calculator?${params.toString()}`;
 }
 
-function updateHash({ preserveQuery = false } = {}) {
-  const target = `#${state.view}`;
+function buildCalculatorHash() {
+  if (!state.hasSearched) return '#calculator';
+  return `#calculator?${buildCalculatorParams().toString()}`;
+}
+
+function buildShareUrl() {
+  const base = window.location.href.split('#')[0];
+  return `${base}#calculator?${buildCalculatorParams().toString()}`;
+}
+
+function updateHash({ preserveQuery = false, push = false } = {}) {
+  const target = state.view === 'calculator' ? buildCalculatorHash() : `#${state.view}`;
   const current = window.location.hash;
   if (preserveQuery && current.startsWith(`#${state.view}?`)) {
+    lastHandledHash = current;
     return;
   }
   if (current !== target) {
-    history.replaceState(null, '', target);
+    if (push) history.pushState(null, '', target);
+    else history.replaceState(null, '', target);
+    lastHandledHash = window.location.hash;
   }
 }
 
@@ -348,11 +370,13 @@ function toggleMobileNav(open) {
   const bd = $('sidebar-backdrop');
   const btn = $('menu-open');
   const canvas = document.querySelector('.canvas');
+  const mobileBar = document.querySelector('header.mobile-bar');
   const wasOpen = sb ? sb.classList.contains('open') : false;
   if (sb) sb.classList.toggle('open', open);
   if (bd) bd.classList.toggle('open', open);
   if (btn) btn.setAttribute('aria-expanded', String(open));
   if (canvas) canvas.inert = Boolean(open);
+  if (mobileBar) mobileBar.inert = Boolean(open);
   if (open && !wasOpen) {
     const target = $('menu-close') || sb?.querySelector('.nav-item');
     if (target && typeof target.focus === 'function') target.focus();
@@ -361,9 +385,9 @@ function toggleMobileNav(open) {
   }
 }
 
-export function switchView(viewName, closeDrawer = true, { preserveQuery = false } = {}) {
+export function switchView(viewName, closeDrawer = true, { preserveQuery = false, push = false } = {}) {
   state.view = viewName;
-  updateHash({ preserveQuery });
+  updateHash({ preserveQuery, push });
 
   document.querySelectorAll('[data-view-panel]').forEach((panel) => {
     panel.hidden = panel.dataset.viewPanel !== viewName;
@@ -384,16 +408,17 @@ export function switchView(viewName, closeDrawer = true, { preserveQuery = false
   else if (viewName === 'benchmark') renderBenchmark(state);
   else if (viewName === 'fares') renderFaresDb(state);
   else if (viewName === 'stations') renderStations(state);
-  else if (viewName === 'anomalies') return renderAnomalies();
+  else if (viewName === 'anomalies') return renderAnomalies(state);
   else if (viewName === 'zones') return loadAndRenderZonesView(state);
   if (viewName === 'disclaimer') window.scrollTo(0, 0);
   // Hook point for additional views (e.g. 'planner' via registerViewHandler('planner', renderPlannerView))
 }
 
 function openCalculatorWithSearch(nextInput = null) {
+  const crossView = state.view !== 'calculator';
   if (nextInput) state.input = nextInput;
   setCalculatorSearched(state, true);
-  return switchView('calculator');
+  return switchView('calculator', true, { push: crossView });
 }
 
 function onCalculatorInputChange() {
@@ -407,7 +432,7 @@ function bindEvents() {
   document.querySelectorAll('a[data-view], .nav-item[data-view]').forEach((el) => {
     el.addEventListener('click', (e) => {
       e.preventDefault();
-      switchView(el.dataset.view, true);
+      switchView(el.dataset.view, true, { push: true });
     });
   });
 
@@ -549,12 +574,41 @@ function bindEvents() {
     renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
   });
 
-  const btnSearchFares = $('btn-search-fares');
-  if (btnSearchFares) {
-    btnSearchFares.addEventListener('click', () => {
-      setCalculatorSearched(state, true);
-      renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
-      announceStatus('Fare comparison updated.');
+  const submitCalculatorSearch = () => {
+    setCalculatorSearched(state, true);
+    updateHash();
+    renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
+    announceStatus('Fare comparison updated.');
+  };
+  const calcSearchForm = $('calc-search-form');
+  if (calcSearchForm) {
+    calcSearchForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitCalculatorSearch();
+    });
+  } else {
+    const btnSearchFares = $('btn-search-fares');
+    if (btnSearchFares) btnSearchFares.addEventListener('click', submitCalculatorSearch);
+  }
+
+  const calcQuickPicks = $('calc-quick-picks');
+  if (calcQuickPicks) {
+    calcQuickPicks.addEventListener('click', (e) => {
+      const chip = e.target.closest('button[data-quick-from]');
+      if (!chip) return;
+      const from = chip.dataset.quickFrom;
+      const to = chip.dataset.quickTo;
+      if (!from || !to) return;
+      openCalculatorWithSearch({
+        ...DEFAULT_INPUT,
+        from,
+        to,
+        travelWindow: chip.dataset.quickWin || DEFAULT_INPUT.travelWindow,
+        railcard: chip.dataset.quickRc || DEFAULT_INPUT.railcard,
+        fromTflName: null,
+        toTflName: null,
+      });
+      announceStatus(`Loaded ${from} to ${to}.`);
     });
   }
 
@@ -696,7 +750,7 @@ function bindEvents() {
   bindCalculatorInteractions({
     state,
     onInputChange: onCalculatorInputChange,
-    onOpenBenchmark: () => switchView('benchmark'),
+    onOpenBenchmark: () => switchView('benchmark', true, { push: true }),
   });
 
   bindSecondaryEvents({
@@ -704,11 +758,16 @@ function bindEvents() {
     onOpenInCalculator: (nextInput) => openCalculatorWithSearch(nextInput),
   });
 
-  // Hash navigation
-  window.addEventListener('hashchange', async () => {
+  // Browser history & hash navigation
+  const syncFromUrl = async () => {
+    const current = window.location.hash;
+    if (current === lastHandledHash) return;
+    lastHandledHash = current;
     await readUrlState();
-    switchView(state.view, true, { preserveQuery: true });
-  });
+    switchView(state.view, true, { preserveQuery: true, push: false });
+  };
+  window.addEventListener('popstate', syncFromUrl);
+  window.addEventListener('hashchange', syncFromUrl);
 }
 
 // ---------- Colour Mode Toggle (Midsummer / Night Service) ----------
@@ -767,21 +826,6 @@ function initThemeToggle() {
   }
 
   syncThemeButtons();
-}
-
-// ---------- Service Worker Registration ----------
-function registerServiceWorker() {
-  if (!('serviceWorker' in navigator)) return;
-  const { protocol, hostname } = window.location;
-  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1';
-  if (protocol !== 'https:' && !isLocal) return;
-  const register = () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      // Ignore service worker registration errors
-    });
-  };
-  if (document.readyState === 'complete') register();
-  else window.addEventListener('load', register);
 }
 
 // ---------- Boot ----------
