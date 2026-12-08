@@ -32,6 +32,9 @@ export function announceStatus(msg) {
 // ---------- Draggable Sliding Segmented Controls ----------
 export function syncSegmentedThumb(container) {
   if (!container) return;
+  // A recalculation triggered mid-drag queues a sync; applying it would snap the thumb back to the
+  // pressed button and then the next pointermove would pull it away again (visible flicker).
+  if (container.classList.contains('is-dragging')) return;
   const thumb = container.querySelector('.seg-thumb');
   const active = container.querySelector('button[aria-pressed="true"]');
   if (!thumb || !active) return;
