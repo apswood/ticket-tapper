@@ -4,12 +4,12 @@
  * Compares multiple London termini simultaneously (e.g. (STP | KGX | MOG) -> WGC)
  * either right now (via cached /api/departures Darwin LDBWS) or at a user-selected
  * departure time, ranking Quickest Arrival vs Cheapest Valid Ticket using National Rail
- * restriction-code windows (public/js/rdm-restrictions.js) and station metadata
+ * ticket prices and barred times (public/js/planner-fares.js) and station metadata
  * (public/js/rdm-stations.js).
  */
-import { isRestrictionValidAt, RESTRICTION_CODES } from './rdm-restrictions.js';
+import { PLANNER_FARES } from './planner-fares.js';
 import { getRdmStationInfo, RDM_STATIONS, RDM_STATIONS_META } from './rdm-stations.js';
-import { FARES_DB, STATIONS } from './data.js';
+import { TFL_PAYG_ZONAL_FARES } from './data.js';
 import {
   findPatternsBetween,
   orientedPatternsFrom,
@@ -51,11 +51,6 @@ const CORE_PRESETS = {
     defaultOrigins: ['KGX', 'STP', 'MOG'],
     defaultWalkMins: { KGX: 0, STP: 4, MOG: 0, FPK: 0 },
     typicalJourneyMins: { KGX: 25, MOG: 43, STP: 33, FPK: 20 },
-    defaultFareTiers: [
-      { id: 'super-offpeak', label: 'Super Off-Peak Day Return', restrictionCode: 'US', price: 12.10 },
-      { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: 'C4', price: 14.90 },
-      { id: 'anytime', label: 'Anytime Day Return', restrictionCode: 'ANY', price: 21.80 },
-    ],
     // Representative hourly departure minutes past the hour for offline/chosen-time planning
     typicalDepartMinutes: {
       KGX: [6, 22, 36, 52],
@@ -73,11 +68,6 @@ const CORE_PRESETS = {
     defaultOrigins: ['KGX', 'STP', 'MOG'],
     defaultWalkMins: { KGX: 0, STP: 4, MOG: 0, FPK: 0 },
     typicalJourneyMins: { KGX: 23, MOG: 51, STP: 38, FPK: 18 },
-    defaultFareTiers: [
-      { id: 'super-offpeak', label: 'Super Off-Peak Day Return', restrictionCode: 'US', price: 15.60 },
-      { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: 'C4', price: 19.40 },
-      { id: 'anytime', label: 'Anytime Day Return', restrictionCode: 'ANY', price: 29.20 },
-    ],
     typicalDepartMinutes: {
       KGX: [5, 22, 35, 52],
       MOG: [12, 42],
@@ -94,10 +84,6 @@ const CORE_PRESETS = {
     defaultOrigins: ['PAD', 'EAL', 'ZFD', 'WAT'],
     defaultWalkMins: { PAD: 0, EAL: 0, ZFD: 0, LST: 0, WAT: 0 },
     typicalJourneyMins: { PAD: 28, EAL: 44, ZFD: 60, LST: 65, WAT: 78 },
-    defaultFareTiers: [
-      { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: 'B1', price: 24.40 },
-      { id: 'anytime', label: 'Anytime Day Return', restrictionCode: 'ANY', price: 33.70 },
-    ],
     typicalDepartMinutes: {
       PAD: [2, 15, 32, 45],
       EAL: [10, 25, 40, 55],
@@ -115,10 +101,6 @@ const CORE_PRESETS = {
     defaultOrigins: ['PAD', 'EAL', 'ZFD', 'LST'],
     defaultWalkMins: { PAD: 0, EAL: 0, ZFD: 0, LST: 0, SRA: 0 },
     typicalJourneyMins: { PAD: 24, EAL: 19, ZFD: 37, LST: 42, SRA: 50 },
-    defaultFareTiers: [
-      { id: 'el-payg-offpeak', label: 'Elizabeth line PAYG (Off-Peak)', restrictionCode: '8A', price: 13.90 },
-      { id: 'el-payg-peak', label: 'Elizabeth line PAYG (Peak)', restrictionCode: 'ANY', price: 13.90 },
-    ],
     typicalDepartMinutes: {
       PAD: [0, 15, 30, 45],
       EAL: [8, 23, 38, 53],
@@ -136,10 +118,6 @@ const CORE_PRESETS = {
     defaultOrigins: ['LST', 'SRA', 'ZFD', 'PAD'],
     defaultWalkMins: { LST: 0, SRA: 0, ZFD: 0, PAD: 0 },
     typicalJourneyMins: { LST: 24, SRA: 16, ZFD: 47, PAD: 55 },
-    defaultFareTiers: [
-      { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: 'B1', price: 15.80 },
-      { id: 'anytime', label: 'Anytime Day Return', restrictionCode: 'ANY', price: 23.40 },
-    ],
     typicalDepartMinutes: {
       LST: [5, 20, 35, 50],
       SRA: [13, 28, 43, 58],
@@ -156,10 +134,6 @@ const CORE_PRESETS = {
     defaultOrigins: ['PAD', 'ZFD', 'LST', 'LBG'],
     defaultWalkMins: { PAD: 0, ZFD: 0, LST: 0, LBG: 0 },
     typicalJourneyMins: { PAD: 29, ZFD: 20, LST: 16, LBG: 24 },
-    defaultFareTiers: [
-      { id: 'z1-4-offpeak', label: 'Zones 1-4 PAYG (Off-Peak)', restrictionCode: '8A', price: 3.40 },
-      { id: 'z1-4-peak', label: 'Zones 1-4 PAYG (Peak)', restrictionCode: 'ANY', price: 4.60 },
-    ],
     typicalDepartMinutes: {
       PAD: [3, 18, 33, 48],
       ZFD: [11, 26, 41, 56],
@@ -176,11 +150,6 @@ const CORE_PRESETS = {
     defaultOrigins: ['VIC', 'LBG', 'BFR', 'STP'],
     defaultWalkMins: { VIC: 0, LBG: 0, BFR: 0, STP: 0, CLJ: 0 },
     typicalJourneyMins: { VIC: 58, LBG: 63, BFR: 70, STP: 82, CLJ: 51 },
-    defaultFareTiers: [
-      { id: 'thameslink-offpeak', label: 'Thameslink Only Off-Peak', restrictionCode: 'B1', price: 22.80, operatorFilter: 'TL' },
-      { id: 'any-offpeak', label: 'Any Permitted Off-Peak', restrictionCode: 'B1', price: 29.50 },
-      { id: 'anytime', label: 'Anytime Day Return', restrictionCode: 'ANY', price: 48.90 },
-    ],
     typicalDepartMinutes: {
       VIC: [0, 15, 30, 45],
       LBG: [7, 22, 37, 52],
@@ -198,10 +167,6 @@ const CORE_PRESETS = {
     defaultOrigins: ['STP', 'ZFD', 'BFR'],
     defaultWalkMins: { STP: 0, ZFD: 0, CTK: 0, BFR: 0, LBG: 0 },
     typicalJourneyMins: { STP: 20, ZFD: 25, CTK: 27, BFR: 29, LBG: 34 },
-    defaultFareTiers: [
-      { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: '8A', price: 14.30 },
-      { id: 'anytime', label: 'Anytime Day Return', restrictionCode: 'ANY', price: 21.00 },
-    ],
     typicalDepartMinutes: {
       STP: [3, 12, 23, 32, 43, 52],
       ZFD: [8, 17, 28, 37, 48, 57],
@@ -219,11 +184,6 @@ const CORE_PRESETS = {
     defaultOrigins: ['EUS', 'CLJ'],
     defaultWalkMins: { EUS: 0, CLJ: 0, WFJ: 0 },
     typicalJourneyMins: { EUS: 35, CLJ: 66, WFJ: 29 },
-    defaultFareTiers: [
-      { id: 'super-offpeak', label: 'LNR Super Off-Peak Day Return', restrictionCode: 'KM', price: 24.40 },
-      { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: 'B1', price: 32.10 },
-      { id: 'anytime', label: 'Anytime Day Return', restrictionCode: 'ANY', price: 54.00 },
-    ],
     typicalDepartMinutes: {
       EUS: [4, 24, 34, 54],
       CLJ: [16, 46],
@@ -239,10 +199,6 @@ const CORE_PRESETS = {
     defaultOrigins: ['WAT', 'CLJ'],
     defaultWalkMins: { WAT: 0, CLJ: 0, WIM: 0 },
     typicalJourneyMins: { WAT: 27, CLJ: 21, WIM: 18 },
-    defaultFareTiers: [
-      { id: 'offpeak', label: 'Off-Peak Day Return', restrictionCode: '8A', price: 19.30 },
-      { id: 'anytime', label: 'Anytime Day Return', restrictionCode: 'ANY', price: 27.90 },
-    ],
     typicalDepartMinutes: {
       WAT: [5, 20, 35, 50],
       CLJ: [12, 27, 42, 57],
@@ -254,7 +210,7 @@ const CORE_PRESETS = {
 /**
  * Every other RDM station, sorted onto its line and the terminus people mostly
  * travel from. [crs, group, line summary, Travel-from origins, how many origins
- * start selected, fare anchor (pair used for the headline fares), direction].
+ * start selected, direction].
  * Origins are ones with a direct train in line-patterns.js, so the calling
  * points and timetable estimates line up. Watford Junction is reachable from
  * Euston (LNR + Overground Lioness) and from Clapham Junction / West Brompton on
@@ -262,130 +218,126 @@ const CORE_PRESETS = {
  * Willesden Junction onto the Lioness).
  */
 const EXTRA_DESTINATIONS = [
-  ['HML', G_WCML, 'London Northwestern Railway', ['EUS', 'WFJ', 'HRW'], 2, 'EUS'],
-  ['WFJ', G_WCML, 'LNR, Overground Lioness & Southern (West London Line)', ['EUS', 'CLJ', 'WBP', 'WIJ', 'HRW', 'ECR'], 3, 'EUS'],
-  ['FPK', G_ECML, 'Great Northern & Thameslink', ['KGX', 'MOG', 'STP', 'HHY'], 3, 'KGX'],
-  ['PBO', G_ECML, 'LNER, Great Northern & Thameslink', ['KGX', 'STP', 'FPK', 'ZFD', 'LBG'], 3, 'KGX'],
-  ['LTN', G_MML, 'Thameslink & East Midlands Railway', ['STP', 'ZFD', 'BFR', 'LBG', 'CTK'], 3, 'STP'],
-  ['LUT', G_MML, 'Thameslink & East Midlands Railway', ['STP', 'ZFD', 'BFR', 'LBG', 'CTK'], 3, 'STP'],
-  ['BDM', G_MML, 'Thameslink & East Midlands Railway', ['STP', 'ZFD', 'BFR', 'LBG', 'CTK'], 3, 'STP'],
-  ['ECR', G_BML, 'Southern & Thameslink', ['VIC', 'LBG', 'BFR', 'STP', 'CLJ', 'WBP'], 3, 'VIC'],
-  ['GTW', G_BML, 'Gatwick Express, Southern & Thameslink', ['VIC', 'LBG', 'BFR', 'STP', 'CLJ'], 3, 'VIC'],
-  ['TBD', G_BML, 'Southern & Thameslink', ['VIC', 'LBG', 'BFR', 'STP', 'CLJ'], 3, 'VIC'],
-  ['HHE', G_BML, 'Southern & Thameslink', ['VIC', 'LBG', 'BFR', 'STP', 'CLJ'], 3, 'VIC'],
-  ['VXH', G_SW, 'South Western Railway', ['WAT', 'CLJ', 'WIM', 'SUR'], 2, 'WAT'],
-  ['PUT', G_SW, 'South Western Railway', ['WAT', 'VXH', 'CLJ'], 3, 'WAT'],
-  ['WIM', G_SW, 'South Western Railway & Thameslink', ['WAT', 'VXH', 'CLJ', 'STP', 'BFR', 'ZFD'], 3, 'WAT'],
-  ['RMD', G_SW, 'South Western Railway & Overground Mildmay', ['WAT', 'VXH', 'CLJ', 'WIJ', 'SRA', 'HHY'], 3, 'WAT'],
-  ['SUR', G_SW, 'South Western Railway', ['WAT', 'VXH', 'CLJ', 'WIM'], 3, 'WAT'],
-  ['SNS', G_SW, 'South Western Railway (Reading line)', ['WAT', 'VXH', 'CLJ', 'RMD', 'PUT'], 3, 'WAT'],
-  ['GLD', G_SW, 'South Western Railway (via Woking)', ['WAT', 'CLJ', 'SUR'], 2, 'WAT'],
-  ['BSK', G_SW, 'South Western Railway', ['WAT', 'CLJ', 'SUR', 'WOK'], 2, 'WAT'],
-  ['EAL', G_GW, 'Elizabeth line & GWR', ['PAD', 'ZFD', 'LST', 'SRA'], 3, 'PAD'],
-  ['HAY', G_GW, 'Elizabeth line', ['PAD', 'EAL', 'ZFD', 'LST'], 3, 'PAD'],
-  ['SLO', G_GW, 'Elizabeth line & GWR', ['PAD', 'EAL', 'ZFD', 'LST'], 3, 'PAD'],
-  ['MAI', G_GW, 'Elizabeth line & GWR', ['PAD', 'EAL', 'ZFD', 'LST'], 3, 'PAD'],
-  ['SRA', G_GE, 'Elizabeth line, Greater Anglia & Overground', ['LST', 'ZFD', 'PAD', 'HHY', 'CLJ', 'RMD'], 3, 'LST'],
-  ['CLJ', G_LO, 'SWR, Southern & Overground', ['WAT', 'VIC', 'VXH', 'WBP', 'HHY', 'ECR'], 3, 'WAT'],
-  ['WBP', G_LO, 'Overground Mildmay & Southern', ['CLJ', 'WIJ', 'SRA', 'ECR', 'HHY'], 3, 'CLJ'],
-  ['WIJ', G_LO, 'Overground Lioness & Mildmay', ['EUS', 'CLJ', 'WBP', 'RMD', 'SRA', 'HHY'], 3, 'EUS'],
-  ['HHY', G_LO, 'Great Northern & Overground', ['MOG', 'FPK', 'SRA', 'CLJ', 'WIJ'], 3, 'MOG'],
-  ['EUS', G_LDN, 'WCML & Overground Lioness', ['MKC', 'HML', 'WFJ', 'WIJ'], 3, 'MKC', 'toLondon'],
-  ['KGX', G_LDN, 'ECML & Great Northern', ['PBO', 'SVG', 'WGC', 'FPK'], 3, 'PBO', 'toLondon'],
-  ['MOG', G_LDN, 'Great Northern', ['WGC', 'SVG', 'FPK', 'HHY'], 3, 'WGC', 'toLondon'],
-  ['STP', G_LDN, 'MML & Thameslink', ['BDM', 'LUT', 'LTN', 'SAC'], 3, 'BDM', 'toLondon'],
-  ['ZFD', G_LDN, 'Thameslink & Elizabeth line', ['SAC', 'LTN', 'GTW', 'RDG', 'SNF', 'ABW'], 3, 'SAC', 'toLondon'],
-  ['CTK', G_LDN, 'Thameslink core', ['BDM', 'SAC', 'BTN', 'GTW', 'WIM'], 3, 'SAC', 'toLondon'],
-  ['BFR', G_LDN, 'Thameslink core', ['BDM', 'SAC', 'BTN', 'GTW', 'WIM'], 3, 'SAC', 'toLondon'],
-  ['LBG', G_LDN, 'Thameslink, Southern & Southeastern', ['BTN', 'GTW', 'ECR', 'ABW', 'BDM'], 3, 'BTN', 'toLondon'],
-  ['VIC', G_LDN, 'Brighton Main Line', ['BTN', 'HHE', 'GTW', 'ECR', 'CLJ'], 3, 'BTN', 'toLondon'],
-  ['WAT', G_LDN, 'South Western', ['BSK', 'GLD', 'WOK', 'SUR', 'SNS', 'CLJ'], 3, 'WOK', 'toLondon'],
-  ['PAD', G_LDN, 'GWML & Elizabeth line', ['RDG', 'MAI', 'SLO', 'HAY', 'EAL'], 3, 'RDG', 'toLondon'],
-  ['LST', G_LDN, 'GEML & Elizabeth line', ['SNF', 'SRA', 'ABW'], 3, 'SNF', 'toLondon'],
+  ['HML', G_WCML, 'London Northwestern Railway', ['EUS', 'WFJ', 'HRW'], 2],
+  ['WFJ', G_WCML, 'LNR, Overground Lioness & Southern (West London Line)', ['EUS', 'CLJ', 'WBP', 'WIJ', 'HRW', 'ECR'], 3],
+  ['FPK', G_ECML, 'Great Northern & Thameslink', ['KGX', 'MOG', 'STP', 'HHY'], 3],
+  ['PBO', G_ECML, 'LNER, Great Northern & Thameslink', ['KGX', 'STP', 'FPK', 'ZFD', 'LBG'], 3],
+  ['LTN', G_MML, 'Thameslink & East Midlands Railway', ['STP', 'ZFD', 'BFR', 'LBG', 'CTK'], 3],
+  ['LUT', G_MML, 'Thameslink & East Midlands Railway', ['STP', 'ZFD', 'BFR', 'LBG', 'CTK'], 3],
+  ['BDM', G_MML, 'Thameslink & East Midlands Railway', ['STP', 'ZFD', 'BFR', 'LBG', 'CTK'], 3],
+  ['ECR', G_BML, 'Southern & Thameslink', ['VIC', 'LBG', 'BFR', 'STP', 'CLJ', 'WBP'], 3],
+  ['GTW', G_BML, 'Gatwick Express, Southern & Thameslink', ['VIC', 'LBG', 'BFR', 'STP', 'CLJ'], 3],
+  ['TBD', G_BML, 'Southern & Thameslink', ['VIC', 'LBG', 'BFR', 'STP', 'CLJ'], 3],
+  ['HHE', G_BML, 'Southern & Thameslink', ['VIC', 'LBG', 'BFR', 'STP', 'CLJ'], 3],
+  ['VXH', G_SW, 'South Western Railway', ['WAT', 'CLJ', 'WIM', 'SUR'], 2],
+  ['PUT', G_SW, 'South Western Railway', ['WAT', 'VXH', 'CLJ'], 3],
+  ['WIM', G_SW, 'South Western Railway & Thameslink', ['WAT', 'VXH', 'CLJ', 'STP', 'BFR', 'ZFD'], 3],
+  ['RMD', G_SW, 'South Western Railway & Overground Mildmay', ['WAT', 'VXH', 'CLJ', 'WIJ', 'SRA', 'HHY'], 3],
+  ['SUR', G_SW, 'South Western Railway', ['WAT', 'VXH', 'CLJ', 'WIM'], 3],
+  ['SNS', G_SW, 'South Western Railway (Reading line)', ['WAT', 'VXH', 'CLJ', 'RMD', 'PUT'], 3],
+  ['GLD', G_SW, 'South Western Railway (via Woking)', ['WAT', 'CLJ', 'SUR'], 2],
+  ['BSK', G_SW, 'South Western Railway', ['WAT', 'CLJ', 'SUR', 'WOK'], 2],
+  ['EAL', G_GW, 'Elizabeth line & GWR', ['PAD', 'ZFD', 'LST', 'SRA'], 3],
+  ['HAY', G_GW, 'Elizabeth line', ['PAD', 'EAL', 'ZFD', 'LST'], 3],
+  ['SLO', G_GW, 'Elizabeth line & GWR', ['PAD', 'EAL', 'ZFD', 'LST'], 3],
+  ['MAI', G_GW, 'Elizabeth line & GWR', ['PAD', 'EAL', 'ZFD', 'LST'], 3],
+  ['SRA', G_GE, 'Elizabeth line, Greater Anglia & Overground', ['LST', 'ZFD', 'PAD', 'HHY', 'CLJ', 'RMD'], 3],
+  ['CLJ', G_LO, 'SWR, Southern & Overground', ['WAT', 'VIC', 'VXH', 'WBP', 'HHY', 'ECR'], 3],
+  ['WBP', G_LO, 'Overground Mildmay & Southern', ['CLJ', 'WIJ', 'SRA', 'ECR', 'HHY'], 3],
+  ['WIJ', G_LO, 'Overground Lioness & Mildmay', ['EUS', 'CLJ', 'WBP', 'RMD', 'SRA', 'HHY'], 3],
+  ['HHY', G_LO, 'Great Northern & Overground', ['MOG', 'FPK', 'SRA', 'CLJ', 'WIJ'], 3],
+  ['EUS', G_LDN, 'WCML & Overground Lioness', ['MKC', 'HML', 'WFJ', 'WIJ'], 3, 'toLondon'],
+  ['KGX', G_LDN, 'ECML & Great Northern', ['PBO', 'SVG', 'WGC', 'FPK'], 3, 'toLondon'],
+  ['MOG', G_LDN, 'Great Northern', ['WGC', 'SVG', 'FPK', 'HHY'], 3, 'toLondon'],
+  ['STP', G_LDN, 'MML & Thameslink', ['BDM', 'LUT', 'LTN', 'SAC'], 3, 'toLondon'],
+  ['ZFD', G_LDN, 'Thameslink & Elizabeth line', ['SAC', 'LTN', 'GTW', 'RDG', 'SNF', 'ABW'], 3, 'toLondon'],
+  ['CTK', G_LDN, 'Thameslink core', ['BDM', 'SAC', 'BTN', 'GTW', 'WIM'], 3, 'toLondon'],
+  ['BFR', G_LDN, 'Thameslink core', ['BDM', 'SAC', 'BTN', 'GTW', 'WIM'], 3, 'toLondon'],
+  ['LBG', G_LDN, 'Thameslink, Southern & Southeastern', ['BTN', 'GTW', 'ECR', 'ABW', 'BDM'], 3, 'toLondon'],
+  ['VIC', G_LDN, 'Brighton Main Line', ['BTN', 'HHE', 'GTW', 'ECR', 'CLJ'], 3, 'toLondon'],
+  ['WAT', G_LDN, 'South Western', ['BSK', 'GLD', 'WOK', 'SUR', 'SNS', 'CLJ'], 3, 'toLondon'],
+  ['PAD', G_LDN, 'GWML & Elizabeth line', ['RDG', 'MAI', 'SLO', 'HAY', 'EAL'], 3, 'toLondon'],
+  ['LST', G_LDN, 'GEML & Elizabeth line', ['SNF', 'SRA', 'ABW'], 3, 'toLondon'],
 ];
 
-const GENERIC_FARE_TIERS = Object.freeze([
-  { id: 'offpeak', label: 'Off-Peak / Walk-up (indicative)', restrictionCode: 'B1', price: 18.0 },
-  { id: 'anytime', label: 'Anytime (indicative)', restrictionCode: 'ANY', price: 28.0 },
-]);
+const TOC_NAMES = {
+  LM: 'LNR', VT: 'Avanti', LF: 'Lumo', TL: 'Thameslink', GN: 'Great Northern', SN: 'Southern', GX: 'Gatwick Express', SW: 'SWR',
+  EM: 'EMR', GR: 'LNER', GC: 'Grand Central', XR: 'Elizabeth line', GW: 'GWR', LE: 'Greater Anglia', LO: 'Overground', SE: 'Southeastern',
+};
 
-const STATION_BY_CRS = new Map(STATIONS.filter((s) => s.crs).map((s) => [s.crs, s]));
-const OPERATOR_FILTERS = { 'Thameslink Only': 'TL', 'TL Only': 'TL', 'Southern Only': 'SN', 'GN Only': 'GN' };
-// "LNR Only" fares are not valid on Avanti but are on the Overground Lioness line (Euston - Watford Jn).
-const OPERATOR_EXCLUDES = { 'LNR Only': ['VT'] };
+// TfL pay as you go singles on the Elizabeth line (March 2026). Peak is 06:30-09:30 and 16:00-19:00 on weekdays, and any
+// time between Zone 1 and Heathrow.
+const TFL_PEAK = { XR: [[390, 569], [960, 1139]] };
+const paygTier = (id, label, price, rest = {}) => ({ id, label, restrictionCode: 'PAYG', price, tocs: ['XR'], ...rest });
+const HEATHROW_PAYG = [paygTier('payg-hxx', 'Elizabeth line pay as you go single', 15.5)];
+const Z4_PAYG = [
+  paygTier('payg-z4-offpeak', 'Zones 1-4 pay as you go single (off-peak)', TFL_PAYG_ZONAL_FARES.via1[4].offPeak, { weekday: TFL_PEAK }),
+  paygTier('payg-z4-peak', 'Zones 1-4 pay as you go single (peak)', TFL_PAYG_ZONAL_FARES.via1[4].peak),
+];
+const PAYG_TIERS = {
+  'PAD-HXX': HEATHROW_PAYG, 'ZFD-HXX': HEATHROW_PAYG, 'LST-HXX': HEATHROW_PAYG, 'SRA-HXX': HEATHROW_PAYG,
+  'PAD-ABW': Z4_PAYG, 'ZFD-ABW': Z4_PAYG, 'LST-ABW': Z4_PAYG,
+};
 
-function restrictionCodeFor(row, route) {
-  const code = String(row.validityCode || '').toUpperCase();
-  if (RESTRICTION_CODES[code]) return code;
-  const w = String(row.travelWindow || '');
-  if (/^anytime/i.test(w)) return 'ANY';
-  if (/super off-peak/i.test(w)) {
-    if (route === 'WCML') return 'KM';
-    if (['SWML', 'PDL', 'WRL'].includes(route)) return 'W1';
-    return 'US';
-  }
-  if (route === 'WCML') return 'MK';
-  if (route === 'ECML') return 'C4';
-  if (route === 'MML') return '8A';
-  return 'B1';
+/** Return tickets from one station to another, cheapest first, or null when there are none on sale. */
+export function fareTiersBetween(from, to) {
+  const key = `${from}-${to}`;
+  const rail = (PLANNER_FARES[key] || []).map((f) => ({
+    id: `${key}-${f.ticket}-${f.price}`,
+    label: f.tocs ? `${f.name} · ${f.tocs.map((t) => TOC_NAMES[t] || t).join(' / ')} only` : f.name,
+    restrictionCode: f.code || 'ANY',
+    price: f.price,
+    tocs: f.tocs,
+    weekday: f.weekday,
+    weekend: f.weekend,
+  }));
+  const tiers = [...(PAYG_TIERS[key] || []), ...rail].sort((a, b) => a.price - b.price);
+  return tiers.length ? tiers : null;
 }
 
 /**
- * Walk-up day-return tiers between two stations from the Fares DB (data.js),
- * cheapest per window. Returns null when the DB has no such pair.
+ * Fares for every origin of a destination. An origin with no fare of its own gets the Anytime fares of the first origin
+ * that has some, marked as a guide. Off-peak times differ by station, so those are not carried over.
  */
-export function fareTiersBetween(aCrs, bCrs) {
-  const a = STATION_BY_CRS.get(String(aCrs || '').toUpperCase());
-  const b = STATION_BY_CRS.get(String(bCrs || '').toUpperCase());
-  if (!a || !b) return null;
-  const route = a.order === 1 ? b.route : a.route;
-  const byWindow = new Map();
-  for (const f of FARES_DB) {
-    const pair = (f.origin === a.name && f.destination === b.name) || (f.origin === b.name && f.destination === a.name);
-    if (!pair) continue;
-    if (!/day return/i.test(f.ticketType) || /travelcard|payg|cross-london|evening|sunday|weekend/i.test(f.ticketType)) continue;
-    if (/weekend/i.test(f.travelWindow || '') || !Number.isFinite(f.baseAdultFare)) continue;
-    const prev = byWindow.get(f.travelWindow);
-    if (!prev || f.baseAdultFare < prev.baseAdultFare) byWindow.set(f.travelWindow, f);
+function presetFares(crs, origins) {
+  const fareTiersByOrigin = {};
+  for (const o of origins) {
+    const tiers = fareTiersBetween(o, crs);
+    if (tiers) fareTiersByOrigin[o] = tiers;
   }
-  if (!byWindow.size) return null;
-  return [...byWindow.values()]
-    .map((f) => {
-      const tier = {
-        id: `db-${f.id}`,
-        label: `${f.ticketType} · ${a.crs}–${b.crs}`,
-        restrictionCode: restrictionCodeFor(f, route),
-        price: f.baseAdultFare,
-        source: 'fares-db',
-      };
-      if (OPERATOR_FILTERS[f.operator]) tier.operatorFilter = OPERATOR_FILTERS[f.operator];
-      if (OPERATOR_EXCLUDES[f.operator]) tier.excludeOperators = OPERATOR_EXCLUDES[f.operator];
-      return tier;
-    })
-    .sort((x, y) => x.price - y.price);
+  const anchor = origins.find((o) => fareTiersByOrigin[o]?.some((t) => t.restrictionCode === 'ANY' && !t.tocs));
+  const defaultFareTiers = anchor
+    ? fareTiersByOrigin[anchor]
+        .filter((t) => t.restrictionCode === 'ANY' && !t.tocs)
+        .map((t) => ({ ...t, label: `${t.label} (guide, ${anchor} price)` }))
+    : [];
+  return { fareTiersByOrigin, defaultFareTiers };
 }
 
-function buildExtraPreset([crs, group, lineSummary, origins, defaultCount, anchor, direction = 'fromLondon']) {
+/** Is a ticket valid on a train leaving at this time? Barred times come from testing it against the real timetable. */
+export function checkTier(tier, depHHMM, { dayType = 'weekday', operatorCode = null } = {}) {
+  if (tier.tocs && operatorCode && !tier.tocs.includes(operatorCode)) {
+    return { valid: false, reason: `Only valid on ${tier.tocs.map((t) => TOC_NAMES[t] || t).join(' / ')}.`, nextValidTime: null };
+  }
+  const dep = parseHHMM(depHHMM);
+  if (dep === null) return { valid: false, reason: 'Departure time unknown.', nextValidTime: null };
+  const byToc = tier[dayType === 'weekend' ? 'weekend' : 'weekday'] || {};
+  // Operator unknown, or not seen on this route in the timetable: the time must be allowed for all of them
+  const ranges = byToc[operatorCode] || Object.values(byToc).flat();
+  const hit = ranges.find(([a, b]) => dep >= a && dep <= b);
+  if (!hit) return { valid: true, reason: 'Valid on this train.', nextValidTime: null };
+  const next = hit[1] < 1439 ? formatHHMM(hit[1] + 1) : null;
+  return { valid: false, reason: next ? `Not valid until ${next}.` : 'Not valid for the rest of the day.', nextValidTime: next };
+}
+
+function buildExtraPreset([crs, group, lineSummary, origins, defaultCount, direction = 'fromLondon']) {
   const info = getRdmStationInfo(crs);
   const typicalJourneyMins = {};
   const defaultWalkMins = {};
-  const fareTiersByOrigin = {};
   for (const o of origins) {
     const best = findPatternsBetween(o, crs)[0];
     typicalJourneyMins[o] = best ? best.journeyMins : 35;
     defaultWalkMins[o] = 0;
-    const tiers = fareTiersBetween(o, crs);
-    if (tiers) fareTiersByOrigin[o] = tiers;
-  }
-  const anchorTiers = fareTiersBetween(anchor, crs);
-  // No fare for this exact pair in the Fares DB: show the anchor pair's fares as an
-  // indicative guide, without operator limits that only apply to the anchor route.
-  for (const o of origins) {
-    if (fareTiersByOrigin[o] || !anchorTiers || o === anchor) continue;
-    fareTiersByOrigin[o] = anchorTiers.map(({ operatorFilter, excludeOperators, ...t }) => ({
-      ...t,
-      label: `${t.label} (indicative from ${o})`,
-    }));
   }
   return {
     destination: crs,
@@ -397,13 +349,12 @@ function buildExtraPreset([crs, group, lineSummary, origins, defaultCount, ancho
     defaultOrigins: origins.slice(0, defaultCount),
     defaultWalkMins,
     typicalJourneyMins,
-    defaultFareTiers: anchorTiers || GENERIC_FARE_TIERS,
-    fareTiersByOrigin,
+    ...presetFares(crs, origins),
   };
 }
 
 export const MULTI_TERMINUS_GROUPS = Object.freeze({
-  ...CORE_PRESETS,
+  ...Object.fromEntries(Object.entries(CORE_PRESETS).map(([crs, p]) => [crs, { ...p, ...presetFares(crs, p.origins) }])),
   ...Object.fromEntries(EXTRA_DESTINATIONS.filter(([crs]) => !CORE_PRESETS[crs]).map((row) => [row[0], buildExtraPreset(row)])),
 });
 
@@ -576,10 +527,7 @@ export function rankMultiTerminusDepartures({
   const destCrs = String(destination || '').toUpperCase();
   const preset = MULTI_TERMINUS_GROUPS[destCrs] || null;
   const sortTiers = (list) => list.slice().sort((a, b) => a.price - b.price);
-  const tiers = sortTiers(fareTiers && fareTiers.length ? fareTiers : preset?.defaultFareTiers || [
-    { id: 'offpeak', label: 'Off-Peak / Walk-up', restrictionCode: 'B1', price: 18.00 },
-    { id: 'anytime', label: 'Anytime', restrictionCode: 'ANY', price: 28.00 },
-  ]);
+  const tiers = sortTiers(fareTiers && fareTiers.length ? fareTiers : preset?.defaultFareTiers || []);
   // Per-origin fares (e.g. Clapham Jn -> Watford Jn differs from Euston -> Watford Jn).
   const tiersFor = (origCrs) =>
     !(fareTiers && fareTiers.length) && preset?.fareTiersByOrigin?.[origCrs]
@@ -651,27 +599,7 @@ export function rankMultiTerminusDepartures({
 
       // Evaluate every fare tier against this specific departure
       const tierEvaluations = tiersFor(origCrs).map((tier) => {
-        if (tier.excludeOperators && svc.operatorCode && tier.excludeOperators.includes(svc.operatorCode)) {
-          return {
-            ...tier,
-            valid: false,
-            reason: `Not valid on ${svc.operator || svc.operatorCode} services.`,
-            nextValidTime: null,
-          };
-        }
-        if (tier.operatorFilter && svc.operatorCode && tier.operatorFilter !== svc.operatorCode) {
-          return {
-            ...tier,
-            valid: false,
-            reason: `Restricted to ${tier.operatorFilter} services only.`,
-            nextValidTime: null,
-          };
-        }
-        const check = isRestrictionValidAt(tier.restrictionCode, svc.std || depHHMM, {
-          dayType,
-          direction: fareDirection,
-          arriveHHMM: arrHHMM,
-        });
+        const check = checkTier(tier, svc.std || depHHMM, { dayType, operatorCode: svc.operatorCode });
         return { ...tier, ...check };
       });
 
