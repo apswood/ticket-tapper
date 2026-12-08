@@ -420,6 +420,43 @@ export function resolveJourneyStations(fromRaw, toRaw) {
   return { fromStn, toStn, route };
 }
 
+/**
+ * Resolves season fare data for an outer station, switching to Thameslink-only BML seasons
+ * when the London end is a Thameslink core station.
+ */
+export function resolveSeasonData(outerStation, londonEnd) {
+  if (!outerStation?.name) return null;
+  const seasonBase = SEASON_FARE_BY_STATION.get(outerStation.name);
+  if (!seasonBase) return null;
+  if (seasonBase.thameslinkOnly && londonEnd?.thameslinkCore) {
+    return {
+      ...seasonBase,
+      ...seasonBase.thameslinkOnly,
+      operator: 'Thameslink Only',
+      notes: 'Point-to-point to London Thameslink stations; Thameslink trains only',
+    };
+  }
+  return seasonBase;
+}
+
+function isMkcKmShortStart(fare) {
+  return Boolean(
+    fare &&
+      fare.route === 'WCML' &&
+      (fare.validityCode === 'km' || fare.validityCode === 'mk') &&
+      (fare.origin === 'Milton Keynes Central' || fare.destination === 'Milton Keynes Central')
+  );
+}
+
+function describeShortStartTicket(fare, fallbackRoute = '') {
+  if (!fare) return fallbackRoute;
+  if (isMkcKmShortStart(fare)) {
+    return 'MKC–EUS LNR Super Off-Peak (OPR / KM / MK)';
+  }
+  const code = fare.validityCode ? ` (validity code ${fare.validityCode.toUpperCase()})` : '';
+  return `${fare.origin}–${fare.destination} ${fare.ticketType}${code}`;
+}
+
 export function evaluateJourney(input, opts = {}) {
   const fromRaw = resolveStation(input.from);
   const toRaw = resolveStation(input.to);
@@ -1128,6 +1165,7 @@ export function evaluateJourney(input, opts = {}) {
   // ---------- Winner & Verdict ----------
   const walkingEgg = checkWalkingEasterEgg(fromStn.name, toStn.name);
   let winner = null;
+  let shortStartWins = false;
   let digitalAlternative = null;
   let savingsVsDirect = null;
   let verdict = '';
@@ -1174,6 +1212,13 @@ export function evaluateJourney(input, opts = {}) {
             : '';
     const digitalSuffix = validOptions.some((o) => o.formatExcluded) ? formatTag : '';
     verdict = `${winner.label} wins — £${winner.weekly.toFixed(2)}${periodText}${saveText}${digitalSuffix}`;
+    shortStartWins =
+      winner?.id === 'split' &&
+      ((!isZone && (opt1.weekly == null || opt2.weekly < opt1.weekly)) ||
+        (isZone && opt2.fare?.highOrder > highOrder));
+    const shortStartClause = isMkcKmShortStart(opt2.fare)
+      ? 'MKC LNR Super Off-Peak KM/MK'
+      : describeShortStartTicket(opt2.fare, opt2.route);
 
     // Practical note matching Calculator!C20 with dynamic London Zone guidance
     const oysterRcLabel =
@@ -1232,12 +1277,15 @@ export function evaluateJourney(input, opts = {}) {
         )} with ${oysterRcLabel}). For Return trips, a Zones 1–6 Day Travelcard from ${
           outerStation.name
         } also covers ${crossStation.name}.`;
+        if (shortStartWins) {
+          practicalNote += ` Start/Finish Short wins on ${shortStartClause} under NRCoT 16.2 (NRCoT 16.1 allows unlimited breaks within validity; gatelines at ${outerStation.name} may require a manual staff check).`;
+        }
       }
     } else if (winner.id === 'contactless' && opt4.hitsWeeklyCap) {
       practicalNote =
         'Contactless Mon–Sun Weekly Capping wins. Use the exact same contactless card or device for every journey Monday to Sunday.';
-    } else if (winner.id === 'split' && (opt1.weekly == null || opt2.weekly < opt1.weekly)) {
-      practicalNote = `Start/Finish Short wins. Permitted under NRCoT 16.2 (MKC LNR Super Off-Peak KM/MK has no exclusion). NRCoT 16.1 allows unlimited breaks within validity. Gatelines at ${outerStation.name} may require a manual staff check.`;
+    } else if (shortStartWins) {
+      practicalNote = `Start/Finish Short wins. Permitted under NRCoT 16.2 (${shortStartClause} has no exclusion). NRCoT 16.1 allows unlimited breaks within validity. Gatelines at ${outerStation.name} may require a manual staff check.`;
     } else if (input.travelWindow === 'Weekday Peak') {
       practicalNote =
         'Weekday Peak rules: Network Railcard is not valid before 10:00 Mon–Fri. 16–25 and 26–30 Railcards apply with a £12.00 minimum fare (paper/e-ticket only; no peak PAYG discount).';
@@ -1304,16 +1352,12 @@ export function evaluateJourney(input, opts = {}) {
       body: `London Underground gates cannot scan National Rail e-tickets. Cross-London (+VIA LONDON), Zones 1–2 Tube/DLR, and Day Travelcard tickets must be printed as magnetic-stripe paper tickets at ${fromStn.name} (or posted in advance).`,
     });
   }
-  const shortStartWins =
-    winner?.id === 'split' &&
-    ((!isZone && (opt1.weekly == null || opt2.weekly < opt1.weekly)) ||
-      (isZone && opt2.route.includes('Milton Keynes') && outerStation.name !== 'Milton Keynes Central'));
-
   if (shortStartWins) {
+    const shortStartDetail = describeShortStartTicket(opt2.fare, opt2.route);
     rules.push({
       code: 'NRCoT 16.2',
       title: 'Start or finish short',
-      body: "Unless excluded by a specific ticket's terms & conditions, you may start, or break and resume, a journey (in either direction on a return) at any intermediate station. MKC–EUS LNR Super Off-Peak (OPR / KM / MK) has no exclusion.",
+      body: `Unless excluded by a specific ticket's terms & conditions, you may start, or break and resume, a journey (in either direction on a return) at any intermediate station. ${shortStartDetail} has no exclusion.`,
     });
     rules.push({
       code: 'NRCoT 16.1',
@@ -1465,17 +1509,8 @@ export function evaluateJourney(input, opts = {}) {
     winner &&
     winner.weekly != null
   ) {
-    const seasonBase = SEASON_FARE_BY_STATION.get(outerStation.name);
     const londonEnd = fromStn.order === 1 ? fromStn : toStn.order === 1 ? toStn : null;
-    const seasonData =
-      seasonBase && seasonBase.thameslinkOnly && londonEnd?.thameslinkCore
-        ? {
-            ...seasonBase,
-            ...seasonBase.thameslinkOnly,
-            operator: 'Thameslink Only',
-            notes: 'Point-to-point to London Thameslink stations; Thameslink trains only',
-          }
-        : seasonBase;
+    const seasonData = resolveSeasonData(outerStation, londonEnd);
     if (seasonData) {
       const sevenDay = {
         weekly: seasonData.sevenDay,
@@ -1714,12 +1749,12 @@ export function evaluateJourney(input, opts = {}) {
 }
 
 /** Computes 1-to-5 days weekly spend curve for Direct Rail vs Contactless PAYG (and Short-Start/Split if active) */
-export function calcWeeklyCurve(input) {
+export function calcWeeklyCurve(input, opts = {}) {
   const labels = ['1d', '2d', '3d', '4d', '5d'];
   const evals = [1, 2, 3, 4, 5].map((d) =>
     evaluateJourney(
       { ...input, daysLabel: d === 5 ? '5+ days' : d === 1 ? '1 day' : `${d} days` },
-      { skipNearbyTip: true, skipBreakeven: true }
+      { ...opts, skipNearbyTip: true, skipBreakeven: true }
     )
   );
 
@@ -1762,9 +1797,15 @@ export function calcWeeklyCurve(input) {
     series.push(paperMap[paperSeriesId]);
   }
 
+  const londonEnd =
+    baseEval.fromStn.order === 1
+      ? baseEval.fromStn
+      : baseEval.toStn.order === 1
+        ? baseEval.toStn
+        : null;
   const seasonData =
     baseEval.lowOrder === 1 && baseEval.highOrder > 1 && input.journeyType !== 'Single (One-Way)'
-      ? SEASON_FARE_BY_STATION.get(baseEval.outerStation.name) || null
+      ? resolveSeasonData(baseEval.outerStation, londonEnd)
       : null;
   const sevenDaySeason = seasonData ? seasonData.sevenDay : null;
   const flexiPerDay = seasonData ? round2(seasonData.flexi8 / 8) : null;

@@ -23,6 +23,7 @@ import {
   calcLondonAddon,
   evaluateJourney,
   calcWeeklyCurve,
+  resolveSeasonData,
   cheapestTflZonePair,
   tflZonalFare,
 } from '../public/js/engine.js';
@@ -1620,9 +1621,9 @@ test('Fare anomalies: generated top 5 is current and ranked by saving', async ()
     const res = evaluateJourney(a.input, { month: 6 });
     assert.equal(res.winner.daily, a.best.daily);
   }
-  // Top saving: Harpenden -> London Victoria (Zone 1 fallback) single via Luton Zones 1-2 (£11.60 vs £20.80)
-  assert.equal(fresh.anomalies[0].from, 'Harpenden');
-  assert.equal(fresh.anomalies[0].saving, 9.2);
+  // Top saving: Luton Airport Parkway -> London Victoria (Zone 1 fallback) single via Luton Zones 1-2 (£11.60 vs £21.70)
+  assert.equal(fresh.anomalies[0].from, 'Luton Airport Parkway');
+  assert.equal(fresh.anomalies[0].saving, 10.1);
 });
 
 test('MML Zones 1-2 Tube/DLR (NLC 0790): St Albans City beats Contactless PAYG and Luton U12 undercuts Harpenden & LTN', () => {
@@ -2425,4 +2426,144 @@ test('Dual-zone TfL stations: East Putney -> Earl\'s Court prices as Zone 2 -> Z
   // Boundary stations heading for a main-line terminus still use their inner zone (cheapest to Zone 1)
   const ecToEus = evaluateJourney({ ...base, from: 'TfL Zone 1', fromTflName: "Earl's Court", to: 'London Euston', travelWindow: 'Weekday Peak' });
   assert.equal(ecToEus.zonePayg, 6.2);
+});
+
+test('TICK-P02-02: calcWeeklyCurve applies BML thameslinkOnly seasons and forwards opts.month', () => {
+  const btnBase = {
+    from: 'Brighton',
+    railcard: 'None',
+    travelWindow: 'Weekday Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '5+ days',
+    journeyType: 'Return (Same Day)',
+  };
+
+  // Brighton -> London Bridge uses Thameslink-only season fares (£130.10 / £48.13)
+  const lbgEval = evaluateJourney({ ...btnBase, to: 'London Bridge' });
+  const lbgCurve = calcWeeklyCurve({ ...btnBase, to: 'London Bridge' });
+  assert.equal(lbgCurve.sevenDaySeason, lbgEval.seasonComparison.sevenDay.weekly);
+  assert.equal(lbgCurve.sevenDaySeason, 130.1);
+  assert.equal(lbgCurve.flexiPerDay, lbgEval.seasonComparison.flexi.perDay);
+  assert.equal(lbgCurve.flexiPerDay, 48.13);
+  assert.deepEqual(lbgCurve.sevenDaySeries, [130.1, 130.1, 130.1, 130.1, 130.1]);
+  assert.deepEqual(lbgCurve.flexiWeekly, [48.13, 96.26, 144.39, 192.52, 240.65]);
+
+  // Brighton -> London Victoria uses standard Any Permitted season fares (£142.00 / £54.53)
+  const vicEval = evaluateJourney({ ...btnBase, to: 'London Victoria' });
+  const vicCurve = calcWeeklyCurve({ ...btnBase, to: 'London Victoria' });
+  assert.equal(vicCurve.sevenDaySeason, vicEval.seasonComparison.sevenDay.weekly);
+  assert.equal(vicCurve.sevenDaySeason, 142.0);
+  assert.equal(vicCurve.flexiPerDay, vicEval.seasonComparison.flexi.perDay);
+  assert.equal(vicCurve.flexiPerDay, 54.53);
+
+  // resolveSeasonData helper directly
+  const btn = resolveStation('Brighton');
+  assert.equal(resolveSeasonData(btn, resolveStation('London Bridge')).sevenDay, 130.1);
+  assert.equal(resolveSeasonData(btn, resolveStation('London Bridge')).operator, 'Thameslink Only');
+  assert.equal(resolveSeasonData(btn, resolveStation('London Victoria')).sevenDay, 142.0);
+  assert.equal(resolveSeasonData(null, null), null);
+
+  // calcWeeklyCurve(input, { month: 7 }) forwards month for 16-25 July/August £12 peak minimum-fare exemption
+  const hrwInput = {
+    from: 'Harrow & Wealdstone',
+    to: 'London Euston',
+    railcard: '16-25 Railcard',
+    travelWindow: 'Weekday Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '5+ days',
+    journeyType: 'Return (Same Day)',
+  };
+  const marEval = evaluateJourney(hrwInput, { month: 3 });
+  const julEval = evaluateJourney(hrwInput, { month: 7 });
+  const marCurve = calcWeeklyCurve(hrwInput, { month: 3 });
+  const julCurve = calcWeeklyCurve(hrwInput, { month: 7 });
+
+  assert.equal(marEval.options[0].daily, 12.0);
+  assert.equal(julEval.options[0].daily, 9.3);
+  assert.deepEqual(
+    marCurve.series.find((s) => s.name === 'Direct Rail').values,
+    [12.0, 24.0, 36.0, 48.0, 60.0]
+  );
+  assert.deepEqual(
+    julCurve.series.find((s) => s.name === 'Direct Rail').values,
+    [9.3, 18.6, 27.9, 37.2, 46.5]
+  );
+});
+
+test('TICK-P02-02: MML/PDL short-starts emit NRCoT 16.1/16.2 without MKC wording; WCML MKC keeps KM/MK guidance', () => {
+  const offPeakBase = {
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  };
+
+  // MML Zone short-start: Luton Airport Parkway -> TfL Zone 2 via Luton (PX)
+  const ltnZ2 = evaluateJourney({ ...offPeakBase, from: 'Luton Airport Parkway', to: 'TfL Zone 2' });
+  assert.equal(ltnZ2.winner.id, 'split');
+  const ltnZ2R162 = ltnZ2.rules.find((r) => r.code === 'NRCoT 16.2');
+  const ltnZ2R161 = ltnZ2.rules.find((r) => r.code === 'NRCoT 16.1');
+  assert.ok(ltnZ2R162, 'Expected NRCoT 16.2 rule card on MML zone short-start');
+  assert.ok(ltnZ2R161, 'Expected NRCoT 16.1 rule card on MML zone short-start');
+  assert.match(ltnZ2R162.body, /TfL Zone 2–Luton/);
+  assert.match(ltnZ2R162.body, /PX/);
+  assert.doesNotMatch(ltnZ2R162.body, /MKC|KM\s*\/\s*MK/);
+  assert.doesNotMatch(ltnZ2.practicalNote, /MKC|KM\s*\/\s*MK/);
+
+  // MML Point-to-point short-start: Luton Airport Parkway -> London St Pancras via Luton (PX)
+  const ltnStp = evaluateJourney({ ...offPeakBase, from: 'Luton Airport Parkway', to: 'London St Pancras' });
+  assert.equal(ltnStp.winner.id, 'split');
+  const ltnStpR162 = ltnStp.rules.find((r) => r.code === 'NRCoT 16.2');
+  const ltnStpR161 = ltnStp.rules.find((r) => r.code === 'NRCoT 16.1');
+  assert.ok(ltnStpR162, 'Expected NRCoT 16.2 rule card on MML short-start');
+  assert.ok(ltnStpR161, 'Expected NRCoT 16.1 rule card on MML short-start');
+  assert.match(ltnStpR162.body, /Luton–London St Pancras/);
+  assert.match(ltnStpR162.body, /PX/);
+  assert.doesNotMatch(ltnStpR162.body, /MKC|KM\s*\/\s*MK/);
+  assert.match(ltnStp.practicalNote, /Luton–London St Pancras/);
+  assert.match(ltnStp.practicalNote, /PX/);
+  assert.doesNotMatch(ltnStp.practicalNote, /MKC|KM\s*\/\s*MK/);
+
+  // PDL Finish Short: Woking -> Guildford via Guildford-London Waterloo (US)
+  const wokGld = evaluateJourney({ ...offPeakBase, from: 'Woking', to: 'Guildford' });
+  assert.equal(wokGld.winner.id, 'split');
+  const wokGldR162 = wokGld.rules.find((r) => r.code === 'NRCoT 16.2');
+  const wokGldR161 = wokGld.rules.find((r) => r.code === 'NRCoT 16.1');
+  assert.ok(wokGldR162);
+  assert.ok(wokGldR161);
+  assert.match(wokGldR162.body, /Guildford–London Waterloo/);
+  assert.match(wokGldR162.body, /US/);
+  assert.doesNotMatch(wokGldR162.body, /MKC|KM\s*\/\s*MK/);
+  assert.doesNotMatch(wokGld.practicalNote, /MKC|KM\s*\/\s*MK/);
+
+  // WCML MKC short-start continues to include MKC OPR / KM / MK guidance
+  const hmlEus = evaluateJourney({
+    ...offPeakBase,
+    from: 'Hemel Hempstead',
+    to: 'London Euston',
+    travelWindow: 'Weekday Super Off-Peak',
+  });
+  assert.equal(hmlEus.winner.id, 'split');
+  const hmlR162 = hmlEus.rules.find((r) => r.code === 'NRCoT 16.2');
+  const hmlR161 = hmlEus.rules.find((r) => r.code === 'NRCoT 16.1');
+  assert.ok(hmlR162);
+  assert.ok(hmlR161);
+  assert.match(hmlR162.body, /MKC–EUS LNR Super Off-Peak \(OPR \/ KM \/ MK\)/);
+  assert.match(hmlEus.practicalNote, /MKC LNR Super Off-Peak KM\/MK/);
+});
+
+test('TICK-P02-03: Luton Airport Parkway -> TfL Zone 2 Off-Peak Single uses explicit £21.70 SDS fare without half-return fallback', () => {
+  const res = evaluateJourney({
+    from: 'Luton Airport Parkway',
+    to: 'TfL Zone 2',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'Zone 1-2 only',
+    daysLabel: '1 day',
+    journeyType: 'Single (One-Way)',
+  });
+  assert.equal(res.options[0].daily, 21.7);
+  assert.equal(res.options[0].fare.usesExplicitSingle, true);
+  assert.equal(res.singleLegWarning, false);
 });
