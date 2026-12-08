@@ -223,6 +223,10 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 - [x] **Stream A (`P1`):** `TICK-P06-04` (Build Multi-Terminus Quickest vs Cheapest Valid Train planner supporting `(STP | KGX | MOG) -> WGC` live or at a chosen time)
 
+#### Wave 6.4 — Cross-London pathfinder panel tidy
+
+- [x] **Stream D (`P3`):** `TICK-P06-06` (History-driven quick picks, subtitle removed, full-width single card on the Shortest time vs cheapest path panel)
+
 ### Queue Batch 7 — Milestone M7: Automated Split-Ticket & Anomaly Mining
 
 #### Wave 7.1 — National Split-Ticket & Short-Start Anomaly Miner
@@ -234,3 +238,25 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 #### Wave 8.1 — Next fastest expanded view & live dashboard
 
 - [ ] **Stream D (`P3`):** `TICK-P08-01` (Expand the Next fastest board and add a full-screen live departures dashboard with a live clock, paging, Calling-at ticker and wake lock)
+- [ ] **Stream D (`P3`):** `TICK-P08-02` (Calculator "Next trains to" link follows the To station; Cheapest crossover hint spells out the station name)
+- [ ] **Stream C (`P2`):** `TICK-P08-03` (Fix the fare anomalies page failing to load in a stale tab after a deploy)
+
+### Queue Batch 9 — Milestone M9: Super-Split (proposed, waiting for go-ahead)
+
+#### Wave 9.1 — Benchmark against other split-ticket sites
+
+- [ ] **Stream F (`P2`):** `TICK-P09-01` (Benchmark our splits against other split-ticket sites)
+
+#### Wave 9.2 — Calculator rail splits and coverage (2-way parallel)
+
+- [ ] **Stream A (`P1`):** `TICK-P09-02` (Show every rail split in the calculator)
+- [ ] **Stream B (`P3`):** `TICK-P09-05` (More stations, more journeys and journeys with a change)
+
+#### Wave 9.3 — Mixed-day and Railcard splits (2-way parallel)
+
+- [ ] **Stream B (`P2`):** `TICK-P09-03` (Mixed-time days, weekends and different splits each way)
+- [ ] **Stream A (`P2`):** `TICK-P09-04` (Price splits with a Railcard)
+
+#### Wave 9.4 — Full super-split
+
+- [ ] **Stream A (`P2`):** `TICK-P09-06` (One search for the full super-split)

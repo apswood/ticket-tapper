@@ -27,7 +27,7 @@
   <link rel="preload" href="./fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./styles/app.css?v=24">
   <link rel="stylesheet" href="./styles/br.css?v=24">
-  <link rel="stylesheet" href="./styles/planner.css?v=6">
+  <link rel="stylesheet" href="./styles/planner.css?v=7">
   <!-- cf-web-analytics -->
 </head>
 <body>
@@ -589,7 +589,17 @@
               <h2>Fastest train to every stop</h2>
               <p class="meta">Every station the trains call at, with the train that gets you there first. Add several termini to compare them, or pick a station along the line to see both directions. The departure source, time and day are set above the tabs.</p>
             </div>
-            <span class="pill neutral" id="nf-status-badge">Ready</span>
+            <div class="nf-head-actions">
+              <span class="pill neutral" id="nf-status-badge">Ready</span>
+              <button type="button" class="btn nf-icon-btn" id="nf-expand-btn" aria-pressed="false" title="Expand board (Esc to restore)">
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/></svg>
+                <span id="nf-expand-label">Expand</span>
+              </button>
+              <button type="button" class="btn nf-icon-btn primary" id="nf-dashboard-btn" title="Full-screen live departures board (F)">
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="1.8" y="2.8" width="12.4" height="8.4" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M5 14h6M8 11.4V14"/></svg>
+                Live board
+              </button>
+            </div>
           </header>
           <div class="nf-presets" id="nf-presets" role="group" aria-label="Quick picks"></div>
           <div class="nf-controls">
@@ -605,6 +615,39 @@
           <div class="nf-board" id="nf-board" aria-live="polite"></div>
           <p class="meta nf-foot" id="nf-foot"></p>
         </section>
+
+        <div class="nfd" id="nf-dashboard" role="dialog" aria-modal="true" aria-labelledby="nfd-title" hidden>
+          <header class="nfd-head">
+            <div class="nfd-title-block">
+              <p class="nfd-kicker">Departures</p>
+              <h2 class="nfd-title" id="nfd-title">Fastest train to every stop</h2>
+              <p class="nfd-origins" id="nfd-origins"></p>
+            </div>
+            <div class="nfd-clock" aria-hidden="true">
+              <span class="nfd-clock-time"><span id="nfd-hh">--</span><span class="nfd-colon">:</span><span id="nfd-mm">--</span></span>
+              <span class="nfd-clock-sec" id="nfd-ss">--</span>
+              <span class="nfd-date" id="nfd-date"></span>
+            </div>
+          </header>
+          <div class="nfd-toolbar" id="nfd-toolbar">
+            <div class="segmented nfd-source" role="group" aria-label="Departure source">
+              <button type="button" data-nfd-mode="live" aria-pressed="true">Live now</button>
+              <button type="button" data-nfd-mode="scheduled" aria-pressed="false">Choose time</button>
+            </div>
+            <input type="time" id="nfd-time" class="input nfd-time-input" value="09:00" aria-label="Show departures from" hidden>
+            <span class="nfd-spacer"></span>
+            <button type="button" class="btn" id="nfd-fullscreen">Full screen</button>
+            <button type="button" class="btn" id="nfd-close">Close</button>
+          </div>
+          <section class="nfd-next" id="nfd-next" aria-label="Next to go" hidden></section>
+          <div class="nfd-board" id="nfd-board" aria-label="Departures board"></div>
+          <footer class="nfd-foot">
+            <span class="nfd-light is-live" id="nfd-light"><span class="nfd-light-dot" aria-hidden="true"></span><span id="nfd-light-text">Live</span></span>
+            <span class="nfd-dots" id="nfd-dots" aria-hidden="true"></span>
+            <span class="nfd-credit">Contains data from National Rail via the Rail Data Marketplace, published by Rail Delivery Group. Provided &ldquo;as is&rdquo;; not endorsed by National Rail or Rail Delivery Group.</span>
+          </footer>
+          <div class="sr-only" id="nfd-announce" aria-live="polite"></div>
+        </div>
       </section>
 
       <!-- ==================== VIEW: CROSS-LONDON ROUTES (DIJKSTRA) ==================== -->
