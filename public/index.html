@@ -911,7 +911,17 @@
           </div>
         </div>
 
-        <section class="panel" aria-label="Largest fare anomalies">
+        <div class="anomaly-tabs" id="anomaly-tabs" role="tablist" aria-label="Types of fare anomaly">
+          <button type="button" role="tab" class="anomaly-tab" id="anomaly-tab-savings" aria-controls="anomaly-panel-savings" aria-selected="true">Biggest savings</button>
+          <button type="button" role="tab" class="anomaly-tab" id="anomaly-tab-zones" aria-controls="anomaly-panel-zones" aria-selected="false" tabindex="-1">Zones 1-2 tickets</button>
+          <button type="button" role="tab" class="anomaly-tab" id="anomaly-tab-routes" aria-controls="anomaly-panel-routes" aria-selected="false" tabindex="-1">Restricted route</button>
+          <button type="button" role="tab" class="anomaly-tab" id="anomaly-tab-further-out" aria-controls="anomaly-panel-further-out" aria-selected="false" tabindex="-1">From further out</button>
+          <button type="button" role="tab" class="anomaly-tab" id="anomaly-tab-splits" aria-controls="anomaly-panel-splits" aria-selected="false" tabindex="-1">Split tickets</button>
+          <button type="button" role="tab" class="anomaly-tab" id="anomaly-tab-operator" aria-controls="anomaly-panel-operator" aria-selected="false" tabindex="-1">Operator-only</button>
+          <button type="button" role="tab" class="anomaly-tab" id="anomaly-tab-combination" aria-controls="anomaly-panel-combination" aria-selected="false" tabindex="-1">Cheapest combination</button>
+        </div>
+
+        <section class="panel" id="anomaly-panel-savings" role="tabpanel" aria-labelledby="anomaly-tab-savings">
           <header>
             <h2>Biggest savings</h2>
             <span class="meta" id="anomalies-meta"></span>
@@ -935,7 +945,7 @@
           </div>
         </section>
 
-        <section class="panel" aria-label="Zones 1-2 tickets cheaper than tapping">
+        <section class="panel" id="anomaly-panel-zones" role="tabpanel" aria-labelledby="anomaly-tab-zones" hidden>
           <header>
             <h2>Zones 1-2 tickets cheaper than tapping</h2>
             <span class="meta">1 Tube/DLR trip each way in Zones 1-2 (NLC 0790)</span>
@@ -957,9 +967,9 @@
           </div>
         </section>
 
-        <section class="panel" aria-label="Same journey, different routes">
+        <section class="panel" id="anomaly-panel-routes" role="tabpanel" aria-labelledby="anomaly-tab-routes" hidden>
           <header>
-            <h2>Same journey, different routes</h2>
+            <h2>Same journey with a restricted route</h2>
           </header>
           <div class="table-wrap">
             <table class="anomalies-table">
@@ -978,7 +988,7 @@
           </div>
         </section>
 
-        <section class="panel" aria-labelledby="mined-short-starts-heading">
+        <section class="panel" id="anomaly-panel-further-out" role="tabpanel" aria-labelledby="anomaly-tab-further-out" data-mined hidden>
           <header>
             <h2 id="mined-short-starts-heading">Cheaper tickets from further out</h2>
             <span class="meta">Buy a longer ticket, use part of it</span>
@@ -1005,7 +1015,7 @@
           </div>
         </section>
 
-        <section class="panel" aria-labelledby="mined-splits-heading">
+        <section class="panel" id="anomaly-panel-splits" role="tabpanel" aria-labelledby="anomaly-tab-splits" data-mined hidden>
           <header>
             <h2 id="mined-splits-heading">Split tickets on the same train</h2>
             <span class="meta">Two or more tickets, no need to change trains</span>
@@ -1032,7 +1042,7 @@
           </div>
         </section>
 
-        <section class="panel" aria-labelledby="mined-operator-gaps-heading">
+        <section class="panel" id="anomaly-panel-operator" role="tabpanel" aria-labelledby="anomaly-tab-operator" data-mined hidden>
           <header>
             <h2 id="mined-operator-gaps-heading">Operator-only tickets that cost less</h2>
             <span class="meta">Cheaper if you stick to one company&#39;s trains</span>
@@ -1059,7 +1069,7 @@
           </div>
         </section>
 
-        <section class="panel" aria-labelledby="mined-super-splits-heading">
+        <section class="panel" id="anomaly-panel-combination" role="tabpanel" aria-labelledby="anomaly-tab-combination" data-mined hidden>
           <header>
             <h2 id="mined-super-splits-heading">Cheapest combination</h2>
             <span class="meta">Train tickets mixed with pay as you go or a Travelcard</span>
@@ -1086,7 +1096,7 @@
           </div>
         </section>
 
-        <p class="mined-footnote"><strong>Check before you buy.</strong> The four lists above, from &ldquo;Cheaper tickets from further out&rdquo; to &ldquo;Cheapest combination&rdquo;, use the timetable for <span id="mined-day">one sample weekday</span>. Trains, fares and ticket rules can differ on other days. Fares and timetable data from <strong>National Rail</strong> via the Rail Data Marketplace, published by <strong>Rail Delivery Group</strong>. The data is provided &ldquo;as is&rdquo;, with no guarantee that it is accurate. Neither National Rail nor Rail Delivery Group endorses Ticket Tapper.</p>
+        <p class="mined-footnote" id="mined-footnote" hidden><strong>Check before you buy.</strong> This list uses the timetable for <span id="mined-day">one sample weekday</span>. Trains, fares and ticket rules can differ on other days. Fares and timetable data from <strong>National Rail</strong> via the Rail Data Marketplace, published by <strong>Rail Delivery Group</strong>. The data is provided &ldquo;as is&rdquo;, with no guarantee that it is accurate. Neither National Rail nor Rail Delivery Group endorses Ticket Tapper.</p>
       </section>
 
       <section class="view view-stack" id="view-zones" data-view-panel="zones" hidden>

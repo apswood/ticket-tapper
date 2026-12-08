@@ -528,7 +528,40 @@ function toggleMinedRows(btn) {
   else btn.scrollIntoView({ block: 'nearest' });
 }
 
+function selectAnomalyTab(tab) {
+  const list = $('anomaly-tabs');
+  list.querySelectorAll('[role="tab"]').forEach((t) => {
+    const on = t === tab;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute('aria-controls')).hidden = !on;
+  });
+  // The timetable and licence note only applies to the mined lists
+  $('mined-footnote').hidden = !$(tab.getAttribute('aria-controls')).hasAttribute('data-mined');
+  // Bring a half-hidden tab into view on phones, without moving the page
+  list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2;
+}
+
+function bindAnomalyTabs() {
+  const list = $('anomaly-tabs');
+  list.addEventListener('click', (e) => {
+    const tab = e.target.closest('[role="tab"]');
+    if (tab) selectAnomalyTab(tab);
+  });
+  list.addEventListener('keydown', (e) => {
+    const tabs = [...list.querySelectorAll('[role="tab"]')];
+    const i = tabs.indexOf(e.target);
+    const next = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+    if (i < 0 || next === undefined) return;
+    e.preventDefault();
+    selectAnomalyTab(tabs[next]);
+    tabs[next].focus({ preventScroll: true });
+  });
+}
+
 export function bindSecondaryEvents({ state, onOpenInCalculator }) {
+  bindAnomalyTabs();
+
   // Benchmark controls
   $('btn-load-mkc-calc').addEventListener('click', () => {
     onOpenInCalculator({ ...JOURNEY_PRESETS[1].input, fromTflName: null, toTflName: null });

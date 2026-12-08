@@ -1307,6 +1307,30 @@ select.input {
 }
 
 /* Fare anomalies view */
+.anomaly-tabs {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.anomaly-tab {
+  flex: none;
+  min-height: 44px;
+  padding: 10px 14px 8px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.anomaly-tab:hover { color: var(--ink); }
+.anomaly-tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.anomaly-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
 .anomalies-table td { vertical-align: top; }
 .anomaly-rank {
   display: inline-grid;
