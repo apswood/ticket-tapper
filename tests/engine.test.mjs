@@ -75,8 +75,8 @@ test('Lazy TfL lookup: safe before ensureTflZonesLoaded() and loads 659 stations
 });
 
 test('Dataset integrity: FARES_META, exact counts, and valid station references', () => {
-  assert.equal(STATIONS.length, 73);
-  assert.equal(FARES_DB.length, 424);
+  assert.equal(STATIONS.length, 95);
+  assert.equal(FARES_DB.length, 589);
   assert.equal(FARES_META.lastVerified, 'Dec 2026');
   assert.equal(FARES_META.tariffPeriod, '2026');
   assert.equal(FARES_META.fareCount, FARES_DB.length);
@@ -92,12 +92,12 @@ test('Dataset integrity: FARES_META, exact counts, and valid station references'
     assert.ok(stationNames.has(fare.destination), `Unknown fare destination: ${fare.destination}`);
     assert.ok(fare.lowOrder <= fare.highOrder, `Invalid order on fare #${fare.id}`);
     assert.ok(Number.isFinite(fare.baseAdultFare) && fare.baseAdultFare > 0, `Invalid price on fare #${fare.id}`);
-    assert.ok(['WCML', 'ECML', 'MML', 'BML', 'TL', 'SWML', 'PDL', 'WRL'].includes(fare.route), `Unexpected route on fare #${fare.id}`);
+    assert.ok(['WCML', 'ECML', 'MML', 'BML', 'TL', 'SWML', 'PDL', 'WRL', 'GWML', 'GEML', 'SEML', 'HS1'].includes(fare.route), `Unexpected route on fare #${fare.id}`);
   }
   // Appended MML/BML/TL rows start at id 87 so VERIFIED_SINGLE_FARES and MKC ids are unchanged
   assert.ok(FARES_DB.slice(0, 86).every((f) => f.route === 'WCML' || f.route === 'ECML'));
   assert.equal(FARES_DB[86].route, 'MML');
-  for (const r of ['WCML', 'ECML', 'MML', 'BML', 'TL', 'SWML', 'PDL', 'WRL']) assert.ok(ROUTE_META[r], `Missing ROUTE_META.${r}`);
+  for (const r of ['WCML', 'ECML', 'MML', 'BML', 'TL', 'SWML', 'PDL', 'WRL', 'GWML', 'GEML', 'SEML', 'HS1']) assert.ok(ROUTE_META[r], `Missing ROUTE_META.${r}`);
   // South Western rows are appended after the TL rows so earlier ids are unchanged
   assert.equal(FARES_DB[258].route, 'SWML');
 });
@@ -2739,8 +2739,8 @@ test('TICK-P04-02: renderSeasonCallout renders 7-Day, Flexi, Monthly, Annual, an
 });
 
 test('TICK-P04-01: Multi-corridor Zones 1-2 Tube/DLR (NLC 0790) fares carry explicit singles, valid codes, and paper fulfilment', () => {
-  // All 31 appended U12 rows (IDs 394..424) use paper fulfilment and explicit singleFare
-  const appendedU12 = FARES_DB.slice(393);
+  // All 31 appended U12 rows (IDs 394..424) use paper fulfilment and explicit singleFare; GWML/GEML/SEML rows follow them
+  const appendedU12 = FARES_DB.slice(393, 424);
   assert.equal(appendedU12.length, 31);
   for (const fare of appendedU12) {
     assert.equal(fare.origin, 'TfL Zone 2');
@@ -2811,4 +2811,107 @@ test('TICK-P04-01: Multi-corridor Zones 1-2 Tube/DLR (NLC 0790) fares carry expl
     assert.equal(direct.fare.ticketFulfilment, 'paper', `${c.from} ${c.travelWindow} ${c.journeyType} paper`);
     assert.equal(direct.fare.usesExplicitSingle, c.explicitSingle, `${c.from} ${c.travelWindow} ${c.journeyType} explicitSingle`);
   }
+});
+
+
+test('GWML / GEML / SEML / HS1: every non-terminus station has Anytime and off-peak fares to its London terminus and the right caps', () => {
+  const corridors = [
+    { routes: ['GWML'], terminals: ['London Paddington'], count: 8 },
+    { routes: ['GEML'], terminals: ['London Liverpool Street'], count: 6 },
+    { routes: ['SEML'], terminals: ['London Charing Cross', 'London Bridge'], count: 5 },
+    { routes: ['HS1'], terminals: ['London St Pancras'], count: 2 },
+  ];
+  for (const { routes, terminals, count } of corridors) {
+    const stns = STATIONS.filter((s) => s.order >= 2 && s.route !== 'CROSS' && routes.some((r) => [s.route, ...(s.alsoRoutes || [])].includes(r)));
+    assert.equal(stns.length, count, `${routes[0]} station count`);
+    for (const stn of stns) {
+      const direct = FARES_DB.filter((f) => f.route === routes[0] && !f.includesTravelcard && (f.origin === stn.name || f.destination === stn.name) && f.lowOrder === 1);
+      assert.ok(direct.some((f) => f.travelWindow === 'Anytime' && f.operator !== 'PAYG'), `Missing Anytime fare for ${stn.name}`);
+      assert.ok(direct.some((f) => f.travelWindow === 'Off-Peak' || f.travelWindow === 'Super Off-Peak'), `Missing off-peak fare for ${stn.name}`);
+      assert.ok(direct.every((f) => terminals.includes(f.destination)), `Unexpected London end for ${stn.name}`);
+      if (stn.contactlessValid) assert.ok(stn.paygWeeklyCap > 0, `Missing PAYG cap for ${stn.name}`);
+      else assert.equal(stn.paygWeeklyCap, null);
+    }
+  }
+});
+
+test('GWML: Reading resolves to GWML for Paddington and WRL for Waterloo; Paddington pairs with other lines as a Zone 1 trip', () => {
+  const pad = evaluateJourney({ ...base, from: 'Reading', to: 'London Paddington' });
+  assert.equal(pad.route, 'GWML');
+  assert.equal(pad.options[0].daily, 29.4);
+  assert.equal(pad.corridor.contactlessLastOrder, 9);
+  assert.equal(pad.corridor.oysterLastOrder, 3);
+
+  const wat = evaluateJourney({ ...base, from: 'Reading', to: 'London Waterloo' });
+  assert.equal(wat.route, 'WRL');
+  assert.equal(wat.options[0].daily, 25.1);
+
+  const hml = evaluateJourney({ ...base, from: 'London Paddington', to: 'Hemel Hempstead' });
+  assert.equal(hml.route, 'WCML');
+  assert.equal(hml.fromStn.name, 'TfL Zone 1');
+
+  assert.equal(normalizeStationId('NR:Paddington'), 'London Paddington');
+  assert.equal(normalizeStationId('NR:Ealing Broadway'), 'Ealing Broadway');
+
+  // Twyford: not via Reading beats via Reading; Slough peak PAYG info fares are 2 x £10.80
+  const twy = evaluateJourney({ ...base, from: 'Twyford', to: 'London Paddington', travelWindow: 'Weekday Peak' });
+  assert.equal(twy.options[0].daily, 36.2);
+  assert.equal(twy.options[0].operator, 'Not via Reading');
+  const slo = evaluateJourney({ ...base, from: 'Slough', to: 'London Paddington', travelWindow: 'Weekday Peak' });
+  assert.equal(slo.options[0].daily, 21.5);
+  assert.equal(slo.options[3].daily, 21.6);
+  const oxf = evaluateJourney({ ...base, from: 'Oxford', to: 'London Paddington', daysLabel: '5+ days', travelWindow: 'Weekday Peak' });
+  assert.equal(oxf.options[3].daily, null);
+  assert.equal(oxf.seasonComparison.sevenDay.weekly, 171.1);
+});
+
+test('GEML: Shenfield has Oyster and contactless caps, Colchester has neither, and Liverpool Street falls back to Zone 1', () => {
+  const snf = STATIONS.find((s) => s.name === 'Shenfield');
+  assert.ok(snf.oysterValid && snf.contactlessValid);
+  assert.equal(snf.paygWeeklyCap, 138.9);
+  const col = STATIONS.find((s) => s.name === 'Colchester');
+  assert.ok(!col.oysterValid && !col.contactlessValid);
+  assert.equal(ROUTE_META.GEML.oysterLastOrder, 3);
+
+  const res = evaluateJourney({ ...base, from: 'Colchester', to: 'London Liverpool Street', travelWindow: 'Weekday Peak' });
+  assert.equal(res.route, 'GEML');
+  assert.equal(res.options[0].daily, 70.3);
+  assert.equal(res.options[3].daily, null);
+
+  const hml = evaluateJourney({ ...base, from: 'London Liverpool Street', to: 'Hemel Hempstead' });
+  assert.equal(hml.fromStn.name, 'TfL Zone 1');
+  assert.equal(normalizeStationId('NR:Liverpool Street'), 'London Liverpool Street');
+});
+
+test('SEML / HS1: Not Valid on HS1 undercuts Plus High Speed, terminals are priced separately, and Charing Cross falls back to Zone 1', () => {
+  const chx = evaluateJourney({ ...base, from: 'Ashford International', to: 'London Charing Cross', travelWindow: 'Weekday Peak' });
+  assert.equal(chx.route, 'SEML');
+  assert.equal(chx.options[0].daily, 75.6);
+  assert.equal(chx.options[0].operator, 'Not Valid on HS1');
+
+  const stp = evaluateJourney({ ...base, from: 'Ashford International', to: 'London St Pancras', travelWindow: 'Weekday Peak' });
+  assert.equal(stp.route, 'HS1');
+  const plus = FARES_DB.find((f) => f.route === 'HS1' && f.origin === 'Ashford International' && f.operator === 'Plus High Speed' && f.ticketType.startsWith('Anytime Day Return'));
+  const classic = FARES_DB.find((f) => f.route === 'HS1' && f.origin === 'Ashford International' && f.operator === 'Not Valid on HS1' && f.ticketType.startsWith('Anytime Day Return'));
+  assert.equal(plus.baseAdultFare, 90.5);
+  assert.ok(classic.baseAdultFare < plus.baseAdultFare);
+
+  const ebb = evaluateJourney({ ...base, from: 'Ebbsfleet International', to: 'London St Pancras', travelWindow: 'Weekday Peak' });
+  assert.equal(ebb.route, 'HS1');
+  assert.equal(ebb.options[0].daily, 44.2);
+
+  // Sevenoaks: Charing Cross and London Bridge are priced separately; via Redhill only reaches London Bridge from Tonbridge
+  const tonLbg = evaluateJourney({ ...base, from: 'Tonbridge', to: 'London Bridge' });
+  assert.equal(tonLbg.options[0].operator, 'Via Redhill');
+  const tonChx = evaluateJourney({ ...base, from: 'Tonbridge', to: 'London Charing Cross' });
+  assert.equal(tonChx.options[0].operator, 'Not Valid on HS1');
+
+  const sev = STATIONS.find((s) => s.name === 'Sevenoaks');
+  assert.ok(sev.contactlessValid && !sev.oysterValid);
+  const orp = STATIONS.find((s) => s.name === 'Orpington');
+  assert.ok(orp.oysterValid && orp.contactlessValid);
+
+  const hml = evaluateJourney({ ...base, from: 'London Charing Cross', to: 'Hemel Hempstead' });
+  assert.equal(hml.fromStn.name, 'TfL Zone 1');
+  assert.equal(normalizeStationId('NR:Charing Cross'), 'London Charing Cross');
 });

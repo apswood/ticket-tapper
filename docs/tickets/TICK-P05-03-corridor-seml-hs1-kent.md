@@ -52,3 +52,12 @@ npm test
 npm run check
 python scripts/verify-ticket-queue.py --by-wave --strict --check-bidirectional
 ```
+
+## 7. Implementation Notes (Done, Dec 2026)
+- Fares are from the RDM fares feed (generated 07/12/2026), spot-checked against BRFares (Sevenoaks, Tonbridge, Tunbridge Wells, Ebbsfleet, Ashford to London; every price matched) and the National Rail PAYG caps table (valid 8 Mar 2026).
+- **Design decision:** Ebbsfleet and Ashford are not on the Sevenoaks line, so a single linear `SEML` order would let the calculator offer false "start short" tickets (for example Tunbridge Wells using an Ebbsfleet ticket). The corridor is split into `SEML` (London Charing Cross / London Bridge via Orpington 2, Sevenoaks 3, Tonbridge 4, Tunbridge Wells 5, Ashford 6) and a new `HS1` route (London St Pancras, Ebbsfleet 2, Ashford with `alsoRoutes: ['HS1']`). `London St Pancras` gains `HS1` and `London Bridge` gains `SEML` in `alsoRoutes`. Ashford to St Pancras resolves to `HS1`; Ashford to Charing Cross / London Bridge resolves to `SEML`; Ebbsfleet to Charing Cross falls back to a Zone 1 trip.
+- Both `Not Valid on HS1` (route 00130, £75.60 SDR) and `Plus High Speed` (route 00131, £90.50 SDR) fares are kept for Ashford, so `computeRouteGaps()` and the Calculator show the gap. Tonbridge also carries `Via Redhill` fares, priced to London Bridge only.
+- Engine: `ROUTE_META.<route>.terminalPriced` replaces the hard-coded `MML` / `BML` check in `londonEndOk()`, and is set on `MML`, `BML` and `SEML` (Charing Cross, London Bridge and St Pancras are priced separately).
+- Oyster and contactless: Orpington is Zone 6 (both); Sevenoaks is contactless only (£38.10 / £21.80 / £137.50); Tonbridge, Tunbridge Wells, Ebbsfleet and Ashford have neither.
+- `tfl-lookup.js`: `Charing Cross` alias plus legacy `NR:Charing Cross`.
+- Tests: SEML / HS1 completeness, route-gap and routing tests in `tests/engine.test.mjs`.

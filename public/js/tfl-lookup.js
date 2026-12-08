@@ -94,6 +94,9 @@ const ALIAS_TO_MAIN = new Map([
   ['london victoria', 'London Victoria'],
   ['london bridge', 'London Bridge'],
   ['waterloo', 'London Waterloo'],
+  ['paddington', 'London Paddington'],
+  ['liverpool street', 'London Liverpool Street'],
+  ['charing cross', 'London Charing Cross'],
   ['london waterloo', 'London Waterloo'],
   ['east croydon', 'East Croydon'],
   ['moorgate', 'London Moorgate'],
@@ -173,6 +176,11 @@ export const LEGACY_STATION_ALIASES = new Map([
   ['NR:London Bridge', 'London Bridge'],
   // Waterloo became the SWML/PDL/WRL main-line terminus (Dec 2026)
   ['NR:Waterloo', 'London Waterloo'],
+  // Paddington, Liverpool Street and Charing Cross became GWML / GEML / SEML main-line termini; Ealing Broadway joined GWML (Dec 2026)
+  ['NR:Paddington', 'London Paddington'],
+  ['NR:Liverpool Street', 'London Liverpool Street'],
+  ['NR:Charing Cross', 'London Charing Cross'],
+  ['NR:Ealing Broadway', 'Ealing Broadway'],
 ]);
 
 /** Maps legacy Zone 1–6 station IDs (from saved routes / shared URLs) to TfL Zone 1–6 names. */

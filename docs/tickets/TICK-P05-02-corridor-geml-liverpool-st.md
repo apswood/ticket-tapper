@@ -53,3 +53,12 @@ npm test
 npm run check
 python scripts/verify-ticket-queue.py --by-wave --strict --check-bidirectional
 ```
+
+## 7. Implementation Notes (Done, Dec 2026)
+- Fares are from the RDM fares feed (generated 07/12/2026), spot-checked against BRFares (Romford, Shenfield, Chelmsford, Colchester; every price matched) and the National Rail PAYG caps table (valid 8 Mar 2026).
+- Stations: London Liverpool Street (1), Romford (2), Shenfield (3), Ingatestone (4), Chelmsford (5), Witham (6), Colchester (7).
+- **Deviation from the acceptance criteria:** the National Rail caps table lists Ingatestone, Chelmsford and Witham with contactless caps, so those three are `contactlessValid: true` (caps £42.70/£29.20/£150.20, £50.40/£33.20/£164.30, £62.00/£40.80/£181.10). Only Colchester has no contactless. Oyster and contactless end at Shenfield for Oyster (`oysterLastOrder: 3`) and at Witham for contactless (`contactlessLastOrder: 6`).
+- Stratford was not promoted: it stays an `NR:Stratford` pick because the hub PAYG tests depend on it (same reason as Clapham Junction and Wimbledon).
+- Shenfield carries London Zone 7-9 Travelcards (route 40232) and a U12 row set; Colchester carries Super Off-Peak (`SOB` / `STO`, restriction D6) fares and an `SVR` open return.
+- `tfl-lookup.js`: `Liverpool Street` alias plus legacy `NR:Liverpool Street`.
+- Tests: GEML completeness and routing tests in `tests/engine.test.mjs`.
