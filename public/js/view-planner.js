@@ -19,6 +19,7 @@ import {
   fetchLiveMultiTerminus,
 } from './journey-planner.js';
 import { RDM_STATIONS, getRdmStationInfo, RDM_STATIONS_META } from './rdm-stations.js';
+import { STATIONS } from './data.js';
 import { stationNameFor, allPatternStations } from './line-patterns.js';
 import { routeDiagram, renderRouteRow } from './planner-route.js';
 
@@ -154,6 +155,57 @@ function currentLocalHHMM() {
   return `${hh}:${mm}`;
 }
 
+// ==================== Live freshness ====================
+// Darwin drops a train from a board once it departs, but a board we fetched a few
+// minutes ago still has it. Drop anything already gone by the clock, and refetch
+// the visible live board every minute so the list and train positions stay current.
+const LIVE_REFRESH_MS = 60_000;
+let liveRefreshTimer = null;
+
+function hhmmToMinutes(hhmm) {
+  const m = /^(\d{2}):(\d{2})$/.exec(String(hhmm || ''));
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+/** True once a live service has left its origin (actual departure, "Departed", or expected time passed). */
+export function hasDeparted(svc, nowHHMM) {
+  if (!svc) return false;
+  if (svc.atd || /^departed$/i.test(String(svc.etd || ''))) return true;
+  const now = hhmmToMinutes(nowHHMM);
+  const etd = String(svc.etd || 'On time');
+  // "Delayed" with no estimate: still waiting at the platform, keep it.
+  if (!/^\d{2}:\d{2}$/.test(etd) && !/^on time$/i.test(etd)) return false;
+  const dep = hhmmToMinutes(/^\d{2}:\d{2}$/.test(etd) ? etd : svc.std);
+  if (now === null || dep === null) return false;
+  // Minutes from departure to now, wrapped to 0..1439: under 12 hours means it is in the past.
+  const since = (now - dep + 1440) % 1440;
+  return since > 0 && since < 720;
+}
+
+/** Copy of live boards without trains that have already left. */
+export function dropDeparted(boards, nowHHMM) {
+  return (boards || []).map((b) => ({ ...b, services: (b.services || []).filter((svc) => !hasDeparted(svc, nowHHMM)) }));
+}
+
+function plannerViewVisible() {
+  const view = byId('view-planner');
+  return Boolean(view && !view.hidden && !(typeof document !== 'undefined' && document.hidden));
+}
+
+function startLiveRefresh() {
+  if (liveRefreshTimer || typeof setInterval !== 'function') return;
+  liveRefreshTimer = setInterval(() => {
+    if (plannerState.mode !== 'live' || !plannerViewVisible()) return;
+    if (plannerState.tab === 'nf') renderNextFastestPanel({ quiet: true });
+    else renderMultiTerminusPanel({ quiet: true });
+  }, LIVE_REFRESH_MS);
+}
+
+function buildLiveNextFastest(boards) {
+  const now = currentLocalHHMM();
+  return buildNextFastestBoard({ boards: dropDeparted(boards, now), referenceTime: now });
+}
+
 function sanitizeNoticeText(raw) {
   const rawStr = typeof raw === 'string' ? raw : raw?.Value || raw?.value || '';
   return String(rawStr)
@@ -185,6 +237,17 @@ function suggestedOriginsFor(destCrs) {
   if (['SLO', 'MAI', 'HAY'].includes(dest)) {
     return ['PAD', 'EAL', 'ZFD', 'LST'].filter((c) => c !== dest);
   }
+  const route = STATIONS.find((s) => s.crs === dest)?.route;
+  const byRoute = {
+    WCML: ['EUS', 'WFJ', 'CLJ'],
+    ECML: ['KGX', 'STP', 'MOG', 'FPK'],
+    MML: ['STP', 'ZFD', 'BFR', 'LBG'],
+    BML: ['VIC', 'LBG', 'BFR', 'CLJ'],
+    SWML: ['WAT', 'VXH', 'CLJ'],
+    PDL: ['WAT', 'VXH', 'CLJ'],
+    WRL: ['WAT', 'VXH', 'CLJ'],
+  };
+  if (byRoute[route]) return byRoute[route].filter((c) => c !== dest);
   return ['KGX', 'STP', 'PAD', 'VIC', 'WAT', 'LST'].filter((c) => c !== dest).slice(0, 4);
 }
 
@@ -206,6 +269,32 @@ function allChipCrsForDestination(destCrs) {
     if (!list.includes(c) && c !== destCrs) list.push(c);
   }
   return list;
+}
+
+function destLabelFor(crs) {
+  const c = String(crs || '').trim().toUpperCase();
+  const sName = stationNameFor(c);
+  return (
+    MULTI_TERMINUS_GROUPS[c]?.label ||
+    getRdmStationInfo(c)?.name ||
+    STATIONS.find((s) => s.crs === c)?.name ||
+    (sName !== c ? sName : c)
+  );
+}
+
+function ensureDestinationOption(destEl, crs) {
+  if (!destEl || !/^[A-Z]{3}$/.test(crs)) return;
+  destEl.querySelectorAll('option[data-dynamic-dest]').forEach((o) => {
+    if (o.value !== crs) o.remove();
+  });
+  if (![...destEl.options].some((o) => o.value === crs)) {
+    const opt = document.createElement('option');
+    opt.value = crs;
+    opt.dataset.dynamicDest = 'true';
+    const label = destLabelFor(crs);
+    opt.textContent = label !== crs ? `${label} (${crs})` : crs;
+    destEl.prepend(opt);
+  }
 }
 
 function populateDestinationSelect() {
@@ -246,6 +335,7 @@ function populateDestinationSelect() {
     : '';
 
   destEl.innerHTML = grouped + otherHtml;
+  ensureDestinationOption(destEl, plannerState.destination);
   destEl.value = plannerState.destination;
 }
 
@@ -297,7 +387,10 @@ function renderOriginSelector() {
 
 function syncControlsFromState() {
   const destEl = byId('planner-destination');
-  if (destEl) destEl.value = plannerState.destination;
+  if (destEl) {
+    ensureDestinationOption(destEl, plannerState.destination);
+    destEl.value = plannerState.destination;
+  }
 
   renderOriginSelector();
 
@@ -595,7 +688,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
   }
 }
 
-async function renderMultiTerminusPanel() {
+async function renderMultiTerminusPanel({ quiet = false } = {}) {
   if (plannerState.tab !== 'going') {
     plannerState.stale = true;
     return;
@@ -609,7 +702,7 @@ async function renderMultiTerminusPanel() {
   const seq = ++plannerState.fetchSeq;
 
   if (plannerState.mode === 'live') {
-    renderMultiTerminusLoading();
+    if (!quiet) renderMultiTerminusLoading();
     const liveRes = await fetchLiveMultiTerminus({ origins, destination: dest, rows: 8 });
     if (seq !== plannerState.fetchSeq) return;
 
@@ -617,7 +710,7 @@ async function renderMultiTerminusPanel() {
       const ranked = rankMultiTerminusDepartures({
         origins,
         destination: dest,
-        boards: liveRes.boards,
+        boards: dropDeparted(liveRes.boards, currentLocalHHMM()),
         departTime: null,
         dayType: plannerState.dayType,
         requiredSplitCrs: splitCrs,
@@ -808,13 +901,14 @@ function bindEvents() {
 
   bindNextFastestEvents();
   bindTabEvents();
+  startLiveRefresh();
 }
 
 export function applyPlannerParams(rawParams) {
   if (!rawParams) return;
   const get = (k) => (typeof rawParams.get === 'function' ? rawParams.get(k) : rawParams[k]);
   const toCrs = String(get('to') || '').trim().toUpperCase();
-  if (toCrs && (MULTI_TERMINUS_GROUPS[toCrs] || RDM_STATIONS[toCrs])) {
+  if (/^[A-Z]{3}$/.test(toCrs)) {
     plannerState.destination = toCrs;
     resetOriginsForDestination(toCrs);
   }
@@ -953,7 +1047,7 @@ function renderNextFastestBoardHtml(result, { isLive }) {
   boardEl.innerHTML = `<div class="nf-board-inner${multi ? ' is-multi' : ''}">${head}${body}</div>`;
 }
 
-async function renderNextFastestPanel() {
+async function renderNextFastestPanel({ quiet = false } = {}) {
   if (!byId('nf-board')) return;
   if (plannerState.tab !== 'nf') {
     nfState.stale = true;
@@ -972,15 +1066,17 @@ async function renderNextFastestPanel() {
 
   let result;
   let isLive = false;
+  let liveBoards = null;
   let note = '';
   if (plannerState.mode === 'live') {
-    if (badge) { badge.className = 'pill neutral'; badge.textContent = 'Checking live boards...'; }
+    if (badge && !quiet) { badge.className = 'pill neutral'; badge.textContent = 'Checking live boards...'; }
     const live = await fetchLiveStationBoards({ origins, rows: 20 });
     if (seq !== nfState.fetchSeq) return;
     if (live.ok && live.boards?.length) {
-      result = buildNextFastestBoard({ boards: live.boards });
+      liveBoards = live.boards;
+      result = buildLiveNextFastest(liveBoards);
       isLive = true;
-      note = 'Live Darwin departures (next 20 trains per station).';
+      note = `Live Darwin departures (next 20 trains per station), updated ${currentLocalHHMM()} and refreshed every minute.`;
     } else {
       const t = currentLocalHHMM();
       result = buildNextFastestBoard({ boards: buildScheduledStationBoards(origins, { departTime: t }), departTime: t });
@@ -992,7 +1088,7 @@ async function renderNextFastestPanel() {
     note = `Timetable estimate from ${t} (typical stopping patterns).`;
   }
   if (seq !== nfState.fetchSeq) return;
-  nfState.lastResult = { result, isLive };
+  nfState.lastResult = { result, isLive, liveBoards };
   if (badge) {
     badge.className = `pill ${isLive ? 'pos' : 'neutral'}`;
     badge.textContent = isLive ? 'Live Darwin LDBWS' : 'Timetable estimate';
@@ -1037,7 +1133,11 @@ function bindNextFastestEvents() {
   if (filterEl) {
     filterEl.addEventListener('input', (e) => {
       nfState.filter = e.target.value || '';
-      if (nfState.lastResult) renderNextFastestBoardHtml(nfState.lastResult.result, { isLive: nfState.lastResult.isLive });
+      const last = nfState.lastResult;
+      if (!last) return;
+      // Live: rebuild against the clock so trains that left since the fetch drop out.
+      const result = last.isLive && last.liveBoards ? buildLiveNextFastest(last.liveBoards) : last.result;
+      renderNextFastestBoardHtml(result, { isLive: last.isLive });
     });
   }
   const boardEl = byId('nf-board');

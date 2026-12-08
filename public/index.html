@@ -187,6 +187,7 @@
 
         <!-- Search-engine-first hero -->
         <section class="search-hero" aria-label="Journey search and options">
+          <form id="calc-search-form" novalidate>
           <div class="search-route-row">
             <div class="field search-station-field" data-picker="from">
               <label for="in-from">From</label>
@@ -319,9 +320,19 @@
 
           <div class="search-hero-actions">
             <button type="button" class="btn ghost swap-inline" id="btn-reset-inputs">Reset</button>
-            <button type="button" class="btn primary search-submit-btn" id="btn-search-fares">Search fares</button>
+            <button type="submit" class="btn primary search-submit-btn" id="btn-search-fares">Search fares</button>
           </div>
+          </form>
         </section>
+
+        <div class="calc-quick-picks" id="calc-quick-picks" role="group" aria-label="Popular corridor quick picks">
+          <span class="calc-quick-picks-label">Popular corridors</span>
+          <button type="button" class="btn compact calc-quick-chip" data-quick-from="Hemel Hempstead" data-quick-to="London Euston" data-quick-win="Weekday Super Off-Peak" data-quick-rc="None">Hemel → Euston (WCML)</button>
+          <button type="button" class="btn compact calc-quick-chip" data-quick-from="Welwyn Garden City" data-quick-to="London King's Cross" data-quick-win="Weekday Off-Peak" data-quick-rc="None">Welwyn GC → King's Cross (ECML)</button>
+          <button type="button" class="btn compact calc-quick-chip" data-quick-from="St Albans City" data-quick-to="TfL Zone 2" data-quick-win="Weekday Off-Peak" data-quick-rc="None">St Albans → Zones 1–2 (MML)</button>
+          <button type="button" class="btn compact calc-quick-chip" data-quick-from="Brighton" data-quick-to="London Victoria" data-quick-win="Weekday Off-Peak" data-quick-rc="None">Brighton → Victoria (BML)</button>
+          <button type="button" class="btn compact calc-quick-chip" data-quick-from="Ascot" data-quick-to="London Waterloo" data-quick-win="Weekday Peak" data-quick-rc="None">Ascot → Waterloo (WRL)</button>
+        </div>
 
         <div class="search-results-region" id="search-results-region" hidden>
           <div class="mobile-verdict-bar" id="mobile-verdict-bar" role="region" aria-label="Cheapest fare summary">
@@ -773,7 +784,7 @@
 
         <section class="panel">
           <div class="filter-bar">
-            <input type="search" id="fares-search" class="input filter-search" placeholder="Search station, ticket, operator…">
+            <input type="search" id="fares-search" class="input filter-search" placeholder="Search station, ticket, operator…" aria-label="Search fares by station, ticket, route or validity">
             <div class="segmented" id="fares-route-filter" role="group" aria-label="Route filter">
               <button type="button" data-route="ALL" aria-pressed="true">All routes</button>
               <button type="button" data-route="WCML" aria-pressed="false">WCML</button>
@@ -893,6 +904,17 @@
             <h1>Top 5 fare anomalies</h1>
             <p class="sub" id="anomalies-sub">Where the obvious ticket isn't the cheapest one.</p>
           </div>
+          <div class="segmented" id="anomalies-corridor-filter" role="group" aria-label="Filter anomalies by corridor">
+            <button type="button" data-corridor="ALL" aria-pressed="true">All routes</button>
+            <button type="button" data-corridor="WCML" aria-pressed="false">WCML</button>
+            <button type="button" data-corridor="ECML" aria-pressed="false">ECML</button>
+            <button type="button" data-corridor="MML" aria-pressed="false">MML</button>
+            <button type="button" data-corridor="BML" aria-pressed="false">BML</button>
+            <button type="button" data-corridor="SWML" aria-pressed="false">SWML</button>
+            <button type="button" data-corridor="PDL" aria-pressed="false">PDL</button>
+            <button type="button" data-corridor="WRL" aria-pressed="false">WRL</button>
+            <button type="button" data-corridor="TL" aria-pressed="false">Thameslink</button>
+          </div>
         </div>
 
         <section class="panel" aria-label="Largest fare anomalies">
@@ -954,6 +976,7 @@
                   <th>Any route / more trains</th>
                   <th>Restricted route</th>
                   <th class="n">Difference</th>
+                  <th><span class="sr-only">Calculator</span></th>
                 </tr>
               </thead>
               <tbody id="route-gaps-tbody"></tbody>
@@ -1094,7 +1117,7 @@
 
         <section class="panel" aria-label="TfL station zone directory">
           <div class="filter-bar">
-            <input type="search" id="zones-search" class="input filter-search" placeholder="Station, line or postcode (e.g. East Putney, SW15)…">
+            <input type="search" id="zones-search" class="input filter-search" placeholder="Station, line or postcode (e.g. East Putney, SW15)…" aria-label="Search TfL stations by name, line or postcode">
             <div class="segmented" id="zones-group-filter" role="group" aria-label="Filter by fare zone">
               <button type="button" data-zgroup="ALL" aria-pressed="true">All</button>
               <button type="button" data-zgroup="1" aria-pressed="false">Z1</button>

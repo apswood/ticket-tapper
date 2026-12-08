@@ -424,3 +424,107 @@ test('Next fastest board picks the earliest arrival per destination across sever
   const dests = new Set(wfj.rows.map((r) => r.destCrs));
   assert.ok(dests.has('EUS') && dests.has('HML') && dests.has('CLJ'));
 });
+
+// ---- Contextual links + arbitrary 3-letter NR CRS planner support (TICK-P03-05) ----
+import { evaluateJourney } from '../public/js/engine.js';
+import { ensureTflZonesLoaded } from '../public/js/tfl-lookup.js';
+import { buildContextualLinksData } from '../public/js/view-calculator.js';
+
+test('Scheduled and ranked planning supports non-RDM 3-letter NR CRS stations such as BSH (Bushey)', () => {
+  const boards = buildScheduledBoards('BSH', { origins: ['EUS'], departTime: '09:00', horizonMinutes: 60 });
+  assert.equal(boards.length, 1);
+  assert.equal(boards[0].originCrs, 'EUS');
+  assert.equal(boards[0].filterToCrs, 'BSH');
+  assert.ok(boards[0].services.length >= 2);
+  assert.ok(boards[0].services.some((s) => s.callingPoints.some((cp) => cp.crs === 'BSH' && cp.name === 'Bushey')));
+
+  const ranked = rankMultiTerminusDepartures({
+    origins: ['EUS'],
+    destination: 'BSH',
+    boards,
+    departTime: '09:00',
+  });
+  assert.ok(ranked.quickest);
+  assert.equal(ranked.destination, 'BSH');
+  assert.equal(ranked.quickest.originCrs, 'EUS');
+  assert.deepEqual(buildScheduledBoards('Z5', { origins: ['EUS'] }), []);
+});
+
+test('buildContextualLinksData renders truthful cross-London links and Next trains for non-RDM NR CRS stations', async () => {
+  await ensureTflZonesLoaded();
+
+  // 1. TfL Zone 5 -> Bushey (BSH): no fake "Putney to Euston", shows Next trains to Bushey (BSH) with ?origins=EUS
+  const bshEval = evaluateJourney({
+    from: 'TfL Zone 5',
+    to: 'Bushey',
+    railcard: 'None',
+    travelWindow: 'Weekday Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  const bshCtx = buildContextualLinksData(bshEval);
+  const bshPlanner = bshCtx.links.find((l) => l.kind === 'planner');
+  const bshCross = bshCtx.links.find((l) => l.kind === 'cross-london');
+  assert.ok(bshPlanner, 'Expected Next trains link for Bushey (BSH)');
+  assert.equal(bshPlanner.label, 'Next trains to Bushey (BSH)');
+  assert.equal(bshPlanner.href, '#planner?to=BSH&origins=EUS');
+  assert.ok(bshCross, 'Expected neutral cross-London link');
+  assert.equal(bshCross.label, 'Explore cross-London routes');
+  assert.equal(bshCross.href, '#cross-london?window=peak&rc=None');
+  assert.ok(!bshCtx.links.some((l) => /putney/i.test(l.label) || /from=PUT/i.test(l.href)));
+
+  // 2. TfL Zone 2/3 -> Hemel Hempstead (HML): no fake "Putney to Euston", HML preset link without origins override
+  const hmlEval = evaluateJourney({
+    from: 'TfL Zone 2/3',
+    to: 'Hemel Hempstead',
+    railcard: 'Network Railcard',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '2 days',
+    journeyType: 'Return (Same Day)',
+  });
+  const hmlCtx = buildContextualLinksData(hmlEval);
+  const hmlPlanner = hmlCtx.links.find((l) => l.kind === 'planner');
+  const hmlCross = hmlCtx.links.find((l) => l.kind === 'cross-london');
+  assert.equal(hmlPlanner?.label, 'Next trains to Hemel Hempstead (HML)');
+  assert.equal(hmlPlanner?.href, '#planner?to=HML');
+  assert.equal(hmlCross?.label, 'Explore cross-London routes');
+  assert.equal(hmlCross?.href, '#cross-london?window=offpeak&rc=None');
+  assert.ok(!hmlCtx.links.some((l) => /putney/i.test(l.label) || /from=PUT/i.test(l.href)));
+
+  // 3. Genuine LONDON_NODES pair (NR:Putney -> London Euston) renders Cross-London routes (Putney to Euston)
+  const putEusEval = evaluateJourney({
+    from: 'NR:Putney',
+    to: 'London Euston',
+    railcard: '16-25 Railcard',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  const putEusCtx = buildContextualLinksData(putEusEval);
+  const putEusCross = putEusCtx.links.find((l) => l.kind === 'cross-london');
+  assert.equal(putEusCross?.label, 'Cross-London routes (Putney to Euston)');
+  const crossParams = new URLSearchParams(putEusCross?.href.split('?')[1]);
+  assert.equal(crossParams.get('from'), 'PUT');
+  assert.equal(crossParams.get('to'), 'EUS');
+  assert.equal(crossParams.get('window'), 'offpeak');
+  assert.equal(crossParams.get('rc'), '16-25');
+
+  // 4. Non-RDM ECML station (Hatfield HAT) gets ECML default origins
+  const hatEval = evaluateJourney({
+    from: 'TfL Zone 3',
+    to: 'Hatfield',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  const hatPlanner = buildContextualLinksData(hatEval).links.find((l) => l.kind === 'planner');
+  assert.equal(hatPlanner?.label, 'Next trains to Hatfield (HAT)');
+  const hatParams = new URLSearchParams(hatPlanner?.href.split('?')[1]);
+  assert.equal(hatParams.get('to'), 'HAT');
+  assert.equal(hatParams.get('origins'), 'KGX,STP,MOG');
+});

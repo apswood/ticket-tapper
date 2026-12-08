@@ -146,25 +146,12 @@ export function initDraggableSegmented(container, onSelect) {
   container.addEventListener('pointerup', endDrag);
   container.addEventListener('pointercancel', endDrag);
 
-  container.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    const buttons = getButtons();
-    const cur = buttons.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
-    if (cur < 0) return;
-    e.preventDefault();
-    const next =
-      e.key === 'ArrowRight'
-        ? (cur + 1) % buttons.length
-        : (cur - 1 + buttons.length) % buttons.length;
-    buttons[next].focus();
-    onSelect(buttons[next]);
-  });
+  bindSegmentedKeys(container, onSelect);
 
   requestAnimationFrame(() => syncSegmentedThumb(container));
 }
 
-export function initSegmentedKeyboard(container) {
-  if (!container) return;
+function bindSegmentedKeys(container, onPick) {
   container.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
     const buttons = [...container.querySelectorAll('button:not([disabled])')];
@@ -179,6 +166,11 @@ export function initSegmentedKeyboard(container) {
     else if (e.key === 'Home') next = 0;
     else if (e.key === 'End') next = buttons.length - 1;
     buttons[next].focus();
-    buttons[next].click();
+    onPick(buttons[next]);
   });
+}
+
+export function initSegmentedKeyboard(container) {
+  if (!container) return;
+  bindSegmentedKeys(container, (btn) => btn.click());
 }

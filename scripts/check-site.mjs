@@ -2,10 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
-const pub = path.join(root, 'public');
+const isDist = process.argv.includes('--dist');
+const targetName = isDist ? 'dist' : 'public';
+const targetDir = path.join(root, targetName);
 
 const failures = [];
 const fail = (msg) => failures.push(msg);
+
+if (!fs.existsSync(targetDir)) {
+  console.error(`Site hygiene checks FAILED:\n - Missing ${targetName}/ directory${isDist ? ' (run "npm run build" first)' : ''}`);
+  process.exit(1);
+}
 
 // 1. Required production assets exist
 for (const rel of [
@@ -19,8 +26,8 @@ for (const rel of [
   'apple-touch-icon.png',
   'og-image.png',
 ]) {
-  if (!fs.existsSync(path.join(pub, rel))) {
-    fail(`Missing required public file: ${rel}`);
+  if (!fs.existsSync(path.join(targetDir, rel))) {
+    fail(`Missing required ${targetName} file: ${rel}`);
   }
 }
 
@@ -38,14 +45,15 @@ function resolveLocalRef(fromFile, rawRef) {
   const cleaned = rawRef.split(/[?#]/)[0].trim();
   if (!cleaned) return null;
   if (/^(?:https?:|data:|mailto:|tel:|javascript:|\/\/)/i.test(cleaned)) return null;
+  if (cleaned === '/') return path.join(targetDir, 'index.html');
   if (cleaned.startsWith('/')) {
-    return path.join(pub, cleaned.slice(1));
+    return path.join(targetDir, cleaned.slice(1));
   }
   return path.resolve(path.dirname(fromFile), cleaned);
 }
 
-// 2. Scan public/ for third-party scripts/stylesheets, cookies, and broken local refs
-const files = walk(pub);
+// 2. Scan targetDir for third-party scripts/stylesheets, cookies, and broken local refs
+const files = walk(targetDir);
 for (const file of files) {
   const ext = path.extname(file).toLowerCase();
   if (!['.html', '.css', '.js'].includes(ext)) continue;
@@ -103,35 +111,40 @@ for (const file of files) {
 }
 
 // 3. No em dashes in UI markup, stylesheets, or README
-for (const rel of [
-  'public/index.html',
-  'public/styles/app.css',
-  'public/styles/br.css',
-  'README.md',
-]) {
-  const p = path.join(root, rel);
+const emDashFiles = [
+  path.join(targetDir, 'index.html'),
+  path.join(root, 'README.md'),
+];
+const stylesDir = path.join(targetDir, 'styles');
+if (fs.existsSync(stylesDir)) {
+  for (const file of walk(stylesDir)) {
+    if (path.extname(file).toLowerCase() === '.css') emDashFiles.push(file);
+  }
+}
+for (const p of emDashFiles) {
   if (!fs.existsSync(p)) continue;
   const text = fs.readFileSync(p, 'utf8');
   if (text.includes('\u2014')) {
-    fail(`Em dash found in ${rel}`);
+    fail(`Em dash found in ${path.relative(root, p)}`);
   }
 }
 
 // 4. Required interactive DOM hooks expected by app.js exist in index.html
-const indexHtml = fs.readFileSync(path.join(pub, 'index.html'), 'utf8');
+const indexHtmlPath = path.join(targetDir, 'index.html');
+const indexHtml = fs.existsSync(indexHtmlPath) ? fs.readFileSync(indexHtmlPath, 'utf8') : '';
 for (const id of ['btn-favourite', 'btn-copy-link', 'theme-toggle']) {
   if (!new RegExp(`id=["']${id}["']`).test(indexHtml)) {
-    fail(`Missing #${id} in public/index.html`);
+    fail(`Missing #${id} in ${targetName}/index.html`);
   }
 }
 
-// 5. public/_headers has valid CSP without 'unsafe-inline' in script-src
-const headersPath = path.join(pub, '_headers');
+// 5. _headers has valid CSP without 'unsafe-inline' in script-src (and immutable hashed rules in dist/)
+const headersPath = path.join(targetDir, '_headers');
 if (fs.existsSync(headersPath)) {
   const headersText = fs.readFileSync(headersPath, 'utf8');
   const cspMatch = headersText.match(/^\s*Content-Security-Policy:\s*(.+)$/m);
   if (!cspMatch) {
-    fail('Missing Content-Security-Policy header in public/_headers');
+    fail(`Missing Content-Security-Policy header in ${targetName}/_headers`);
   } else {
     const directives = cspMatch[1]
       .split(';')
@@ -139,38 +152,87 @@ if (fs.existsSync(headersPath)) {
       .filter(Boolean);
     const scriptSrc = directives.find((d) => d.startsWith('script-src '));
     if (!scriptSrc) {
-      fail('Missing script-src directive in Content-Security-Policy in public/_headers');
+      fail(`Missing script-src directive in Content-Security-Policy in ${targetName}/_headers`);
     } else if (/'unsafe-inline'/i.test(scriptSrc)) {
-      fail("Disallowed 'unsafe-inline' in script-src CSP directive in public/_headers");
+      fail(`Disallowed 'unsafe-inline' in script-src CSP directive in ${targetName}/_headers`);
+    }
+  }
+
+  if (isDist) {
+    const blocks = [];
+    let current = null;
+    for (const rawLine of headersText.split(/\r?\n/)) {
+      if (!rawLine.trim()) continue;
+      if (!/^\s/.test(rawLine)) {
+        current = { route: rawLine.trim(), headers: [] };
+        blocks.push(current);
+      } else if (current) {
+        current.headers.push(rawLine.trim());
+      }
+    }
+
+    const immutableAssets = new Set();
+    for (const { route, headers } of blocks) {
+      if ((route.startsWith('/js/') || route.startsWith('/styles/')) && !route.includes('*')) {
+        const diskPath = path.join(targetDir, route.slice(1));
+        if (!fs.existsSync(diskPath) || !fs.statSync(diskPath).isFile()) {
+          fail(`Asset route in dist/_headers does not exist in dist/: ${route}`);
+        }
+        if (headers.some((h) => /^Cache-Control:\s*.*\bimmutable\b/i.test(h))) {
+          immutableAssets.add(route);
+        }
+      }
+    }
+
+    for (const sub of ['js', 'styles']) {
+      const dir = path.join(targetDir, sub);
+      const ext = sub === 'js' ? '.js' : '.css';
+      if (!fs.existsSync(dir)) continue;
+      for (const file of walk(dir)) {
+        if (path.extname(file).toLowerCase() !== ext) continue;
+        const webPath = `/${path.relative(targetDir, file).split(path.sep).join('/')}`;
+        if (!immutableAssets.has(webPath)) {
+          fail(`Missing immutable Cache-Control rule in dist/_headers for ${webPath}`);
+        }
+      }
     }
   }
 }
 
 // 6. File size budgets
+const jsDir = path.join(targetDir, 'js');
+const findJsBudgetFile = (baseName) => {
+  const exact = path.join(jsDir, `${baseName}.js`);
+  if (fs.existsSync(exact)) return exact;
+  if (isDist && fs.existsSync(jsDir)) {
+    const match = fs.readdirSync(jsDir).find((f) => new RegExp(`^${baseName}\\.[a-f0-9]+\\.js$`, 'i').test(f));
+    if (match) return path.join(jsDir, match);
+  }
+  return exact;
+};
 const sizeBudgets = [
-  { rel: 'public/js/charts.js', maxBytes: 40 * 1024 },
-  { rel: 'public/js/app.js', maxBytes: 95 * 1024 },
+  { full: findJsBudgetFile('charts'), label: `${targetName}/js/charts.js`, maxBytes: 40 * 1024 },
+  { full: findJsBudgetFile('app'), label: `${targetName}/js/app.js`, maxBytes: 95 * 1024 },
 ];
-for (const { rel, maxBytes } of sizeBudgets) {
-  const full = path.join(root, rel);
+for (const { full, label, maxBytes } of sizeBudgets) {
   if (!fs.existsSync(full)) {
-    fail(`Missing budgeted file: ${rel}`);
+    fail(`Missing budgeted file: ${label}`);
     continue;
   }
   const size = fs.statSync(full).size;
   if (size > maxBytes) {
     fail(
-      `File size budget exceeded for ${rel}: ${(size / 1024).toFixed(1)} KB > ${(maxBytes / 1024).toFixed(0)} KB`
+      `File size budget exceeded for ${path.relative(root, full)}: ${(size / 1024).toFixed(1)} KB > ${(maxBytes / 1024).toFixed(0)} KB`
     );
   }
 }
 
 // 7. Rail Data Marketplace (RDM) Open Licence compliance & secret hygiene (ADR-0007)
 const rdmChecks = [
-  { re: /\bNational Rail\b/i, msg: 'Missing mandatory "National Rail" attribution in public/index.html (RDM Schedule 1 s.8)' },
-  { re: /\bRail Delivery Group\b/i, msg: 'Missing mandatory "Rail Delivery Group" publisher attribution in public/index.html (RDM Clause 3.3.1)' },
-  { re: /\bendorse(?:s|d|ment)?\b/i, msg: 'Missing non-endorsement notice in public/index.html (RDM Clause 3.3.1)' },
-  { re: /as is/i, msg: 'Missing "as is" accuracy/liability disclaimer in public/index.html (RDM Clauses 3.3.2 & 7.2)' },
+  { re: /\bNational Rail\b/i, msg: `Missing mandatory "National Rail" attribution in ${targetName}/index.html (RDM Schedule 1 s.8)` },
+  { re: /\bRail Delivery Group\b/i, msg: `Missing mandatory "Rail Delivery Group" publisher attribution in ${targetName}/index.html (RDM Clause 3.3.1)` },
+  { re: /\bendorse(?:s|d|ment)?\b/i, msg: `Missing non-endorsement notice in ${targetName}/index.html (RDM Clause 3.3.1)` },
+  { re: /as is/i, msg: `Missing "as is" accuracy/liability disclaimer in ${targetName}/index.html (RDM Clauses 3.3.2 & 7.2)` },
 ];
 for (const { re, msg } of rdmChecks) {
   if (!re.test(indexHtml)) fail(msg);
@@ -181,7 +243,7 @@ if (!fs.existsSync(gitignorePath) || !/^\.dev\.vars$/m.test(fs.readFileSync(giti
   fail('.gitignore must ignore .dev.vars to protect RDM API keys (RDM Clause 3.1)');
 }
 
-const scanDirs = [pub];
+const scanDirs = [targetDir];
 const srcDir = path.join(root, 'src');
 if (fs.existsSync(srcDir)) scanDirs.push(srcDir);
 const secretLiteralRe = /['"]x-apikey['"]\s*:\s*['"][A-Za-z0-9_-]{16,}['"]/;
@@ -207,12 +269,12 @@ if (fs.existsSync(departuresPath)) {
 }
 
 // 8. Service worker PRECACHE_ASSETS completeness & existence check (ADR-0005)
-const swPath = path.join(pub, 'sw.js');
+const swPath = path.join(targetDir, 'sw.js');
 if (fs.existsSync(swPath)) {
   const swText = fs.readFileSync(swPath, 'utf8');
   const precacheMatch = swText.match(/\bconst\s+PRECACHE_ASSETS\s*=\s*\[([\s\S]*?)\]/);
   if (!precacheMatch) {
-    fail('Could not parse PRECACHE_ASSETS array in public/sw.js');
+    fail(`Could not parse PRECACHE_ASSETS array in ${targetName}/sw.js`);
   } else {
     const body = precacheMatch[1]
       .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -227,26 +289,26 @@ if (fs.existsSync(swPath)) {
       if (entry === '/') continue;
       const clean = entry.split(/[?#]/)[0];
       if (!clean.startsWith('/')) {
-        fail(`Invalid PRECACHE_ASSETS entry in public/sw.js (must start with "/"): ${entry}`);
+        fail(`Invalid PRECACHE_ASSETS entry in ${targetName}/sw.js (must start with "/"): ${entry}`);
         continue;
       }
-      const diskPath = path.join(pub, clean.slice(1));
+      const diskPath = path.join(targetDir, clean.slice(1));
       if (!fs.existsSync(diskPath) || !fs.statSync(diskPath).isFile()) {
-        fail(`PRECACHE_ASSETS entry in public/sw.js does not exist on disk under public/: ${entry}`);
+        fail(`PRECACHE_ASSETS entry in ${targetName}/sw.js does not exist on disk under ${targetName}/: ${entry}`);
       }
     }
 
     const assetDirs = [
-      { dir: path.join(pub, 'js'), ext: '.js' },
-      { dir: path.join(pub, 'styles'), ext: '.css' },
+      { dir: path.join(targetDir, 'js'), ext: '.js' },
+      { dir: path.join(targetDir, 'styles'), ext: '.css' },
     ];
     for (const { dir, ext } of assetDirs) {
       if (!fs.existsSync(dir)) continue;
       for (const file of walk(dir)) {
         if (path.extname(file).toLowerCase() !== ext) continue;
-        const webPath = `/${path.relative(pub, file).split(path.sep).join('/')}`;
+        const webPath = `/${path.relative(targetDir, file).split(path.sep).join('/')}`;
         if (!precacheSet.has(webPath)) {
-          fail(`Runtime asset missing from public/sw.js PRECACHE_ASSETS: ${webPath}`);
+          fail(`Runtime asset missing from ${targetName}/sw.js PRECACHE_ASSETS: ${webPath}`);
         }
       }
     }
@@ -254,9 +316,9 @@ if (fs.existsSync(swPath)) {
 }
 
 if (failures.length > 0) {
-  console.error('Site hygiene checks FAILED:');
+  console.error(`${isDist ? 'Dist bundle integrity' : 'Site hygiene'} checks FAILED:`);
   for (const f of failures) console.error(` - ${f}`);
   process.exit(1);
 }
 
-console.log('Site hygiene checks passed.');
+console.log(`${isDist ? 'Dist bundle integrity' : 'Site hygiene'} checks passed.`);

@@ -178,21 +178,22 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 3.1 — Accessibility Remediation, Search/Chart UX & SW Update Banner (3-way parallel)
 
-- [ ] **Stream E (`P2`):** `TICK-P03-01` (Remediate expandable row ARIA roles, search labels, chart `aria-live` scrubbing, drawer focus trap, and segmented Home/End keys)
-- [ ] **Stream D (`P3`):** `TICK-P03-02` (Add search-hero form submit, quick-pick corridor chips, interactive chart bars, and Route Gaps calculator links)
-- [ ] **Stream C (`P3`):** `TICK-P03-03` (Add Service Worker update-ready reload banner and CI `build:dist` verification gate)
+- [x] **Stream E (`P2`):** `TICK-P03-01` (Remediate expandable row ARIA roles, search labels, chart `aria-live` scrubbing, drawer focus trap, and segmented Home/End keys)
+- [x] **Stream D (`P3`):** `TICK-P03-02` (Add search-hero form submit, quick-pick corridor chips, interactive chart bars, and Route Gaps calculator links)
+- [x] **Stream C (`P3`):** `TICK-P03-03` (Add Service Worker update-ready reload banner and CI `build:dist` verification gate)
+- [x] **Stream D (`P2`):** `TICK-P03-05` (Fix calculator contextual links fallback (`Putney to Euston`) and allow any NR CRS station for `Next trains to...`)
 
 #### Wave 3.2 — Automated Headless Browser Verification
 
-- [ ] **Stream F (`P3`):** `TICK-P03-04` (Add headless browser smoke test suite covering URL routing, saved routes, accessibility, and offline PWA caching)
+- [x] **Stream F (`P3`):** `TICK-P03-04` (Add headless browser smoke test suite covering URL routing, saved routes, accessibility, and offline PWA caching)
 
 ### Queue Batch 4 — Milestone M4: Fare Engine & Coverage Expansion
 
 #### Wave 4.1 — Cross-Corridor Zonal Fares, Season Modelling & Tariff Tooling (3-way parallel)
 
-- [ ] **Stream A (`P3`):** `TICK-P04-01` (Expand Zones 1-2 Tube/DLR `NLC 0790` fares across WCML, ECML, BML, SWML, and WRL corridors)
-- [ ] **Stream A (`P3`):** `TICK-P04-02` (Model Monthly and Annual season equivalents alongside 7-Day/Flexi and add Advance fare guidance links)
-- [ ] **Stream B (`P3`):** `TICK-P04-03` (Build repeatable BR Fares/TfL tariff verification script and annual fare-round refresh runbook)
+- [x] **Stream A (`P3`):** `TICK-P04-01` (Expand Zones 1-2 Tube/DLR `NLC 0790` fares across WCML, ECML, BML, SWML, and WRL corridors)
+- [x] **Stream A (`P3`):** `TICK-P04-02` (Model Monthly and Annual season equivalents alongside 7-Day/Flexi and add Advance fare guidance links)
+- [x] **Stream B (`P3`):** `TICK-P04-03` (Build repeatable BR Fares/TfL tariff verification script and annual fare-round refresh runbook)
 
 ### Queue Batch 5 — Milestone M5: Next-Generation Corridors
 
@@ -223,3 +224,9 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 #### Wave 7.1 — National Split-Ticket & Short-Start Anomaly Miner
 
 - [x] **Stream B (`P3`):** `TICK-P07-01` (Build-time Fares + Timetable/CIF + Routeing Guide miner for short-starts with Break of Journey checks, NR-to-NR splits at real calling points, TOC-only vs Any Permitted gaps, and a super-split optimiser)
+
+### Queue Batch 8 — Milestone M8: Planner UX & Live Boards
+
+#### Wave 8.1 — Next fastest expanded view & live dashboard
+
+- [ ] **Stream D (`P3`):** `TICK-P08-01` (Expand the Next fastest board and add a full-screen live departures dashboard with a live clock, paging, Calling-at ticker and wake lock)

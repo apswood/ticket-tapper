@@ -150,14 +150,31 @@
     return idx >= 0 ? idx : -1;
   }
 
+  function announce(el, msg, onAnnounce) {
+    if (typeof onAnnounce === 'function') onAnnounce(msg);
+    let sr = document.getElementById('sr-status');
+    if (!sr) {
+      sr = el.querySelector('.chart-sr');
+      if (!sr) {
+        sr = document.createElement('div');
+        sr.className = 'chart-sr';
+        sr.setAttribute('aria-live', 'polite');
+        sr.setAttribute('aria-atomic', 'true');
+        sr.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0';
+        el.appendChild(sr);
+      }
+    }
+    sr.textContent = msg;
+  }
+
   function bindScrubKeys(s, count, getIdx, showAt, hide, onSelect, setKb) {
     s.addEventListener('focus', () => { setKb(true); showAt(getIdx()); });
     s.addEventListener('blur', () => { setKb(false); hide(); });
     s.addEventListener('keydown', (ev) => {
-      if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') { ev.preventDefault(); showAt(Math.min(count - 1, getIdx() + 1)); }
-      else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') { ev.preventDefault(); showAt(Math.max(0, getIdx() - 1)); }
-      else if (ev.key === 'Home') { ev.preventDefault(); showAt(0); }
-      else if (ev.key === 'End') { ev.preventDefault(); showAt(count - 1); }
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') { ev.preventDefault(); setKb(true); showAt(Math.min(count - 1, getIdx() + 1)); }
+      else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') { ev.preventDefault(); setKb(true); showAt(Math.max(0, getIdx() - 1)); }
+      else if (ev.key === 'Home') { ev.preventDefault(); setKb(true); showAt(0); }
+      else if (ev.key === 'End') { ev.preventDefault(); setKb(true); showAt(count - 1); }
       else if (ev.key === 'Escape') { setKb(false); hide(); }
       else if ((ev.key === 'Enter' || ev.key === ' ') && onSelect) { ev.preventDefault(); onSelect(getIdx()); }
     });
@@ -284,7 +301,7 @@
   }
   const heightOf = (h) => (typeof h === 'function' ? h() : h);
 
-  function line(el, { labels = [], series = [], format = fmt.int, tickFormat = null, height = 220, fill = false, min, max, step = false, annotations, reference, today = null, todayLabel = 'Today', endLabel = false, yTicks = null, xAt = null, legend = null, activeX = null, crossover = null, onSelect = null } = {}) {
+  function line(el, { labels = [], series = [], format = fmt.int, tickFormat = null, height = 220, fill = false, min, max, step = false, annotations, reference, today = null, todayLabel = 'Today', endLabel = false, yTicks = null, xAt = null, legend = null, activeX = null, crossover = null, onSelect = null, onAnnounce = null } = {}) {
     if (!el || !labels.length || !series.length) return { legend: null };
     const gen = (el._gen = (el._gen || 0) + 1);
     el._fmt = format;
@@ -376,8 +393,14 @@
           dots[k].setAttribute('cx', cx); dots[k].setAttribute('cy', v == null ? -99 : y(Math.min(v, yt.at(-1)))); dots[k].setAttribute('opacity', v == null ? 0 : 1);
         });
         const matchedCross = crossList.find((c) => Math.round(c.idx) === i);
-        renderTip(tip, i === activeIdx ? `${labels[i]} (selected)` : String(labels[i]), series.map((sr, k) => ({ colour: colourOf(sr, k), value: sr.values[i] == null ? '\u2013' : format(sr.values[i]), label: series.length > 1 ? sr.name : '' })), matchedCross ? matchedCross.label : null);
+        const tipHeader = i === activeIdx ? `${labels[i]} (selected)` : String(labels[i]);
+        renderTip(tip, tipHeader, series.map((sr, k) => ({ colour: colourOf(sr, k), value: sr.values[i] == null ? '\u2013' : format(sr.values[i]), label: series.length > 1 ? sr.name : '' })), matchedCross ? matchedCross.label : null);
         positionTip(tip, s, cx, w, 0);
+        if (kbActive) {
+          const parts = series.map((sr) => `${sr.name ? sr.name + ': ' : ''}${sr.values[i] == null ? 'no data' : format(sr.values[i])}`);
+          if (matchedCross) parts.push(matchedCross.label);
+          announce(el, `${tipHeader}: ${parts.join(', ')}`, onAnnounce);
+        }
       };
       const hide = () => { tip.style.opacity = '0'; rule.setAttribute('opacity', 0); dots.forEach((d) => d.setAttribute('opacity', 0)); };
       const idxFromEv = (ev) => {
@@ -403,7 +426,7 @@
     return { legend: lg };
   }
 
-  function bars(el, { labels = [], values = [], format = fmt.int, tickFormat = null, height = 200, highlight = null, dim = [], colour, mutedColour, annotations, reference, xAt = null, onSelect = null } = {}) {
+  function bars(el, { labels = [], values = [], format = fmt.int, tickFormat = null, height = 200, highlight = null, dim = [], colour, mutedColour, annotations, reference, xAt = null, onSelect = null, onAnnounce = null } = {}) {
     if (!el || !labels.length || !values.length) return;
     const gen = (el._gen = (el._gen || 0) + 1);
     el._fmt = format;
@@ -446,6 +469,7 @@
         focusRing.setAttribute('x', bx - 1.5); focusRing.setAttribute('y', Math.max(padT, by - 1.5)); focusRing.setAttribute('width', bw + 3); focusRing.setAttribute('height', bh + 3); focusRing.setAttribute('opacity', 0.55);
         renderTip(tip, String(labels[i]), [{ colour: lit(i) ? main : muted, value: format(values[i]), label: '' }], onSelect ? 'Click or press Enter to filter' : null);
         positionTip(tip, s, x(i), w, Math.max(0, by - 8));
+        if (kbActive) announce(el, `${labels[i]}: ${format(values[i])}${onSelect ? '. Press Enter to filter' : ''}`, onAnnounce);
       };
       const hide = () => { tip.style.opacity = '0'; hoverBand.setAttribute('opacity', 0); focusRing.setAttribute('opacity', 0); };
       const selectAt = (i) => onSelect && onSelect({ label: labels[i], value: values[i], index: i }, i);
