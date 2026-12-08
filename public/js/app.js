@@ -152,9 +152,11 @@ async function readUrlState() {
 
   const from = params.get('from');
   const to = params.get('to');
+  // TfL station names (fn/tn) need the zone feed too: boundary stations are priced on their real zones
   const needsTflZones =
     (typeof from === 'string' && from.startsWith('NR:')) ||
-    (typeof to === 'string' && to.startsWith('NR:'));
+    (typeof to === 'string' && to.startsWith('NR:')) ||
+    Boolean(params.get('fn') || params.get('tn'));
   if (needsTflZones && !isTflZonesLoaded()) {
     try {
       await ensureTflZonesLoaded();
@@ -449,7 +451,8 @@ function bindEvents() {
     if (!saved) return;
     const usesNr =
       (typeof saved.input.from === 'string' && saved.input.from.startsWith('NR:')) ||
-      (typeof saved.input.to === 'string' && saved.input.to.startsWith('NR:'));
+      (typeof saved.input.to === 'string' && saved.input.to.startsWith('NR:')) ||
+      Boolean(saved.input.fromTflName || saved.input.toTflName);
     if (usesNr && !isTflZonesLoaded()) {
       try {
         await ensureTflZonesLoaded();

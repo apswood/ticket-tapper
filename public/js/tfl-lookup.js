@@ -74,9 +74,9 @@ export const TFL_ZONE_TARIFFS = {
   '1': { peak: '£3.10', offPeak: '£3.00', dailyCap: '£8.90', weeklyCap: '£44.70' },
   '2': { peak: '£3.60', offPeak: '£3.10', dailyCap: '£8.90', weeklyCap: '£44.70' },
   '3': { peak: '£3.90', offPeak: '£3.30', dailyCap: '£10.50', weeklyCap: '£52.50' },
-  '4': { peak: '£4.70', offPeak: '£3.50', dailyCap: '£12.80', weeklyCap: '£64.20' },
+  '4': { peak: '£4.80', offPeak: '£3.60', dailyCap: '£12.80', weeklyCap: '£64.20' },
   '5': { peak: '£5.30', offPeak: '£3.80', dailyCap: '£15.30', weeklyCap: '£76.40' },
-  '6': { peak: '£5.80', offPeak: '£4.00', dailyCap: '£16.30', weeklyCap: '£81.60' },
+  '6': { peak: '£5.90', offPeak: '£4.00', dailyCap: '£16.30', weeklyCap: '£81.60' },
 };
 
 const MAIN_STATION_LOOKUP = new Map(
@@ -190,6 +190,39 @@ export function mapZoneToCalcZone(zoneStr) {
   if (zoneStr === '5' || zoneStr === '5/6' || zoneStr === '5/Trams fare zone') return 'TfL Zone 5';
   if (zoneStr === '6' || zoneStr === '6/7') return 'TfL Zone 6';
   return null;
+}
+
+/**
+ * Fare zones a TfL zone string covers, e.g. "2/3" -> [2, 3], "1" -> [1], "3/Trams fare zone" -> [3].
+ * A boundary (dual-zone) station is charged as whichever of its zones gives the cheapest fare for the journey.
+ */
+export function tflZoneCandidates(zoneStr) {
+  if (!zoneStr) return [];
+  return String(zoneStr)
+    .split('/')
+    .map((p) => p.trim())
+    .filter((p) => /^\d+$/.test(p))
+    .map(Number);
+}
+
+export function isDualZone(zoneStr) {
+  return tflZoneCandidates(zoneStr).length > 1;
+}
+
+/** Looks up a loaded TfL station record by display name (null until ensureTflZonesLoaded() has run). */
+export function getTflStationByName(name) {
+  if (!tflState.loaded || typeof name !== 'string' || !name.trim()) return null;
+  return tflState.byName.get(name.trim().toLowerCase()) || null;
+}
+
+/**
+ * Picker label zone for a TfL station picked onto a calculator zone (e.g. Earl's Court -> "TfL Zone 1/2"),
+ * so boundary stations show both zones rather than the zone they are mapped onto. Null when unknown.
+ */
+export function tflPickZoneLabel(calcStation, tflName) {
+  const stn = getTflStationByName(tflName);
+  if (!stn || mapZoneToCalcZone(stn.zone) !== calcStation) return null;
+  return /tram|outside/i.test(stn.zone) ? stn.zone : `TfL Zone ${stn.zone}`;
 }
 
 export function isTflRailServed(stn) {
@@ -457,7 +490,9 @@ export function searchUnifiedStations(query = '', limit = 8) {
         const zoneLabel = /tram|outside/i.test(s.zone) ? s.zone : `TfL Zone ${s.zone}`;
         const detailParts = [s.linesText, s.postcode].filter(Boolean);
         if (mapped && mapped.kind === 'zone') {
-          detailParts.push(`Sets ${mapped.calcStation}`);
+          detailParts.push(
+            isDualZone(s.zone) ? `Charged as cheapest of Zones ${s.zone.replace(/\/Trams fare zone$/, '')}` : `Sets ${mapped.calcStation}`
+          );
           if (!s.isNr) detailParts.push('No NR ticket printing');
         } else if (!mapped) detailParts.push('Outside Z1–6');
 

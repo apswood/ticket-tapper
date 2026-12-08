@@ -4,8 +4,8 @@
 // short), a PAYG + rail split, a Day Travelcard or Contactless beating a plain return.
 // Pure and deterministic: scripts/build-anomalies.mjs writes the result to anomalies-data.js, and the tests
 // check that file is up to date.
-import { STATIONS, STATION_BY_NAME, FARES_DB, TRAVEL_WINDOWS, JOURNEY_TYPES, ROUTE_META } from './data.js?v=6';
-import { evaluateJourney, round2 } from './engine.js?v=6';
+import { STATIONS, STATION_BY_NAME, FARES_DB, TRAVEL_WINDOWS, ROUTE_META } from './data.js?v=7';
+import { evaluateJourney, round2 } from './engine.js?v=8';
 
 const KIND_LABELS = {
   'start-short': 'Cheaper longer journey',
@@ -32,7 +32,7 @@ function anomalyKind(res) {
 export function computeFareAnomalies({ limit = 5, alsoLimit = 6 } = {}) {
   const stations = STATIONS;
   const windows = TRAVEL_WINDOWS.map((w) => w.id);
-  const journeyTypes = JOURNEY_TYPES.map((j) => j.id);
+  const journeyTypes = ['Return (Same Day)', 'Single (One-Way)'];
   let pairs = 0;
   let evaluations = 0;
   const groups = new Map();

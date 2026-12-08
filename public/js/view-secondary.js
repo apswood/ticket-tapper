@@ -8,7 +8,7 @@ import {
   buildMkcComparisons,
   stationRoutes,
 } from './data.js?v=7';
-import { evaluateJourney, calcEffectiveFare, formatGBP } from './engine.js?v=7';
+import { evaluateJourney, calcEffectiveFare, formatGBP } from './engine.js?v=8';
 import {
   ensureTflZonesLoaded,
   isTflZonesLoaded,
@@ -22,7 +22,7 @@ import {
   isSelectableNrStation,
 } from './tfl-lookup.js?v=5';
 import { $, tok, escapeHtml, announceStatus, initSegmentedKeyboard } from './ui-utils.js';
-import { cleanTflName } from './view-calculator.js';
+import { cleanTflName } from './view-calculator.js?v=2';
 
 let zonesControlsPopulated = false;
 let anomaliesData = null;
