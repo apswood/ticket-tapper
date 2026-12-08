@@ -4,20 +4,32 @@ Standalone UK rail fare calculator and commuter ticket comparison desk ([fares.a
 
 ## What is included
 
-- **Fare calculator (`#calculator`)**: Compares four strategies (Direct Rail, Split PAYG + Rail / Start-Finish Short, Day Travelcard Z1-6, and Contactless / Oyster PAYG with daily and Mon-Sun weekly capping) across 73 core stations (WCML, ECML, Midland Main Line to Bedford, Brighton Main Line to Brighton, South Western lines from Waterloo to Basingstoke (SWML), Guildford (PDL) and Reading via Staines (WRL), and London Zones 1-6), Thameslink cross-London through fares (MML to BML via the core), 107 Zones 1-3 London National Rail stations (`NR:<Name>` with March 2026 NR+Tube mixed-mode tariffs, TfL FareTo hub PAYG fares, and nearby Tube saving tips within 1.2 km), and 383 corridor fares (MML/BML/Thameslink/South Western rows from BR Fares, Dec 2026), with exact `FLOOR(x, 0.05)` railcard clamping, a live route corridor diagram, strategy cost bars, a 1-5 day weekly cap curve, dynamic NRCoT 16.1/16.2 & railcard rules, BR Fares / National Rail deep links, saved routes, and shareable URLs.
+- **Fare calculator (`#calculator`)**: Compares four strategies (Direct Rail, Split PAYG + Rail / Start-Finish Short, Day Travelcard Z1-6, and Contactless / Oyster PAYG with daily and Mon-Sun weekly capping) across 73 core stations (WCML, ECML, Midland Main Line to Bedford, Brighton Main Line to Brighton, South Western lines from Waterloo to Basingstoke (SWML), Guildford (PDL) and Reading via Staines (WRL), and London Zones 1-6), Thameslink cross-London through fares (MML to BML via the core), 107 Zones 1-3 London National Rail stations (`NR:<Name>` with March 2026 NR+Tube mixed-mode tariffs, TfL FareTo hub PAYG fares, and nearby Tube saving tips within 1.2 km), and 393 corridor fares (MML/BML/Thameslink/South Western/U12 rows from BR Fares, Dec 2026), with exact `FLOOR(x, 0.05)` railcard clamping, a live route corridor diagram, strategy cost bars, a 1-5 day weekly cap curve, dynamic NRCoT 16.1/16.2 & railcard rules, BR Fares / National Rail deep links, saved routes, and shareable URLs.
+- **Next train & termini (`#planner`)**: Live Darwin LDBWS departures (`/api/departures`) and timetable-backed scheduled queries across London termini (`Going to` and `Next fastest from`), pairing arrival times and restriction-code validity with the cheapest walk-up and split-stop fares.
+- **Cross-London routes (`#cross-london`)**: Multi-objective Dijkstra pathfinder comparing the quickest Zone 1 journey against Zone 1-avoiding orbital Overground links and Pink Card Reader taps, plus a searchable directory of 152 official TfL Out-of-Station Interchange (OSI) rules.
+- **Fare anomalies (`#anomalies`)**: Precomputed top savings where split tickets, start/finish short, Travelcards, or Contactless beat the obvious direct fare, MML Zones 1-2 (`NLC 0790`) fares that beat PAYG, route-restriction price gaps, and mined anomalies from full Rail Data Marketplace fares, timetable, and routeing feeds.
 - **MKC-EUS benchmark (`#benchmark`)**: Complete Milton Keynes Central to London Euston reference table, Hemel Hempstead and Watford Junction baselines, Break of Journey filter, and practical boundary rules.
-- **Fares database (`#fares`)**: Searchable, filterable, sortable directory of all 383 fares with live effective prices recalculated for your active railcard and travel window.
+- **Fares database (`#fares`)**: Searchable, filterable, sortable directory of all 393 same-day fares (plus 1-month open returns) with live effective prices recalculated for your active railcard and travel window.
 - **Stations and caps (`#stations`)**: All 73 stations across WCML, ECML, MML, BML, SWML, PDL, WRL, and London Zones 1-6 with Oyster and Contactless boundaries plus a Mon-Sun weekly cap chart.
 - **TfL zone lookup (`#zones`)**: Searchable directory of 659 London Tube, Overground, Elizabeth line, DLR, Tram, and National Rail stations with Zone 1 PAYG tariffs, line filters, and 1-click loading into the Fare Calculator.
 
 ## Commands
 
 ```bash
-# Run fare calculation unit tests (verifies exact spreadsheet parity)
+# Run fare calculation, planner, pathfinder, worker, and miner unit tests
 npm test
 
-# Run static hygiene and CSP/asset checks
+# Run static hygiene, CSP, RDM licence, and sw.js precache checks
 npm run check
+
+# Build fingerprinted ./dist bundle for Cloudflare Workers Static Assets
+npm run build
+
+# Regenerate public/js/anomalies-data.js from data.js + engine.js
+npm run build:anomalies
+
+# Compile public/js/osi-data.js from data/tfl-osi-2026-03-01.csv
+npm run build:osi
 
 # Preview locally with Cloudflare Workers runtime
 npm run dev
@@ -28,6 +40,20 @@ npm run deploy:dry-run
 # Deploy to Cloudflare Workers Static Assets
 npm run deploy
 ```
+
+## Fare anomaly miner
+
+`npm run build:mined-anomalies` finds cheaper tickets from further out, split tickets, operator-only savings and rail + PAYG combinations for the `#anomalies` page, and writes `public/js/mined-anomalies-data.js`. It takes about 40 seconds and runs on your machine, not in CI.
+
+It needs three Rail Data Marketplace downloads, unzipped into these folders (ignored by git):
+
+- `data/fares_full`: Fares (RSPS5045)
+- `data/timetable_full`: Timetable (CIF)
+- `data/routeing_guide`: Routeing Guide (RSPS5047)
+
+The planner's ticket prices and barred times come from the same files: `npm run build:planner-fares` writes `public/js/planner-fares.js`.
+
+Re-run both after a new download or any change in `scripts/miner/`. The travel date is `MINE_DATE` in `scripts/miner/app-context.mjs`. Break of journey rules by restriction code are in `scripts/miner/boj-restrictions.json`; a code not listed there counts as not allowed. See `scripts/miner/CONTRACT.md` for how the parts fit together.
 
 ## Deployment
 

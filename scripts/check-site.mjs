@@ -206,6 +206,53 @@ if (fs.existsSync(departuresPath)) {
   }
 }
 
+// 8. Service worker PRECACHE_ASSETS completeness & existence check (ADR-0005)
+const swPath = path.join(pub, 'sw.js');
+if (fs.existsSync(swPath)) {
+  const swText = fs.readFileSync(swPath, 'utf8');
+  const precacheMatch = swText.match(/\bconst\s+PRECACHE_ASSETS\s*=\s*\[([\s\S]*?)\]/);
+  if (!precacheMatch) {
+    fail('Could not parse PRECACHE_ASSETS array in public/sw.js');
+  } else {
+    const body = precacheMatch[1]
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '');
+    const precacheEntries = [];
+    for (const m of body.matchAll(/(['"])([^'"]+)\1/g)) {
+      precacheEntries.push(m[2]);
+    }
+    const precacheSet = new Set(precacheEntries.map((e) => e.split(/[?#]/)[0]));
+
+    for (const entry of precacheEntries) {
+      if (entry === '/') continue;
+      const clean = entry.split(/[?#]/)[0];
+      if (!clean.startsWith('/')) {
+        fail(`Invalid PRECACHE_ASSETS entry in public/sw.js (must start with "/"): ${entry}`);
+        continue;
+      }
+      const diskPath = path.join(pub, clean.slice(1));
+      if (!fs.existsSync(diskPath) || !fs.statSync(diskPath).isFile()) {
+        fail(`PRECACHE_ASSETS entry in public/sw.js does not exist on disk under public/: ${entry}`);
+      }
+    }
+
+    const assetDirs = [
+      { dir: path.join(pub, 'js'), ext: '.js' },
+      { dir: path.join(pub, 'styles'), ext: '.css' },
+    ];
+    for (const { dir, ext } of assetDirs) {
+      if (!fs.existsSync(dir)) continue;
+      for (const file of walk(dir)) {
+        if (path.extname(file).toLowerCase() !== ext) continue;
+        const webPath = `/${path.relative(pub, file).split(path.sep).join('/')}`;
+        if (!precacheSet.has(webPath)) {
+          fail(`Runtime asset missing from public/sw.js PRECACHE_ASSETS: ${webPath}`);
+        }
+      }
+    }
+  }
+}
+
 if (failures.length > 0) {
   console.error('Site hygiene checks FAILED:');
   for (const f of failures) console.error(` - ${f}`);

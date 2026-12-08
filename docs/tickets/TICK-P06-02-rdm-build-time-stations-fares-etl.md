@@ -1,5 +1,7 @@
 # Ticket TICK-P06-02: Build-Time RDM Knowledgebase Stations & Fares ETL Pipeline
 
+> **Superseded in part:** `sync-rdm-fares.mjs` and `rdm-restrictions.js` are gone. `npm run build:planner-fares` now builds `public/js/planner-fares.js` from the official fares and timetable files.
+
 ## Metadata
 - **Ticket ID:** `TICK-P06-02`
 - **Priority:** `P2` (Eliminates manual station facility & fare maintenance while keeping the app 100% static and offline-capable)

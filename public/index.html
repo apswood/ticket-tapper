@@ -25,9 +25,9 @@
   <meta name="twitter:image" content="https://fares.apswood.uk/og-image.png">
   <script src="./js/theme-init.js"></script>
   <link rel="preload" href="./fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles/app.css?v=23">
+  <link rel="stylesheet" href="./styles/app.css?v=24">
   <link rel="stylesheet" href="./styles/br.css?v=24">
-  <link rel="stylesheet" href="./styles/planner.css?v=5">
+  <link rel="stylesheet" href="./styles/planner.css?v=6">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -472,25 +472,16 @@
           <div>
             <p class="eyebrow">Live &amp; timetable departures</p>
             <h1>Next train &amp; termini</h1>
-            <p class="sub">Pick where you are going to, then choose multiple London origins to compare quickest arrival vs cheapest valid walk-up ticket.</p>
+            <p class="sub">Use <strong>Going to</strong> to compare the quickest arrival and cheapest valid walk-up ticket to one station from several London origins. Use <strong>Next fastest from</strong> to see the first train to every stop from the stations you pick.</p>
           </div>
         </div>
 
-        <section class="panel planner-panel" id="planner-termini-panel" aria-label="Multi-terminus departure planner">
-          <header>
-            <div>
-              <h2>Going to &amp; departures across termini</h2>
-              <p class="meta">Destinations grouped by line and London terminus: WCML, ECML/Great Northern, MML/Thameslink, Brighton Main Line, South Western, GWML/GEML/Elizabeth line and London Overground. Expand any train to see where it has called and where it calls next.</p>
-            </div>
-            <span class="pill neutral" id="planner-status-badge">Ready</span>
-          </header>
-
-          <div class="planner-controls">
-            <div class="field planner-field-corridor">
-              <label for="planner-destination">Going to</label>
-              <select id="planner-destination" class="input"></select>
-            </div>
-
+        <div class="panel planner-tabbar">
+          <div class="planner-tabs" role="tablist" aria-label="Planner boards">
+            <button type="button" role="tab" class="planner-tab" id="planner-tab-going" data-planner-tab="going" aria-controls="planner-termini-panel" aria-selected="true">Going to</button>
+            <button type="button" role="tab" class="planner-tab" id="planner-tab-nf" data-planner-tab="nf" aria-controls="planner-next-fastest-panel" aria-selected="false" tabindex="-1">Next fastest from</button>
+          </div>
+          <div class="planner-controls planner-shared-controls">
             <div class="field">
               <label id="planner-mode-label">Departure source</label>
               <div class="segmented" id="planner-mode-toggle" role="group" aria-labelledby="planner-mode-label">
@@ -512,14 +503,31 @@
               </div>
             </div>
 
+            <div class="planner-refresh-wrap">
+              <button type="button" class="btn primary" id="planner-refresh-btn">Refresh</button>
+            </div>
+          </div>
+        </div>
+
+        <section class="panel planner-panel" id="planner-termini-panel" role="tabpanel" aria-labelledby="planner-tab-going">
+          <header>
+            <div>
+              <h2>Departures across termini</h2>
+              <p class="meta">Destinations grouped by line and London terminus: WCML, ECML/Great Northern, MML/Thameslink, Brighton Main Line, South Western, GWML/GEML/Elizabeth line and London Overground. Expand any train to see where it has called and where it calls next.</p>
+            </div>
+            <span class="pill neutral" id="planner-status-badge">Ready</span>
+          </header>
+
+          <div class="planner-controls">
+            <div class="field planner-field-corridor">
+              <label for="planner-destination">Going to</label>
+              <select id="planner-destination" class="input"></select>
+            </div>
+
             <div class="field planner-field-split">
               <label for="planner-split-crs">Split stop (optional)</label>
               <input type="text" id="planner-split-crs" class="input planner-crs-input" maxlength="3" placeholder="e.g. FPK" autocomplete="off">
               <span class="hint" id="planner-split-hint"></span>
-            </div>
-
-            <div class="planner-refresh-wrap">
-              <button type="button" class="btn primary" id="planner-refresh-btn">Refresh</button>
             </div>
           </div>
 
@@ -562,11 +570,11 @@
           <footer class="planner-meta-footer" id="planner-meta-footer"></footer>
         </section>
 
-        <section class="panel planner-panel nf-panel" id="planner-next-fastest-panel" aria-label="Next fastest train board">
+        <section class="panel planner-panel nf-panel" id="planner-next-fastest-panel" role="tabpanel" aria-labelledby="planner-tab-nf" hidden>
           <header>
             <div>
-              <h2>Next fastest to</h2>
-              <p class="meta">Every station the trains call at, with the train that gets you there first. Add several termini to compare them, or pick a station along the line to see both directions. Uses the departure source, time and day above.</p>
+              <h2>Fastest train to every stop</h2>
+              <p class="meta">Every station the trains call at, with the train that gets you there first. Add several termini to compare them, or pick a station along the line to see both directions. The departure source, time and day are set above the tabs.</p>
             </div>
             <span class="pill neutral" id="nf-status-badge">Ready</span>
           </header>
@@ -845,7 +853,7 @@
           <section class="panel" aria-label="Weekly PAYG cap by station">
             <header>
               <h2 id="stations-chart-title">Mon–Sun Contactless weekly cap along WCML</h2>
-              <span class="meta">Stations without bars are outside TfL Contactless (MKC, Peterborough)</span>
+              <span class="meta" id="stations-chart-meta">Stations without bars are outside TfL Contactless (MKC, Peterborough)</span>
             </header>
             <div class="chart-stage" id="stations-cap-chart"></div>
           </section>
@@ -952,6 +960,116 @@
             </table>
           </div>
         </section>
+
+        <section class="panel" aria-labelledby="mined-short-starts-heading">
+          <header>
+            <h2 id="mined-short-starts-heading">Cheaper tickets from further out</h2>
+            <span class="meta">Buy a longer ticket, use part of it</span>
+          </header>
+          <div class="table-wrap mined-wrap">
+            <table class="anomalies-table mined-table" role="table" aria-labelledby="mined-short-starts-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" class="n">#</th>
+                  <th role="columnheader">Journey and when</th>
+                  <th role="columnheader">Direct price</th>
+                  <th role="columnheader">Cheaper option</th>
+                  <th role="columnheader" class="n">Saving</th>
+                  <th role="columnheader"><span class="sr-only">Calculator</span></th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup" id="mined-short-starts-tbody">
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="zones-more-row" id="mined-short-starts-more-row" hidden>
+            <button type="button" class="btn" id="mined-short-starts-more" aria-controls="mined-short-starts-tbody" aria-describedby="mined-short-starts-heading" aria-expanded="false">Show more</button>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="mined-splits-heading">
+          <header>
+            <h2 id="mined-splits-heading">Split tickets on the same train</h2>
+            <span class="meta">Two or more tickets, no need to change trains</span>
+          </header>
+          <div class="table-wrap mined-wrap">
+            <table class="anomalies-table mined-table" role="table" aria-labelledby="mined-splits-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" class="n">#</th>
+                  <th role="columnheader">Journey and when</th>
+                  <th role="columnheader">Direct price</th>
+                  <th role="columnheader">Cheaper option</th>
+                  <th role="columnheader" class="n">Saving</th>
+                  <th role="columnheader"><span class="sr-only">Calculator</span></th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup" id="mined-splits-tbody">
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="zones-more-row" id="mined-splits-more-row" hidden>
+            <button type="button" class="btn" id="mined-splits-more" aria-controls="mined-splits-tbody" aria-describedby="mined-splits-heading" aria-expanded="false">Show more</button>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="mined-operator-gaps-heading">
+          <header>
+            <h2 id="mined-operator-gaps-heading">Operator-only tickets that cost less</h2>
+            <span class="meta">Cheaper if you stick to one company&#39;s trains</span>
+          </header>
+          <div class="table-wrap mined-wrap">
+            <table class="anomalies-table mined-table" role="table" aria-labelledby="mined-operator-gaps-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" class="n">#</th>
+                  <th role="columnheader">Journey and when</th>
+                  <th role="columnheader">Direct price</th>
+                  <th role="columnheader">Cheaper option</th>
+                  <th role="columnheader" class="n">Saving</th>
+                  <th role="columnheader"><span class="sr-only">Calculator</span></th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup" id="mined-operator-gaps-tbody">
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="zones-more-row" id="mined-operator-gaps-more-row" hidden>
+            <button type="button" class="btn" id="mined-operator-gaps-more" aria-controls="mined-operator-gaps-tbody" aria-describedby="mined-operator-gaps-heading" aria-expanded="false">Show more</button>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="mined-super-splits-heading">
+          <header>
+            <h2 id="mined-super-splits-heading">Cheapest combination</h2>
+            <span class="meta">Train tickets mixed with pay as you go or a Travelcard</span>
+          </header>
+          <div class="table-wrap mined-wrap">
+            <table class="anomalies-table mined-table" role="table" aria-labelledby="mined-super-splits-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" class="n">#</th>
+                  <th role="columnheader">Journey and when</th>
+                  <th role="columnheader">Direct price</th>
+                  <th role="columnheader">Cheaper option</th>
+                  <th role="columnheader" class="n">Saving</th>
+                  <th role="columnheader"><span class="sr-only">Calculator</span></th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup" id="mined-super-splits-tbody">
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="zones-more-row" id="mined-super-splits-more-row" hidden>
+            <button type="button" class="btn" id="mined-super-splits-more" aria-controls="mined-super-splits-tbody" aria-describedby="mined-super-splits-heading" aria-expanded="false">Show more</button>
+          </div>
+        </section>
+
+        <p class="mined-footnote"><strong>Check before you buy.</strong> The four lists above, from &ldquo;Cheaper tickets from further out&rdquo; to &ldquo;Cheapest combination&rdquo;, use the timetable for <span id="mined-day">one sample weekday</span>. Trains, fares and ticket rules can differ on other days. Fares and timetable data from <strong>National Rail</strong> via the Rail Data Marketplace, published by <strong>Rail Delivery Group</strong>. The data is provided &ldquo;as is&rdquo;, with no guarantee that it is accurate. Neither National Rail nor Rail Delivery Group endorses Ticket Tapper.</p>
       </section>
 
       <section class="view view-stack" id="view-zones" data-view-panel="zones" hidden>
@@ -1054,6 +1172,6 @@
   <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
   <script src="./js/charts.js?v=13" defer></script>
-  <script type="module" src="./js/app.js?v=26"></script>
+  <script type="module" src="./js/app.js?v=27"></script>
 </body>
 </html>

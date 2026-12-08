@@ -110,21 +110,21 @@ test('Multi-terminus live (STP | KGX | MOG) -> WGC selects quickest non-cancelle
     dayType: 'weekday',
   });
 
-  // Cancelled 09:15 KGX is excluded; quickest is 09:22 KGX arriving 09:46 (Anytime £21.80)
+  // Cancelled 09:15 KGX is excluded; quickest is 09:22 KGX arriving 09:46 (Anytime £19.70)
   assert.equal(result.quickest.serviceId, 'kgx-peak');
   assert.equal(result.quickest.estimatedArrival, '09:46');
   assert.equal(result.quickest.cheapestValidTier.restrictionCode, 'ANY');
-  assert.equal(result.quickest.cheapestValidTier.price, 21.80);
+  assert.equal(result.quickest.cheapestValidTier.price, 19.70);
 
-  // Cheapest valid is 10:04 STP Super Off-Peak (£12.10, valid from 10:00)
-  assert.equal(result.cheapestValid.serviceId, 'stp-super');
-  assert.equal(result.cheapestValid.cheapestValidTier.restrictionCode, 'US');
-  assert.equal(result.cheapestValid.cheapestValidTier.price, 12.10);
+  // Cheapest valid is 09:36 KGX Off-Peak (£16.70, valid after 09:29)
+  assert.equal(result.cheapestValid.serviceId, 'kgx-offpeak');
+  assert.equal(result.cheapestValid.cheapestValidTier.restrictionCode, 'B1');
+  assert.equal(result.cheapestValid.cheapestValidTier.price, 16.70);
 
   // Tradeoff surfaces exact saving and arrival delta
   assert.ok(result.tradeoff);
-  assert.equal(result.tradeoff.saveGbp, 9.70);
-  assert.equal(result.tradeoff.extraMins, 50);
+  assert.equal(result.tradeoff.saveGbp, 3.00);
+  assert.equal(result.tradeoff.extraMins, 14);
 
   // RDM attribution enforced
   assert.equal(result.licence.publisher, 'Rail Delivery Group');
@@ -132,13 +132,13 @@ test('Multi-terminus live (STP | KGX | MOG) -> WGC selects quickest non-cancelle
   assert.match(result.licence.disclaimer, /as is/i);
 });
 
-test('Scheduled mode plans (STP | KGX | MOG) -> WGC at a chosen evening peak time (17:10)', () => {
-  const boards = buildScheduledBoards('WGC', { origins: ['STP', 'KGX', 'MOG'], departTime: '17:10', horizonMinutes: 120 });
-  assert.equal(boards.length, 3);
+test('Scheduled mode plans (KGX | MOG) -> SVG at a chosen evening peak time (17:10)', () => {
+  const boards = buildScheduledBoards('SVG', { origins: ['KGX', 'MOG'], departTime: '17:10', horizonMinutes: 180 });
+  assert.equal(boards.length, 2);
 
   const result = rankMultiTerminusDepartures({
-    origins: ['STP', 'KGX', 'MOG'],
-    destination: 'WGC',
+    origins: ['KGX', 'MOG'],
+    destination: 'SVG',
     boards,
     departTime: '17:10',
     dayType: 'weekday',
@@ -146,9 +146,9 @@ test('Scheduled mode plans (STP | KGX | MOG) -> WGC at a chosen evening peak tim
 
   assert.ok(result.quickest);
   assert.equal(result.quickest.cheapestValidTier.restrictionCode, 'ANY');
-  // At 19:01+ evening peak lifts, so cheapestValid should find a post-19:01 Super Off-Peak service
+  // The evening bar lifts after 19:00, so cheapestValid should find a later Off-Peak service
   assert.ok(result.cheapestValid);
-  assert.equal(result.cheapestValid.cheapestValidTier.restrictionCode, 'US');
+  assert.equal(result.cheapestValid.cheapestValidTier.restrictionCode, 'PZ');
   assert.ok(result.tradeoff.saveGbp > 0);
 });
 

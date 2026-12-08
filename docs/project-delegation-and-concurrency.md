@@ -170,9 +170,9 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 #### Wave 2.1 — App Modularisation, Engine Polish & Hygiene Automation (4-way parallel)
 
 - [x] **Stream D (`P2`):** `TICK-P02-01` (Modularise `public/js/app.js` into focused view modules to restore size-budget headroom)
-- [ ] **Stream A (`P2`):** `TICK-P02-02` (Fix `calcWeeklyCurve()` Thameslink season override, generalize non-WCML short-start copy, and clarify Zone 1-2 add-on)
-- [ ] **Stream B (`P2`):** `TICK-P02-03` (Add missing LTN Off-Peak U12 single fare, update README stats, and automate SW precache hygiene check)
-- [ ] **Stream D (`P2`):** `TICK-P02-04` (Fix dark-mode WCAG AA contrast, deduplicate CSS tokens, and resolve minor UI state edge cases)
+- [x] **Stream A (`P2`):** `TICK-P02-02` (Fix `calcWeeklyCurve()` Thameslink season override, generalize non-WCML short-start copy, and clarify Zone 1-2 add-on)
+- [x] **Stream B (`P2`):** `TICK-P02-03` (Add missing LTN Off-Peak U12 single fare, update README stats, and automate SW precache hygiene check)
+- [x] **Stream D (`P2`):** `TICK-P02-04` (Fix dark-mode WCAG AA contrast, deduplicate CSS tokens, and resolve minor UI state edge cases)
 
 ### Queue Batch 3 — Milestone M3: Accessibility, UX Polish & Verification Automation
 
@@ -222,4 +222,4 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 7.1 — National Split-Ticket & Short-Start Anomaly Miner
 
-- [ ] **Stream B (`P3`):** `TICK-P07-01` (Build-time Fares + Timetable/CIF + Routeing Guide miner for short-starts with Break of Journey checks, NR-to-NR splits at real calling points, TOC-only vs Any Permitted gaps, and a super-split optimiser)
+- [x] **Stream B (`P3`):** `TICK-P07-01` (Build-time Fares + Timetable/CIF + Routeing Guide miner for short-starts with Break of Journey checks, NR-to-NR splits at real calling points, TOC-only vs Any Permitted gaps, and a super-split optimiser)

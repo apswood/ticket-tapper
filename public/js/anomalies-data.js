@@ -263,7 +263,7 @@ export const FARE_ANOMALIES = {
     "travelWindows": 4,
     "journeyTypes": 2,
     "evaluations": 21024,
-    "anomalyGroups": 29,
+    "anomalyGroups": 33,
     "basis": "Adult, no Railcard, terminus to terminus, one day"
   },
   "anomalies": [
@@ -271,7 +271,7 @@ export const FARE_ANOMALIES = {
       "rank": 1,
       "kind": "start-short",
       "kindLabel": "Cheaper longer journey",
-      "from": "Harpenden",
+      "from": "Luton Airport Parkway",
       "to": "London Victoria",
       "route": "MML",
       "routeLabel": "MML",
@@ -280,8 +280,8 @@ export const FARE_ANOMALIES = {
       "direct": {
         "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
         "operator": "Any Permitted",
-        "route": "TfL Zone 1 - Harpenden",
-        "daily": 20.8
+        "route": "TfL Zone 1 - Luton Airport Parkway",
+        "daily": 21.7
       },
       "best": {
         "id": "split",
@@ -291,10 +291,10 @@ export const FARE_ANOMALIES = {
         "route": "TfL Zone 1 - Luton",
         "daily": 11.6
       },
-      "saving": 9.2,
-      "pct": 44.23,
+      "saving": 10.1,
+      "pct": 46.54,
       "input": {
-        "from": "Harpenden",
+        "from": "Luton Airport Parkway",
         "to": "London Victoria",
         "railcard": "None",
         "travelWindow": "Weekday Off-Peak",
@@ -304,12 +304,12 @@ export const FARE_ANOMALIES = {
       },
       "alsoFrom": [
         {
-          "station": "St Albans City",
-          "saving": 6.8
+          "station": "Harpenden",
+          "saving": 9.2
         },
         {
-          "station": "Luton Airport Parkway",
-          "saving": 3.6
+          "station": "St Albans City",
+          "saving": 6.8
         }
       ]
     },
@@ -435,35 +435,35 @@ export const FARE_ANOMALIES = {
     },
     {
       "rank": 5,
-      "kind": "split-payg",
-      "kindLabel": "Split ticket (PAYG + rail)",
-      "from": "Harpenden",
-      "to": "London Victoria",
-      "route": "MML",
-      "routeLabel": "MML",
-      "travelWindow": "Weekend",
+      "kind": "contactless",
+      "kindLabel": "Contactless beats paper",
+      "from": "Finsbury Park",
+      "to": "London King's Cross",
+      "route": "ECML",
+      "routeLabel": "ECML",
+      "travelWindow": "Weekday Peak",
       "journeyType": "Return (Same Day)",
       "direct": {
-        "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
-        "operator": "Any Permitted",
-        "route": "TfL Zone 1 - Harpenden",
-        "daily": 24.4
+        "ticket": "Anytime Day Return (SDR)",
+        "operator": "TL & GN",
+        "route": "Finsbury Park - London King's Cross",
+        "daily": 14
       },
       "best": {
-        "id": "split",
-        "label": "Split PAYG + Rail",
-        "ticket": "TfL Zone 1 PAYG (£6.00) + Super Off-Peak Day Return (CBA - Weekend)",
-        "operator": "TfL PAYG + Any Permitted",
-        "route": "Z1–STP + Harpenden - London St Pancras",
-        "daily": 19.7
+        "id": "contactless",
+        "label": "Contactless PAYG",
+        "ticket": "Contactless PAYG (Daily Cap)",
+        "operator": "TfL / Contactless",
+        "route": "Finsbury Park - London Zones 1-6",
+        "daily": 8.9
       },
-      "saving": 4.7,
-      "pct": 19.26,
+      "saving": 5.1,
+      "pct": 36.43,
       "input": {
-        "from": "Harpenden",
-        "to": "London Victoria",
+        "from": "Finsbury Park",
+        "to": "London King's Cross",
         "railcard": "None",
-        "travelWindow": "Weekend",
+        "travelWindow": "Weekday Peak",
         "journeyType": "Return (Same Day)",
         "londonZones": "None (Terminus only)",
         "daysLabel": "1 day"
