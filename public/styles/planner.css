@@ -354,6 +354,10 @@
   margin-bottom: 14px;
 }
 
+.pathfinder-presets[hidden] {
+  display: none;
+}
+
 .pathfinder-preset-btn[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
@@ -1154,7 +1158,31 @@
 /* Cross-London: one card when the fastest route is also the cheapest */
 .pathfinder-cards-grid.is-single {
   grid-template-columns: minmax(0, 1fr);
-  max-width: 720px;
+}
+
+/* Wide screens: key figures and callouts on the left, leg list on the right,
+   so the single card fills the row instead of leaving dead space. */
+@media (min-width: 900px) {
+  .pathfinder-route-card.is-both {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    column-gap: 24px;
+    align-content: start;
+  }
+
+  .pathfinder-route-card.is-both > * {
+    grid-column: 1;
+  }
+
+  .pathfinder-route-card.is-both > .pathfinder-card-head {
+    grid-column: 1 / -1;
+  }
+
+  .pathfinder-route-card.is-both > .route-legs {
+    grid-column: 2;
+    grid-row: 2 / span 8;
+    align-self: start;
+  }
 }
 
 .pathfinder-route-card.is-both {
