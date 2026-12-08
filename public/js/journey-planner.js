@@ -7,8 +7,16 @@
  * restriction-code windows (public/js/rdm-restrictions.js) and station metadata
  * (public/js/rdm-stations.js).
  */
-import { isRestrictionValidAt } from './rdm-restrictions.js';
-import { getRdmStationInfo, RDM_STATIONS_META } from './rdm-stations.js';
+import { isRestrictionValidAt, RESTRICTION_CODES } from './rdm-restrictions.js';
+import { getRdmStationInfo, RDM_STATIONS, RDM_STATIONS_META } from './rdm-stations.js';
+import { FARES_DB, STATIONS } from './data.js';
+import {
+  findPatternsBetween,
+  orientedPatternsFrom,
+  callingPointsFromPattern,
+  buildServiceRoute,
+  stationNameFor,
+} from './line-patterns.js';
 
 export const PLANNER_LICENCE = Object.freeze({
   publisher: RDM_STATIONS_META.publisher,
@@ -17,11 +25,27 @@ export const PLANNER_LICENCE = Object.freeze({
   disclaimer: RDM_STATIONS_META.disclaimer,
 });
 
-export const MULTI_TERMINUS_GROUPS = Object.freeze({
+/**
+ * "Going to" groups: each line listed with the London terminus most people
+ * start from. Order here is the order of the planner's destination picker.
+ */
+const G_WCML = 'WCML · London Euston';
+const G_ECML = "ECML & Great Northern · King's Cross / Moorgate";
+const G_MML = 'MML & Thameslink · St Pancras';
+const G_BML = 'Brighton Main Line · Victoria / London Bridge';
+const G_SW = 'South Western · Waterloo';
+const G_GW = 'GWML & Elizabeth line · Paddington';
+const G_GE = 'GEML & Elizabeth line · Liverpool Street';
+const G_LO = 'London Overground & orbital interchanges';
+const G_LDN = 'Into London (termini & Thameslink core)';
+
+export const PLANNER_LINE_GROUPS = Object.freeze([G_WCML, G_ECML, G_MML, G_BML, G_SW, G_GW, G_GE, G_LO, G_LDN]);
+
+const CORE_PRESETS = {
   WGC: {
     destination: 'WGC',
     label: 'Welwyn Garden City',
-    corridorGroup: 'ECML & Great Northern',
+    corridorGroup: G_ECML,
     lineSummary: 'Great Northern & Thameslink',
     origins: ['KGX', 'STP', 'MOG', 'FPK'],
     defaultOrigins: ['KGX', 'STP', 'MOG'],
@@ -43,7 +67,7 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
   SVG: {
     destination: 'SVG',
     label: 'Stevenage',
-    corridorGroup: 'ECML & Great Northern',
+    corridorGroup: G_ECML,
     lineSummary: 'ECML, Great Northern & Thameslink',
     origins: ['KGX', 'STP', 'MOG', 'FPK'],
     defaultOrigins: ['KGX', 'STP', 'MOG'],
@@ -64,7 +88,7 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
   RDG: {
     destination: 'RDG',
     label: 'Reading',
-    corridorGroup: 'Elizabeth line, GWML & GEML',
+    corridorGroup: G_GW,
     lineSummary: 'Elizabeth line, GWR & South Western Railway',
     origins: ['PAD', 'EAL', 'ZFD', 'LST', 'WAT'],
     defaultOrigins: ['PAD', 'EAL', 'ZFD', 'WAT'],
@@ -85,7 +109,7 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
   HXX: {
     destination: 'HXX',
     label: 'Heathrow T2 & T3',
-    corridorGroup: 'Elizabeth line, GWML & GEML',
+    corridorGroup: G_GW,
     lineSummary: 'Elizabeth line & Heathrow Express',
     origins: ['PAD', 'EAL', 'ZFD', 'LST', 'SRA'],
     defaultOrigins: ['PAD', 'EAL', 'ZFD', 'LST'],
@@ -106,7 +130,7 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
   SNF: {
     destination: 'SNF',
     label: 'Shenfield',
-    corridorGroup: 'Elizabeth line, GWML & GEML',
+    corridorGroup: G_GE,
     lineSummary: 'Elizabeth line & Greater Anglia',
     origins: ['LST', 'SRA', 'ZFD', 'PAD'],
     defaultOrigins: ['LST', 'SRA', 'ZFD', 'PAD'],
@@ -126,7 +150,7 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
   ABW: {
     destination: 'ABW',
     label: 'Abbey Wood',
-    corridorGroup: 'Elizabeth line, GWML & GEML',
+    corridorGroup: G_GE,
     lineSummary: 'Elizabeth line & Southeastern',
     origins: ['PAD', 'ZFD', 'LST', 'LBG'],
     defaultOrigins: ['PAD', 'ZFD', 'LST', 'LBG'],
@@ -146,7 +170,7 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
   BTN: {
     destination: 'BTN',
     label: 'Brighton',
-    corridorGroup: 'Brighton & Thameslink',
+    corridorGroup: G_BML,
     lineSummary: 'Southern, Thameslink & Gatwick Express',
     origins: ['VIC', 'LBG', 'BFR', 'STP', 'CLJ'],
     defaultOrigins: ['VIC', 'LBG', 'BFR', 'STP'],
@@ -168,7 +192,7 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
   SAC: {
     destination: 'SAC',
     label: 'St Albans City',
-    corridorGroup: 'Brighton & Thameslink',
+    corridorGroup: G_MML,
     lineSummary: 'Thameslink',
     origins: ['STP', 'ZFD', 'CTK', 'BFR', 'LBG'],
     defaultOrigins: ['STP', 'ZFD', 'BFR'],
@@ -189,7 +213,7 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
   MKC: {
     destination: 'MKC',
     label: 'Milton Keynes Central',
-    corridorGroup: 'WCML & South Western',
+    corridorGroup: G_WCML,
     lineSummary: 'London Northwestern & Avanti West Coast',
     origins: ['EUS', 'CLJ', 'WFJ'],
     defaultOrigins: ['EUS', 'CLJ'],
@@ -209,7 +233,7 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
   WOK: {
     destination: 'WOK',
     label: 'Woking',
-    corridorGroup: 'WCML & South Western',
+    corridorGroup: G_SW,
     lineSummary: 'South Western Railway',
     origins: ['WAT', 'CLJ', 'WIM'],
     defaultOrigins: ['WAT', 'CLJ'],
@@ -225,6 +249,162 @@ export const MULTI_TERMINUS_GROUPS = Object.freeze({
       WIM: [16, 46],
     },
   },
+};
+
+/**
+ * Every other RDM station, sorted onto its line and the terminus people mostly
+ * travel from. [crs, group, line summary, Travel-from origins, how many origins
+ * start selected, fare anchor (pair used for the headline fares), direction].
+ * Origins are ones with a direct train in line-patterns.js, so the calling
+ * points and timetable estimates line up. Watford Junction is reachable from
+ * Euston (LNR + Overground Lioness) and from Clapham Junction / West Brompton on
+ * the West London Line (Southern; the Overground Mildmay needs a change at
+ * Willesden Junction onto the Lioness).
+ */
+const EXTRA_DESTINATIONS = [
+  ['HML', G_WCML, 'London Northwestern Railway', ['EUS', 'WFJ', 'HRW'], 2, 'EUS'],
+  ['WFJ', G_WCML, 'LNR, Overground Lioness & Southern (West London Line)', ['EUS', 'CLJ', 'WBP', 'WIJ', 'HRW', 'ECR'], 3, 'EUS'],
+  ['FPK', G_ECML, 'Great Northern & Thameslink', ['KGX', 'MOG', 'STP', 'HHY'], 3, 'KGX'],
+  ['PBO', G_ECML, 'LNER, Great Northern & Thameslink', ['KGX', 'STP', 'FPK', 'ZFD', 'LBG'], 3, 'KGX'],
+  ['LTN', G_MML, 'Thameslink & East Midlands Railway', ['STP', 'ZFD', 'BFR', 'LBG', 'CTK'], 3, 'STP'],
+  ['LUT', G_MML, 'Thameslink & East Midlands Railway', ['STP', 'ZFD', 'BFR', 'LBG', 'CTK'], 3, 'STP'],
+  ['BDM', G_MML, 'Thameslink & East Midlands Railway', ['STP', 'ZFD', 'BFR', 'LBG', 'CTK'], 3, 'STP'],
+  ['ECR', G_BML, 'Southern & Thameslink', ['VIC', 'LBG', 'BFR', 'STP', 'CLJ', 'WBP'], 3, 'VIC'],
+  ['GTW', G_BML, 'Gatwick Express, Southern & Thameslink', ['VIC', 'LBG', 'BFR', 'STP', 'CLJ'], 3, 'VIC'],
+  ['TBD', G_BML, 'Southern & Thameslink', ['VIC', 'LBG', 'BFR', 'STP', 'CLJ'], 3, 'VIC'],
+  ['HHE', G_BML, 'Southern & Thameslink', ['VIC', 'LBG', 'BFR', 'STP', 'CLJ'], 3, 'VIC'],
+  ['VXH', G_SW, 'South Western Railway', ['WAT', 'CLJ', 'WIM', 'SUR'], 2, 'WAT'],
+  ['PUT', G_SW, 'South Western Railway', ['WAT', 'VXH', 'CLJ'], 3, 'WAT'],
+  ['WIM', G_SW, 'South Western Railway & Thameslink', ['WAT', 'VXH', 'CLJ', 'STP', 'BFR', 'ZFD'], 3, 'WAT'],
+  ['RMD', G_SW, 'South Western Railway & Overground Mildmay', ['WAT', 'VXH', 'CLJ', 'WIJ', 'SRA', 'HHY'], 3, 'WAT'],
+  ['SUR', G_SW, 'South Western Railway', ['WAT', 'VXH', 'CLJ', 'WIM'], 3, 'WAT'],
+  ['SNS', G_SW, 'South Western Railway (Reading line)', ['WAT', 'VXH', 'CLJ', 'RMD', 'PUT'], 3, 'WAT'],
+  ['GLD', G_SW, 'South Western Railway (via Woking)', ['WAT', 'CLJ', 'SUR'], 2, 'WAT'],
+  ['BSK', G_SW, 'South Western Railway', ['WAT', 'CLJ', 'SUR', 'WOK'], 2, 'WAT'],
+  ['EAL', G_GW, 'Elizabeth line & GWR', ['PAD', 'ZFD', 'LST', 'SRA'], 3, 'PAD'],
+  ['HAY', G_GW, 'Elizabeth line', ['PAD', 'EAL', 'ZFD', 'LST'], 3, 'PAD'],
+  ['SLO', G_GW, 'Elizabeth line & GWR', ['PAD', 'EAL', 'ZFD', 'LST'], 3, 'PAD'],
+  ['MAI', G_GW, 'Elizabeth line & GWR', ['PAD', 'EAL', 'ZFD', 'LST'], 3, 'PAD'],
+  ['SRA', G_GE, 'Elizabeth line, Greater Anglia & Overground', ['LST', 'ZFD', 'PAD', 'HHY', 'CLJ', 'RMD'], 3, 'LST'],
+  ['CLJ', G_LO, 'SWR, Southern & Overground', ['WAT', 'VIC', 'VXH', 'WBP', 'HHY', 'ECR'], 3, 'WAT'],
+  ['WBP', G_LO, 'Overground Mildmay & Southern', ['CLJ', 'WIJ', 'SRA', 'ECR', 'HHY'], 3, 'CLJ'],
+  ['WIJ', G_LO, 'Overground Lioness & Mildmay', ['EUS', 'CLJ', 'WBP', 'RMD', 'SRA', 'HHY'], 3, 'EUS'],
+  ['HHY', G_LO, 'Great Northern & Overground', ['MOG', 'FPK', 'SRA', 'CLJ', 'WIJ'], 3, 'MOG'],
+  ['EUS', G_LDN, 'WCML & Overground Lioness', ['MKC', 'HML', 'WFJ', 'WIJ'], 3, 'MKC', 'toLondon'],
+  ['KGX', G_LDN, 'ECML & Great Northern', ['PBO', 'SVG', 'WGC', 'FPK'], 3, 'PBO', 'toLondon'],
+  ['MOG', G_LDN, 'Great Northern', ['WGC', 'SVG', 'FPK', 'HHY'], 3, 'WGC', 'toLondon'],
+  ['STP', G_LDN, 'MML & Thameslink', ['BDM', 'LUT', 'LTN', 'SAC'], 3, 'BDM', 'toLondon'],
+  ['ZFD', G_LDN, 'Thameslink & Elizabeth line', ['SAC', 'LTN', 'GTW', 'RDG', 'SNF', 'ABW'], 3, 'SAC', 'toLondon'],
+  ['CTK', G_LDN, 'Thameslink core', ['BDM', 'SAC', 'BTN', 'GTW', 'WIM'], 3, 'SAC', 'toLondon'],
+  ['BFR', G_LDN, 'Thameslink core', ['BDM', 'SAC', 'BTN', 'GTW', 'WIM'], 3, 'SAC', 'toLondon'],
+  ['LBG', G_LDN, 'Thameslink, Southern & Southeastern', ['BTN', 'GTW', 'ECR', 'ABW', 'BDM'], 3, 'BTN', 'toLondon'],
+  ['VIC', G_LDN, 'Brighton Main Line', ['BTN', 'HHE', 'GTW', 'ECR', 'CLJ'], 3, 'BTN', 'toLondon'],
+  ['WAT', G_LDN, 'South Western', ['BSK', 'GLD', 'WOK', 'SUR', 'SNS', 'CLJ'], 3, 'WOK', 'toLondon'],
+  ['PAD', G_LDN, 'GWML & Elizabeth line', ['RDG', 'MAI', 'SLO', 'HAY', 'EAL'], 3, 'RDG', 'toLondon'],
+  ['LST', G_LDN, 'GEML & Elizabeth line', ['SNF', 'SRA', 'ABW'], 3, 'SNF', 'toLondon'],
+];
+
+const GENERIC_FARE_TIERS = Object.freeze([
+  { id: 'offpeak', label: 'Off-Peak / Walk-up (indicative)', restrictionCode: 'B1', price: 18.0 },
+  { id: 'anytime', label: 'Anytime (indicative)', restrictionCode: 'ANY', price: 28.0 },
+]);
+
+const STATION_BY_CRS = new Map(STATIONS.filter((s) => s.crs).map((s) => [s.crs, s]));
+const OPERATOR_FILTERS = { 'Thameslink Only': 'TL', 'TL Only': 'TL', 'Southern Only': 'SN', 'GN Only': 'GN' };
+// "LNR Only" fares are not valid on Avanti but are on the Overground Lioness line (Euston - Watford Jn).
+const OPERATOR_EXCLUDES = { 'LNR Only': ['VT'] };
+
+function restrictionCodeFor(row, route) {
+  const code = String(row.validityCode || '').toUpperCase();
+  if (RESTRICTION_CODES[code]) return code;
+  const w = String(row.travelWindow || '');
+  if (/^anytime/i.test(w)) return 'ANY';
+  if (/super off-peak/i.test(w)) {
+    if (route === 'WCML') return 'KM';
+    if (['SWML', 'PDL', 'WRL'].includes(route)) return 'W1';
+    return 'US';
+  }
+  if (route === 'WCML') return 'MK';
+  if (route === 'ECML') return 'C4';
+  if (route === 'MML') return '8A';
+  return 'B1';
+}
+
+/**
+ * Walk-up day-return tiers between two stations from the Fares DB (data.js),
+ * cheapest per window. Returns null when the DB has no such pair.
+ */
+export function fareTiersBetween(aCrs, bCrs) {
+  const a = STATION_BY_CRS.get(String(aCrs || '').toUpperCase());
+  const b = STATION_BY_CRS.get(String(bCrs || '').toUpperCase());
+  if (!a || !b) return null;
+  const route = a.order === 1 ? b.route : a.route;
+  const byWindow = new Map();
+  for (const f of FARES_DB) {
+    const pair = (f.origin === a.name && f.destination === b.name) || (f.origin === b.name && f.destination === a.name);
+    if (!pair) continue;
+    if (!/day return/i.test(f.ticketType) || /travelcard|payg|cross-london|evening|sunday|weekend/i.test(f.ticketType)) continue;
+    if (/weekend/i.test(f.travelWindow || '') || !Number.isFinite(f.baseAdultFare)) continue;
+    const prev = byWindow.get(f.travelWindow);
+    if (!prev || f.baseAdultFare < prev.baseAdultFare) byWindow.set(f.travelWindow, f);
+  }
+  if (!byWindow.size) return null;
+  return [...byWindow.values()]
+    .map((f) => {
+      const tier = {
+        id: `db-${f.id}`,
+        label: `${f.ticketType} · ${a.crs}–${b.crs}`,
+        restrictionCode: restrictionCodeFor(f, route),
+        price: f.baseAdultFare,
+        source: 'fares-db',
+      };
+      if (OPERATOR_FILTERS[f.operator]) tier.operatorFilter = OPERATOR_FILTERS[f.operator];
+      if (OPERATOR_EXCLUDES[f.operator]) tier.excludeOperators = OPERATOR_EXCLUDES[f.operator];
+      return tier;
+    })
+    .sort((x, y) => x.price - y.price);
+}
+
+function buildExtraPreset([crs, group, lineSummary, origins, defaultCount, anchor, direction = 'fromLondon']) {
+  const info = getRdmStationInfo(crs);
+  const typicalJourneyMins = {};
+  const defaultWalkMins = {};
+  const fareTiersByOrigin = {};
+  for (const o of origins) {
+    const best = findPatternsBetween(o, crs)[0];
+    typicalJourneyMins[o] = best ? best.journeyMins : 35;
+    defaultWalkMins[o] = 0;
+    const tiers = fareTiersBetween(o, crs);
+    if (tiers) fareTiersByOrigin[o] = tiers;
+  }
+  const anchorTiers = fareTiersBetween(anchor, crs);
+  // No fare for this exact pair in the Fares DB: show the anchor pair's fares as an
+  // indicative guide, without operator limits that only apply to the anchor route.
+  for (const o of origins) {
+    if (fareTiersByOrigin[o] || !anchorTiers || o === anchor) continue;
+    fareTiersByOrigin[o] = anchorTiers.map(({ operatorFilter, excludeOperators, ...t }) => ({
+      ...t,
+      label: `${t.label} (indicative from ${o})`,
+    }));
+  }
+  return {
+    destination: crs,
+    label: info?.name || stationNameFor(crs),
+    corridorGroup: group,
+    lineSummary,
+    direction,
+    origins,
+    defaultOrigins: origins.slice(0, defaultCount),
+    defaultWalkMins,
+    typicalJourneyMins,
+    defaultFareTiers: anchorTiers || GENERIC_FARE_TIERS,
+    fareTiersByOrigin,
+  };
+}
+
+export const MULTI_TERMINUS_GROUPS = Object.freeze({
+  ...CORE_PRESETS,
+  ...Object.fromEntries(EXTRA_DESTINATIONS.filter(([crs]) => !CORE_PRESETS[crs]).map((row) => [row[0], buildExtraPreset(row)])),
 });
 
 function parseHHMM(hhmm) {
@@ -265,6 +445,20 @@ function parseIsoToLondonMinutes(isoStr) {
 }
 
 /**
+ * Identity for a timetable-estimate train: the pattern, its direction and the
+ * time it leaves the pattern's first stop. The same train seen from Moorgate and
+ * Finsbury Park gets the same key.
+ */
+function scheduledTrainKey(oriented, depMin, journeyMins) {
+  if (!oriented) return null;
+  const base = oriented.stops[oriented.originIndex][1];
+  const leg = oriented.stops[oriented.destIndex][1] - base;
+  const scale = journeyMins && leg > 0 ? journeyMins / leg : 1;
+  const start = (((depMin - Math.round(base * scale)) % 1440) + 1440) % 1440;
+  return `pat:${oriented.pattern.id}:${oriented.reversed ? 'r' : 'f'}:${start}`;
+}
+
+/**
  * Generate representative scheduled boards for a chosen departure time (when planning
  * ahead or when live Darwin LDBWS is offline/unconfigured).
  */
@@ -278,44 +472,85 @@ export function buildScheduledBoards(destinationCrs, { origins, departTime = '09
     ? origins.map((c) => c.toUpperCase())
     : preset?.defaultOrigins || preset?.origins || ['KGX', 'STP'];
 
+  const destLabel = preset?.label || destInfo?.name || stationNameFor(destUpper);
+  const generatedAt = new Date().toISOString();
+  const endMin = startMin + horizonMinutes;
+
+  const makeService = (crs, depMin, journeyMins, oriented, fallbackOp) => {
+    const std = formatHHMM(depMin);
+    const arr = formatHHMM(depMin + journeyMins);
+    const pat = oriented?.pattern || null;
+    const route = oriented ? callingPointsFromPattern(oriented, depMin, journeyMins) : null;
+    const lastStop = oriented ? oriented.stops[oriented.stops.length - 1][0] : destUpper;
+    return {
+      serviceId: `sched-${crs}-${destUpper}-${std}${pat ? `-${pat.id}` : ''}`,
+      originCrs: crs,
+      destinationCrs: destUpper,
+      finalDestinationCrs: lastStop,
+      finalDestinationName: stationNameFor(lastStop, destLabel),
+      std,
+      etd: 'On time',
+      effectiveDep: std,
+      isCancelled: false,
+      platform: null,
+      operator: pat ? pat.operator : fallbackOp.operator,
+      operatorCode: pat ? pat.operatorCode : fallbackOp.operatorCode,
+      routeLabel: pat ? pat.label : null,
+      callingPoints: route
+        ? route.callingPoints
+        : [{ crs: destUpper, name: destLabel, st: arr, et: 'On time', isCancelled: false }],
+      previousCallingPoints: route ? route.previousCallingPoints : [],
+      estimatedArrival: arr,
+      journeyMinutes: journeyMins,
+      isTimetableEstimate: true,
+      trainKey: scheduledTrainKey(oriented, depMin, journeyMins),
+    };
+  };
+
   return targetOrigins.map((crs) => {
-    const minsList = preset?.typicalDepartMinutes?.[crs] || [10, 40];
-    const journeyMins = preset?.typicalJourneyMins?.[crs] || 35;
     const services = [];
-    const startHour = Math.floor(startMin / 60);
-    const destLabel = preset?.label || destInfo?.name || destUpper;
     const isThameslinkOrigin = crs === 'STP' || crs === 'ZFD' || crs === 'BFR' || crs === 'CTK';
     const isElizabethOrigin = ['PAD', 'EAL', 'LST', 'SRA', 'ABW', 'SNF', 'HXX', 'HAY'].includes(crs) && ['RDG', 'HXX', 'SNF', 'ABW'].includes(destUpper);
+    const fallbackOp = {
+      operator: isElizabethOrigin ? 'Elizabeth line' : isThameslinkOrigin ? 'Thameslink' : 'National Rail',
+      operatorCode: isElizabethOrigin ? 'XR' : isThameslinkOrigin ? 'TL' : null,
+    };
+    const patterns = findPatternsBetween(crs, destUpper);
+    const presetMins = preset?.typicalDepartMinutes?.[crs];
 
-    for (let h = startHour; h <= startHour + Math.ceil(horizonMinutes / 60) + 1; h++) {
-      for (const mm of minsList) {
-        const depMin = h * 60 + mm;
-        if (depMin < startMin || depMin > startMin + horizonMinutes) continue;
-        const std = formatHHMM(depMin);
-        const arr = formatHHMM(depMin + journeyMins);
-        services.push({
-          serviceId: `sched-${crs}-${destUpper}-${std}`,
-          originCrs: crs,
-          destinationCrs: destUpper,
-          std,
-          etd: 'On time',
-          effectiveDep: std,
-          isCancelled: false,
-          platform: null,
-          operator: isElizabethOrigin ? 'Elizabeth line' : isThameslinkOrigin ? 'Thameslink' : 'National Rail',
-          operatorCode: isElizabethOrigin ? 'XR' : isThameslinkOrigin ? 'TL' : null,
-          callingPoints: [{ crs: destUpper, name: destLabel, st: arr, et: 'On time', isCancelled: false }],
-          estimatedArrival: arr,
-          journeyMinutes: journeyMins,
-        });
+    if (presetMins || !patterns.length) {
+      // Hand-curated clock-face times (or no known direct pattern): one service per slot.
+      const minsList = presetMins || [10, 40];
+      const journeyMins = preset?.typicalJourneyMins?.[crs] || patterns[0]?.journeyMins || 35;
+      const preferred =
+        patterns.find((o) => fallbackOp.operatorCode && o.pattern.operatorCode === fallbackOp.operatorCode) || patterns[0] || null;
+      const startHour = Math.floor(startMin / 60);
+      for (let h = startHour; h <= startHour + Math.ceil(horizonMinutes / 60) + 1; h++) {
+        for (const mm of minsList) {
+          const depMin = h * 60 + mm;
+          if (depMin < startMin || depMin > endMin) continue;
+          services.push(makeService(crs, depMin, journeyMins, preferred, fallbackOp));
+        }
       }
+    } else {
+      // Derive departures from each pattern's clock-face headway.
+      for (const oriented of patterns) {
+        const { pattern } = oriented;
+        const atOrigin = pattern.firstMin + oriented.stops[oriented.originIndex][1];
+        const headway = pattern.headway || 30;
+        let depMin = startMin + ((((atOrigin - startMin) % headway) + headway) % headway);
+        for (; depMin <= endMin; depMin += headway) {
+          services.push(makeService(crs, depMin, oriented.journeyMins, oriented, fallbackOp));
+        }
+      }
+      services.sort((a, b) => parseHHMM(a.std) - parseHHMM(b.std));
     }
 
     return {
       originCrs: crs,
-      locationName: getRdmStationInfo(crs)?.name || crs,
+      locationName: getRdmStationInfo(crs)?.name || stationNameFor(crs),
       filterToCrs: destUpper,
-      generatedAt: new Date().toISOString(),
+      generatedAt,
       services,
     };
   });
@@ -333,17 +568,24 @@ export function rankMultiTerminusDepartures({
   departTime = null,
   referenceTime = null,
   dayType = 'weekday',
-  direction = 'fromLondon',
+  direction = null,
   fareTiers = null,
   walkMinutesByOrigin = {},
   requiredSplitCrs = null,
 } = {}) {
   const destCrs = String(destination || '').toUpperCase();
   const preset = MULTI_TERMINUS_GROUPS[destCrs] || null;
-  const tiers = (fareTiers && fareTiers.length ? fareTiers : preset?.defaultFareTiers || [
+  const sortTiers = (list) => list.slice().sort((a, b) => a.price - b.price);
+  const tiers = sortTiers(fareTiers && fareTiers.length ? fareTiers : preset?.defaultFareTiers || [
     { id: 'offpeak', label: 'Off-Peak / Walk-up', restrictionCode: 'B1', price: 18.00 },
     { id: 'anytime', label: 'Anytime', restrictionCode: 'ANY', price: 28.00 },
-  ]).slice().sort((a, b) => a.price - b.price);
+  ]);
+  // Per-origin fares (e.g. Clapham Jn -> Watford Jn differs from Euston -> Watford Jn).
+  const tiersFor = (origCrs) =>
+    !(fareTiers && fareTiers.length) && preset?.fareTiersByOrigin?.[origCrs]
+      ? sortTiers(preset.fareTiersByOrigin[origCrs])
+      : tiers;
+  const fareDirection = direction || preset?.direction || 'fromLondon';
 
   const activeBoards =
     boards && boards.length
@@ -408,7 +650,15 @@ export function rankMultiTerminusDepartures({
       const callsAtSplit = splitTarget ? callingCrs.includes(splitTarget) : true;
 
       // Evaluate every fare tier against this specific departure
-      const tierEvaluations = tiers.map((tier) => {
+      const tierEvaluations = tiersFor(origCrs).map((tier) => {
+        if (tier.excludeOperators && svc.operatorCode && tier.excludeOperators.includes(svc.operatorCode)) {
+          return {
+            ...tier,
+            valid: false,
+            reason: `Not valid on ${svc.operator || svc.operatorCode} services.`,
+            nextValidTime: null,
+          };
+        }
         if (tier.operatorFilter && svc.operatorCode && tier.operatorFilter !== svc.operatorCode) {
           return {
             ...tier,
@@ -419,7 +669,7 @@ export function rankMultiTerminusDepartures({
         }
         const check = isRestrictionValidAt(tier.restrictionCode, svc.std || depHHMM, {
           dayType,
-          direction,
+          direction: fareDirection,
           arriveHHMM: arrHHMM,
         });
         return { ...tier, ...check };
@@ -448,6 +698,15 @@ export function rankMultiTerminusDepartures({
         operator: svc.operator || 'National Rail',
         operatorCode: svc.operatorCode || null,
         callsAtSplit,
+        callingPoints: Array.isArray(svc.callingPoints) ? svc.callingPoints : [],
+        previousCallingPoints: Array.isArray(svc.previousCallingPoints) ? svc.previousCallingPoints : [],
+        finalDestinationCrs: svc.finalDestinationCrs || null,
+        finalDestinationName: svc.finalDestinationName || svc.destinationName || null,
+        originOfService: svc.originOfService || null,
+        routeLabel: svc.routeLabel || null,
+        atd: svc.atd || null,
+        trainKey: svc.trainKey || svc.serviceId,
+        isTimetableEstimate: Boolean(svc.isTimetableEstimate),
         stepFree: stationMeta?.stepFree || 'unknown',
         cheapestValidTier,
         tierEvaluations,
@@ -492,6 +751,7 @@ export function rankMultiTerminusDepartures({
     origins: [...new Set(activeBoards.map((b) => b.originCrs))],
     departTime,
     dayType,
+    direction: fareDirection,
     generatedAt: activeBoards[0]?.generatedAt || new Date().toISOString(),
     quickest,
     cheapestValid,
@@ -517,4 +777,153 @@ export async function fetchLiveMultiTerminus({ origins, destination, rows = 8, f
   } catch (err) {
     return { ok: false, mode: 'offline', error: err?.message || 'Offline', boards: [], licence: PLANNER_LICENCE };
   }
+}
+
+
+/**
+ * Group ranked candidates that are the same physical train boarded at different
+ * stations (e.g. the 00:31 from Moorgate is the 00:45 from Finsbury Park).
+ * Keeps the candidates' order; each group's boardings are sorted by departure.
+ */
+export function groupSameTrain(candidates = []) {
+  const groups = new Map();
+  for (const c of candidates) {
+    const key = c.trainKey || c.serviceId;
+    if (!groups.has(key)) groups.set(key, { trainKey: key, primary: c, boardings: [] });
+    groups.get(key).boardings.push(c);
+  }
+  for (const g of groups.values()) {
+    g.boardings.sort((a, b) => a.departureMinutes - b.departureMinutes);
+  }
+  return [...groups.values()];
+}
+
+/**
+ * Station-board style timetable estimate: every train leaving each origin in the
+ * horizon, on every line and in both directions.
+ */
+export function buildScheduledStationBoards(origins, { departTime = '09:00', horizonMinutes = 120 } = {}) {
+  const startMin = parseHHMM(departTime) ?? 540;
+  const endMin = startMin + horizonMinutes;
+  const generatedAt = new Date().toISOString();
+  return (origins || []).map((raw) => {
+    const crs = String(raw).toUpperCase();
+    const services = [];
+    for (const oriented of orientedPatternsFrom(crs)) {
+      const { pattern } = oriented;
+      const atOrigin = pattern.firstMin + oriented.stops[oriented.originIndex][1];
+      const headway = pattern.headway || 30;
+      const lastCrs = oriented.stops[oriented.destIndex][0];
+      for (let depMin = startMin + ((((atOrigin - startMin) % headway) + headway) % headway); depMin <= endMin; depMin += headway) {
+        const std = formatHHMM(depMin);
+        const route = callingPointsFromPattern(oriented, depMin, null);
+        services.push({
+          serviceId: `sched-${crs}-${pattern.id}-${oriented.reversed ? 'r' : 'f'}-${std}`,
+          originCrs: crs,
+          destinationCrs: lastCrs,
+          finalDestinationCrs: lastCrs,
+          finalDestinationName: stationNameFor(lastCrs),
+          std,
+          etd: 'On time',
+          effectiveDep: std,
+          isCancelled: false,
+          platform: null,
+          operator: pattern.operator,
+          operatorCode: pattern.operatorCode,
+          routeLabel: pattern.label,
+          callingPoints: route.callingPoints,
+          previousCallingPoints: route.previousCallingPoints,
+          isTimetableEstimate: true,
+          trainKey: scheduledTrainKey(oriented, depMin, null),
+        });
+      }
+    }
+    services.sort((a, b) => parseHHMM(a.std) - parseHHMM(b.std));
+    return {
+      originCrs: crs,
+      locationName: getRdmStationInfo(crs)?.name || stationNameFor(crs),
+      filterToCrs: null,
+      generatedAt,
+      services,
+    };
+  });
+}
+
+/**
+ * "Next fastest train" board across one or more boarding stations: for every
+ * station the trains call at, the train that gets you there first (earliest
+ * arrival, then latest departure), and which station to board it at.
+ *
+ * @returns {{ rows: Array<{ destCrs, destName, departure, arrival, journeyMinutes,
+ *   originCrs, originName, platform, operator, operatorCode, service, otherTrains }>,
+ *   origins: string[], generatedAt: string }}
+ */
+export function buildNextFastestBoard({ boards = [], departTime = null, referenceTime = null } = {}) {
+  const origins = boards.map((b) => String(b.originCrs || '').toUpperCase());
+  const originSet = new Set(origins);
+  let ref = parseHHMM(departTime) ?? parseHHMM(referenceTime);
+  if (ref === null) ref = parseIsoToLondonMinutes(boards[0]?.generatedAt);
+  const best = new Map();
+  const counts = new Map();
+
+  for (const board of boards) {
+    const originCrs = String(board.originCrs || '').toUpperCase();
+    const originName = getRdmStationInfo(originCrs)?.name || board.locationName || stationNameFor(originCrs);
+    for (const svc of board.services || []) {
+      if (svc.isCancelled) continue;
+      const route = buildServiceRoute({ ...svc, originCrs, originName });
+      const oIdx = route.findIndex((s) => s.role === 'origin');
+      const dep = route[oIdx]?.timeMin;
+      if (dep === null || dep === undefined) continue;
+      // Re-anchor the route so departure is on/after the reference time (midnight rollover).
+      let shift = 0;
+      if (ref !== null) {
+        while (dep + shift < ref - 120) shift += 1440;
+        if (departTime && dep + shift < ref) continue; // already gone at the chosen time
+      }
+      const seen = new Set();
+      for (let i = oIdx + 1; i < route.length; i++) {
+        const stop = route[i];
+        const crs = String(stop.crs || '').toUpperCase();
+        if (!crs || stop.isCancelled || stop.timeMin === null || originSet.has(crs) || seen.has(crs)) continue;
+        seen.add(crs);
+        const arr = stop.timeMin + shift;
+        const depAbs = dep + shift;
+        const key = `${crs}`;
+        const trainKey = svc.trainKey || svc.serviceId;
+        if (!counts.has(key)) counts.set(key, new Set());
+        counts.get(key).add(trainKey);
+        const cur = best.get(key);
+        if (!cur || arr < cur.arrMin || (arr === cur.arrMin && depAbs > cur.depMin)) {
+          best.set(key, {
+            destCrs: crs,
+            destName: stop.name || stationNameFor(crs),
+            departure: formatHHMM(depAbs),
+            arrival: formatHHMM(arr),
+            depMin: depAbs,
+            arrMin: arr,
+            journeyMinutes: arr - depAbs,
+            originCrs,
+            originName,
+            platform: svc.platform || null,
+            operator: svc.operator || 'National Rail',
+            operatorCode: svc.operatorCode || null,
+            etd: svc.etd || 'On time',
+            trainKey,
+            service: { ...svc, originCrs, originName, destinationCrs: crs },
+          });
+        }
+      }
+    }
+  }
+
+  const rows = [...best.values()]
+    .map((r) => ({ ...r, otherTrains: Math.max(0, (counts.get(r.destCrs)?.size || 1) - 1) }))
+    .sort((a, b) => a.destName.localeCompare(b.destName, 'en-GB'));
+  return { rows, origins, generatedAt: boards[0]?.generatedAt || new Date().toISOString() };
+}
+
+/** Live unfiltered departure boards for the "next fastest" board. */
+export async function fetchLiveStationBoards({ origins, rows = 20, fetchImpl = fetch } = {}) {
+  return fetchLiveMultiTerminus({ origins, destination: '', rows, fetchImpl });
 }

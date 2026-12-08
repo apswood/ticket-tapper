@@ -294,3 +294,133 @@ test('Elizabeth line presets (RDG & HXX) and non-preset RDM destinations plan cl
   const sloRanked = rankMultiTerminusDepartures({ origins: ['PAD', 'EAL'], destination: 'SLO', boards: sloBoards, departTime: '10:00' });
   assert.ok(sloRanked.quickest);
 });
+
+// ---- Calling at / called at + line-grouped destinations ----
+import { PLANNER_LINE_GROUPS } from '../public/js/journey-planner.js';
+import { RDM_STATIONS } from '../public/js/rdm-stations.js';
+import { findPatternsBetween, buildServiceRoute, locateTrain } from '../public/js/line-patterns.js';
+import { normalizeDarwinBoard } from '../src/departures.js';
+
+test('Every RDM station is a "Going to" destination grouped by line and terminus', () => {
+  for (const crs of Object.keys(RDM_STATIONS)) {
+    const preset = MULTI_TERMINUS_GROUPS[crs];
+    assert.ok(preset, `${crs} has no planner preset`);
+    assert.ok(PLANNER_LINE_GROUPS.includes(preset.corridorGroup), `${crs} group ${preset.corridorGroup} is not listed`);
+  }
+  assert.equal(MULTI_TERMINUS_GROUPS.HML.corridorGroup, MULTI_TERMINUS_GROUPS.MKC.corridorGroup);
+  assert.equal(MULTI_TERMINUS_GROUPS.HML.origins[0], 'EUS');
+  // Watford Junction: Euston plus the West London Line from Clapham Junction / West Brompton
+  for (const o of ['EUS', 'CLJ', 'WBP', 'WIJ']) assert.ok(MULTI_TERMINUS_GROUPS.WFJ.origins.includes(o), `WFJ missing ${o}`);
+  assert.ok(findPatternsBetween('WBP', 'WFJ').length > 0);
+  assert.ok(findPatternsBetween('CLJ', 'WFJ').length > 0);
+  // Inbound termini check restrictions against London arrival
+  assert.equal(MULTI_TERMINUS_GROUPS.EUS.direction, 'toLondon');
+});
+
+test('Timetable mode attaches called-at and calling-at stops from the stopping pattern', () => {
+  const boards = buildScheduledBoards('WFJ', { origins: ['WBP'], departTime: '10:00' });
+  const svc = boards[0].services[0];
+  assert.ok(svc.previousCallingPoints.some((s) => s.crs === 'CLJ'), 'should have called at Clapham Junction');
+  assert.ok(svc.callingPoints.some((s) => s.crs === 'KPA'), 'should call at Kensington (Olympia)');
+  assert.equal(svc.callingPoints[svc.callingPoints.length - 1].crs, 'WFJ');
+  const ranked = rankMultiTerminusDepartures({ origins: ['WBP'], destination: 'WFJ', boards, departTime: '10:00' });
+  assert.ok(ranked.quickest.previousCallingPoints.length > 0);
+  assert.ok(ranked.quickest.cheapestValidTier, 'indicative fare tier for WBP');
+
+  // Existing presets keep their own clock-face times but gain the route diagram
+  const wgc = buildScheduledBoards('WGC', { origins: ['STP'], departTime: '10:00' })[0].services[0];
+  assert.equal(wgc.operatorCode, 'TL');
+  assert.ok(wgc.previousCallingPoints.some((s) => s.crs === 'LBG'));
+  assert.equal(wgc.callingPoints.find((s) => s.crs === 'WGC').st, wgc.estimatedArrival);
+});
+
+test('locateTrain places the train at or between stops', () => {
+  const svc = {
+    originCrs: 'WBP', originName: 'West Brompton', destinationCrs: 'WFJ', std: '10:37', etd: 'On time',
+    previousCallingPoints: [
+      { crs: 'CLJ', name: 'Clapham Junction', st: '10:31', et: null, at: '10:31' },
+      { crs: 'IMW', name: 'Imperial Wharf', st: '10:35', et: null, at: 'On time' },
+    ],
+    callingPoints: [
+      { crs: 'KPA', name: 'Kensington (Olympia)', st: '10:40', et: 'On time' },
+      { crs: 'WFJ', name: 'Watford Junction', st: '11:04', et: '11:06' },
+    ],
+  };
+  const stops = buildServiceRoute(svc);
+  assert.deepEqual(stops.map((s) => s.role), ['previous', 'previous', 'origin', 'next', 'destination']);
+  assert.equal(stops[4].displayTime, '11:06');
+  const between = locateTrain(stops, 10 * 60 + 36);
+  assert.equal(between.state, 'between');
+  assert.equal(stops[between.index].crs, 'IMW');
+  assert.equal(locateTrain(stops, 10 * 60 + 37).state, 'at');
+  // Live actual times win over the clock: Imperial Wharf has reported, so the train is past it.
+  assert.equal(locateTrain(stops, 10 * 60 + 20).state, 'between');
+  const noActuals = buildServiceRoute({
+    ...svc,
+    previousCallingPoints: svc.previousCallingPoints.map((s) => ({ ...s, at: null, et: 'On time' })),
+  });
+  assert.equal(locateTrain(noActuals, 10 * 60 + 20).state, 'not-started');
+  assert.equal(locateTrain(stops, 11 * 60 + 30).state, 'finished');
+  // Late-evening service viewed after midnight
+  const late = buildServiceRoute({ ...svc, std: '23:58', previousCallingPoints: [], callingPoints: [{ crs: 'WFJ', name: 'Watford Junction', st: '00:25', et: 'On time' }] });
+  assert.equal(locateTrain(late, 10).state, 'between');
+});
+
+test('normalizeDarwinBoard keeps previous calling points with actual times', () => {
+  const board = normalizeDarwinBoard(
+    {
+      locationName: 'West Brompton',
+      trainServices: [
+        {
+          serviceID: 'x1', std: '10:37', etd: 'On time', operator: 'Southern', operatorCode: 'SN',
+          origin: [{ locationName: 'East Croydon', crs: 'ECR' }],
+          destination: [{ locationName: 'Watford Junction', crs: 'WFJ' }],
+          previousCallingPoints: [{ callingPoint: [{ locationName: 'Clapham Junction', crs: 'CLJ', st: '10:31', at: '10:32' }] }],
+          subsequentCallingPoints: [{ callingPoint: [{ locationName: 'Watford Junction', crs: 'WFJ', st: '11:04', et: 'On time' }] }],
+        },
+      ],
+    },
+    'WBP',
+    'WFJ'
+  );
+  const svc = board.services[0];
+  assert.equal(svc.previousCallingPoints[0].at, '10:32');
+  assert.equal(svc.originOfService, 'East Croydon');
+  assert.equal(svc.estimatedArrival, '11:04');
+  assert.equal(svc.trainKey, 'sched:SN:WFJ:11:04');
+});
+
+// ---- Same train across boarding points + "next fastest to" board ----
+import { groupSameTrain, buildScheduledStationBoards, buildNextFastestBoard } from '../public/js/journey-planner.js';
+
+test('The same train seen on the Moorgate and Finsbury Park boards is grouped into one row', () => {
+  const wgcCall = (st) => [{ crs: 'WGC', name: 'Welwyn Garden City', st, et: 'On time' }];
+  const boards = [
+    { originCrs: 'MOG', generatedAt: '2026-12-08T00:20:00Z', services: [
+      { serviceId: 'mog-a', rsid: 'GN123400', trainKey: 'rsid:GN123400', std: '00:31', etd: 'On time', operator: 'Great Northern', operatorCode: 'GN', callingPoints: wgcCall('01:21'), estimatedArrival: '01:21', journeyMinutes: 50 },
+    ] },
+    { originCrs: 'FPK', generatedAt: '2026-12-08T00:20:00Z', services: [
+      { serviceId: 'fpk-a', rsid: 'GN123400', trainKey: 'rsid:GN123400', std: '00:45', etd: 'On time', operator: 'Great Northern', operatorCode: 'GN', callingPoints: wgcCall('01:21'), estimatedArrival: '01:21', journeyMinutes: 36 },
+      { serviceId: 'fpk-b', rsid: 'GN999900', trainKey: 'rsid:GN999900', std: '00:55', etd: 'On time', operator: 'Great Northern', operatorCode: 'GN', callingPoints: wgcCall('01:31'), estimatedArrival: '01:31', journeyMinutes: 36 },
+    ] },
+  ];
+  const ranked = rankMultiTerminusDepartures({ origins: ['MOG', 'FPK'], destination: 'WGC', boards, dayType: 'weekday' });
+  const groups = groupSameTrain(ranked.candidates);
+  assert.equal(groups.length, 2);
+  assert.deepEqual(groups[0].boardings.map((b) => b.originCrs), ['MOG', 'FPK']);
+});
+
+test('Next fastest board picks the earliest arrival per destination across several stations', () => {
+  const boards = buildScheduledStationBoards(['KGX', 'STP', 'MOG'], { departTime: '10:00' });
+  const board = buildNextFastestBoard({ boards, departTime: '10:00' });
+  const byCrs = Object.fromEntries(board.rows.map((r) => [r.destCrs, r]));
+  assert.ok(byCrs.SVG && byCrs.BTN && byCrs.HFN, 'covers GN, Thameslink and Hertford loop');
+  assert.equal(byCrs.BTN.originCrs, 'STP');
+  assert.equal(byCrs.HFN.originCrs, 'MOG');
+  assert.ok(!byCrs.KGX && !byCrs.STP, 'boarding stations are not destinations');
+  for (const r of board.rows) assert.ok(r.journeyMinutes > 0 && r.departure >= '10:00');
+  // A station along the line gets both directions
+  const wfj = buildNextFastestBoard({ boards: buildScheduledStationBoards(['WFJ'], { departTime: '10:00' }), departTime: '10:00' });
+  const dests = new Set(wfj.rows.map((r) => r.destCrs));
+  assert.ok(dests.has('EUS') && dests.has('HML') && dests.has('CLJ'));
+});

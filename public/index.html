@@ -26,8 +26,8 @@
   <script src="./js/theme-init.js"></script>
   <link rel="preload" href="./fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./styles/app.css?v=23">
-  <link rel="stylesheet" href="./styles/br.css?v=23">
-  <link rel="stylesheet" href="./styles/planner.css?v=1">
+  <link rel="stylesheet" href="./styles/br.css?v=24">
+  <link rel="stylesheet" href="./styles/planner.css?v=5">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -480,7 +480,7 @@
           <header>
             <div>
               <h2>Going to &amp; departures across termini</h2>
-              <p class="meta">Supports ECML/Great Northern, Elizabeth line, GWML, GEML, Brighton/Thameslink, and WCML/SWR.</p>
+              <p class="meta">Destinations grouped by line and London terminus: WCML, ECML/Great Northern, MML/Thameslink, Brighton Main Line, South Western, GWML/GEML/Elizabeth line and London Overground. Expand any train to see where it has called and where it calls next.</p>
             </div>
             <span class="pill neutral" id="planner-status-badge">Ready</span>
           </header>
@@ -514,7 +514,7 @@
 
             <div class="field planner-field-split">
               <label for="planner-split-crs">Split stop (optional)</label>
-              <input type="text" id="planner-split-crs" class="input planner-crs-input" maxlength="3" placeholder="e.g. FPK, HAT, PBR" autocomplete="off">
+              <input type="text" id="planner-split-crs" class="input planner-crs-input" maxlength="3" placeholder="e.g. FPK" autocomplete="off">
               <span class="hint" id="planner-split-hint"></span>
             </div>
 
@@ -561,6 +561,29 @@
           <section class="planner-notices" id="planner-notices" aria-label="National Rail service notices" hidden></section>
           <footer class="planner-meta-footer" id="planner-meta-footer"></footer>
         </section>
+
+        <section class="panel planner-panel nf-panel" id="planner-next-fastest-panel" aria-label="Next fastest train board">
+          <header>
+            <div>
+              <h2>Next fastest to</h2>
+              <p class="meta">Every station the trains call at, with the train that gets you there first. Add several termini to compare them, or pick a station along the line to see both directions. Uses the departure source, time and day above.</p>
+            </div>
+            <span class="pill neutral" id="nf-status-badge">Ready</span>
+          </header>
+          <div class="nf-presets" id="nf-presets" role="group" aria-label="Quick picks"></div>
+          <div class="nf-controls">
+            <div class="planner-origin-row">
+              <div class="origin-chips" id="nf-origin-chips" role="group" aria-label="Boarding stations (tap to remove)"></div>
+              <select id="nf-add-origin" class="input planner-add-origin-select" aria-label="Add a boarding station"></select>
+            </div>
+            <div class="field nf-filter-field">
+              <label for="nf-filter">Find a destination</label>
+              <input type="search" id="nf-filter" class="input" placeholder="e.g. Hemel, Brighton" autocomplete="off">
+            </div>
+          </div>
+          <div class="nf-board" id="nf-board" aria-live="polite"></div>
+          <p class="meta nf-foot" id="nf-foot"></p>
+        </section>
       </section>
 
       <!-- ==================== VIEW: CROSS-LONDON ROUTES (DIJKSTRA) ==================== -->
@@ -583,10 +606,10 @@
           </header>
 
           <div class="pathfinder-presets" id="pathfinder-presets" role="group" aria-label="Quick-pick cross-London routes">
-            <button type="button" class="btn compact pathfinder-preset-btn" data-from="PUT" data-to="EUS" aria-pressed="true">Putney -&gt; Euston</button>
-            <button type="button" class="btn compact pathfinder-preset-btn" data-from="RMD" data-to="SRA" aria-pressed="false">Richmond -&gt; Stratford</button>
-            <button type="button" class="btn compact pathfinder-preset-btn" data-from="WIM" data-to="HHY" aria-pressed="false">Wimbledon -&gt; Highbury &amp; Islington</button>
-            <button type="button" class="btn compact pathfinder-preset-btn" data-from="GHR" data-to="ECT" aria-pressed="false">Goldhawk Rd -&gt; Earl's Court (OSI)</button>
+            <button type="button" class="btn compact pathfinder-preset-btn" data-from="PUT" data-to="EUS" aria-pressed="true">Putney → Euston</button>
+            <button type="button" class="btn compact pathfinder-preset-btn" data-from="RMD" data-to="SRA" aria-pressed="false">Richmond → Stratford</button>
+            <button type="button" class="btn compact pathfinder-preset-btn" data-from="WIM" data-to="HHY" aria-pressed="false">Wimbledon → Highbury &amp; Islington</button>
+            <button type="button" class="btn compact pathfinder-preset-btn" data-from="GHR" data-to="ECT" aria-pressed="false">Goldhawk Rd → Earl's Court (OSI)</button>
           </div>
 
           <div class="pathfinder-controls">
