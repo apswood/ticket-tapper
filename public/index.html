@@ -25,7 +25,7 @@
   <meta name="twitter:image" content="https://fares.apswood.uk/og-image.png">
   <script src="./js/theme-init.js"></script>
   <link rel="preload" href="./fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles/app.css?v=23">
+  <link rel="stylesheet" href="./styles/app.css?v=24">
   <link rel="stylesheet" href="./styles/br.css?v=24">
   <link rel="stylesheet" href="./styles/planner.css?v=5">
 </head>
@@ -952,6 +952,116 @@
             </table>
           </div>
         </section>
+
+        <section class="panel" aria-labelledby="mined-short-starts-heading">
+          <header>
+            <h2 id="mined-short-starts-heading">Cheaper tickets from further out</h2>
+            <span class="meta">Buy a longer ticket, use part of it</span>
+          </header>
+          <div class="table-wrap mined-wrap">
+            <table class="anomalies-table mined-table" role="table" aria-labelledby="mined-short-starts-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" class="n">#</th>
+                  <th role="columnheader">Journey and when</th>
+                  <th role="columnheader">Direct price</th>
+                  <th role="columnheader">Cheaper option</th>
+                  <th role="columnheader" class="n">Saving</th>
+                  <th role="columnheader"><span class="sr-only">Calculator</span></th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup" id="mined-short-starts-tbody">
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="zones-more-row" id="mined-short-starts-more-row" hidden>
+            <button type="button" class="btn" id="mined-short-starts-more" aria-controls="mined-short-starts-tbody" aria-describedby="mined-short-starts-heading" aria-expanded="false">Show more</button>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="mined-splits-heading">
+          <header>
+            <h2 id="mined-splits-heading">Split tickets on the same train</h2>
+            <span class="meta">Two or more tickets, no need to change trains</span>
+          </header>
+          <div class="table-wrap mined-wrap">
+            <table class="anomalies-table mined-table" role="table" aria-labelledby="mined-splits-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" class="n">#</th>
+                  <th role="columnheader">Journey and when</th>
+                  <th role="columnheader">Direct price</th>
+                  <th role="columnheader">Cheaper option</th>
+                  <th role="columnheader" class="n">Saving</th>
+                  <th role="columnheader"><span class="sr-only">Calculator</span></th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup" id="mined-splits-tbody">
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="zones-more-row" id="mined-splits-more-row" hidden>
+            <button type="button" class="btn" id="mined-splits-more" aria-controls="mined-splits-tbody" aria-describedby="mined-splits-heading" aria-expanded="false">Show more</button>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="mined-operator-gaps-heading">
+          <header>
+            <h2 id="mined-operator-gaps-heading">Operator-only tickets that cost less</h2>
+            <span class="meta">Cheaper if you stick to one company&#39;s trains</span>
+          </header>
+          <div class="table-wrap mined-wrap">
+            <table class="anomalies-table mined-table" role="table" aria-labelledby="mined-operator-gaps-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" class="n">#</th>
+                  <th role="columnheader">Journey and when</th>
+                  <th role="columnheader">Direct price</th>
+                  <th role="columnheader">Cheaper option</th>
+                  <th role="columnheader" class="n">Saving</th>
+                  <th role="columnheader"><span class="sr-only">Calculator</span></th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup" id="mined-operator-gaps-tbody">
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="zones-more-row" id="mined-operator-gaps-more-row" hidden>
+            <button type="button" class="btn" id="mined-operator-gaps-more" aria-controls="mined-operator-gaps-tbody" aria-describedby="mined-operator-gaps-heading" aria-expanded="false">Show more</button>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="mined-super-splits-heading">
+          <header>
+            <h2 id="mined-super-splits-heading">Cheapest combination</h2>
+            <span class="meta">Train tickets mixed with pay as you go or a Travelcard</span>
+          </header>
+          <div class="table-wrap mined-wrap">
+            <table class="anomalies-table mined-table" role="table" aria-labelledby="mined-super-splits-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" class="n">#</th>
+                  <th role="columnheader">Journey and when</th>
+                  <th role="columnheader">Direct price</th>
+                  <th role="columnheader">Cheaper option</th>
+                  <th role="columnheader" class="n">Saving</th>
+                  <th role="columnheader"><span class="sr-only">Calculator</span></th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup" id="mined-super-splits-tbody">
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="zones-more-row" id="mined-super-splits-more-row" hidden>
+            <button type="button" class="btn" id="mined-super-splits-more" aria-controls="mined-super-splits-tbody" aria-describedby="mined-super-splits-heading" aria-expanded="false">Show more</button>
+          </div>
+        </section>
+
+        <p class="mined-footnote"><strong>Check before you buy.</strong> The four lists above, from &ldquo;Cheaper tickets from further out&rdquo; to &ldquo;Cheapest combination&rdquo;, use the timetable for <span id="mined-day">one sample weekday</span>. Trains, fares and ticket rules can differ on other days. Fares and timetable data from <strong>National Rail</strong> via the Rail Data Marketplace, published by <strong>Rail Delivery Group</strong>. The data is provided &ldquo;as is&rdquo;, with no guarantee that it is accurate. Neither National Rail nor Rail Delivery Group endorses Ticket Tapper.</p>
       </section>
 
       <section class="view view-stack" id="view-zones" data-view-panel="zones" hidden>
@@ -1054,6 +1164,6 @@
   <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
   <script src="./js/charts.js?v=13" defer></script>
-  <script type="module" src="./js/app.js?v=26"></script>
+  <script type="module" src="./js/app.js?v=27"></script>
 </body>
 </html>

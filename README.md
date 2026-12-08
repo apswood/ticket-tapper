@@ -29,6 +29,18 @@ npm run deploy:dry-run
 npm run deploy
 ```
 
+## Fare anomaly miner
+
+`npm run build:mined-anomalies` finds cheaper tickets from further out, split tickets, operator-only savings and rail + PAYG combinations for the `#anomalies` page, and writes `public/js/mined-anomalies-data.js`. It takes about 40 seconds and runs on your machine, not in CI.
+
+It needs three Rail Data Marketplace downloads, unzipped into these folders (ignored by git):
+
+- `data/fares_full`: Fares (RSPS5045)
+- `data/timetable_full`: Timetable (CIF)
+- `data/routeing_guide`: Routeing Guide (RSPS5047)
+
+Re-run it after a new download or any change in `scripts/miner/`. The travel date is `MINE_DATE` in `scripts/miner/app-context.mjs`. Break of journey rules by restriction code are in `scripts/miner/boj-restrictions.json`; a code not listed there counts as not allowed. See `scripts/miner/CONTRACT.md` for how the parts fit together.
+
 ## Deployment
 
 Every pull request runs `.github/workflows/ci.yml` (unit tests, static hygiene checks, and `gitleaks` secret scan).

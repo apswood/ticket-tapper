@@ -23,8 +23,7 @@ The Fare Anomalies page (`public/js/anomalies.js`, generated `anomalies-data.js`
 
 ## 2. Dependencies & Execution Order
 - **Input Prerequisites (Must be fulfilled before start):**
-  - `TICK-P04-01` (cross-corridor Zones 1–2 `NLC 0790` fare parity, so split legs into London price correctly)
-  - `TICK-P04-03` (repeatable fares verification script and tariff refresh runbook, reused to validate mined fares)
+  - None. The two original prerequisites (cross-corridor Zones 1-2 fares, and the fare verification runbook) were dropped on 2026-12-08: the miner reads Zones 1-2 (`NLC 0790`) and all other rail fares straight from the official feed, so it does not depend on `data.js` coverage. Both tickets stay open in their own right.
 - **Blocks (Downstream tickets waiting on this):**
   - None
 
@@ -56,12 +55,12 @@ The Fare Anomalies page (`public/js/anomalies.js`, generated `anomalies-data.js`
 ---
 
 ## 5. Acceptance Criteria
-- [ ] The miner runs from `npm run build:mined-anomalies` and regenerates a deterministic output module.
-- [ ] Short-start results show whether Break of Journey is permitted, and exclude ones where it is not.
-- [ ] Split results only include stations the chosen train calls at.
-- [ ] TOC-only vs Any Permitted gaps are listed with the operators involved.
-- [ ] The super-split optimiser returns a cheapest combination, at least as cheap as the calculator's existing best strategy, for a fixed set of regression journeys.
-- [ ] `npm test`, `npm run check` and the ticket-queue verifier exit `0`.
+- [x] The miner runs from `npm run build:mined-anomalies` and regenerates a deterministic output module.
+- [x] Short-start results show whether Break of Journey is permitted, and exclude ones where it is not.
+- [x] Split results only include stations the chosen train calls at.
+- [x] TOC-only vs Any Permitted gaps are listed with the operators involved.
+- [x] The super-split optimiser returns a cheapest combination, at least as cheap as the calculator's existing best strategy, for a fixed set of regression journeys.
+- [x] `npm test`, `npm run check` and the ticket-queue verifier exit `0`.
 
 ---
 

@@ -7,3 +7,8 @@ dist/
 !.dev.vars.example
 .DS_Store
 Thumbs.db
+
+# Rail Data Marketplace raw files: large, licensed, used only by `npm run build:mined-anomalies`
+/data/fares_full*
+/data/timetable_full*
+/data/routeing_guide*
