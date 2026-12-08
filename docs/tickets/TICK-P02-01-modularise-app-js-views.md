@@ -18,7 +18,7 @@ Objectives:
 
 ## 2. Dependencies & Execution Order
 - **Input Prerequisites:** `TICK-P01-04`
-- **Blocks:** `TICK-P03-01`, `TICK-P03-02`, `TICK-P03-04`, `TICK-P04-02`
+- **Blocks:** `TICK-P03-01`, `TICK-P03-02`, `TICK-P03-04`, `TICK-P03-05`, `TICK-P04-02`
 - **Concurrency Compatibility:** Critical path for Milestone M2 -> M3/M4. Runs in Wave 2.1 in parallel with `TICK-P02-02` (engine), `TICK-P02-03` (data/docs/check-site), and `TICK-P02-04` (CSS tokens). Strict write ownership: `public/js/app.js`, new `public/js/views/*.js` (or `public/js/ui-*.js`) modules, and appending those new module paths to `PRECACHE_ASSETS` in `public/sw.js`.
 
 ## 3. Scope Boundaries & Deliverables

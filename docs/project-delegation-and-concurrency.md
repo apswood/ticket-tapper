@@ -181,6 +181,7 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 - [ ] **Stream E (`P2`):** `TICK-P03-01` (Remediate expandable row ARIA roles, search labels, chart `aria-live` scrubbing, drawer focus trap, and segmented Home/End keys)
 - [ ] **Stream D (`P3`):** `TICK-P03-02` (Add search-hero form submit, quick-pick corridor chips, interactive chart bars, and Route Gaps calculator links)
 - [ ] **Stream C (`P3`):** `TICK-P03-03` (Add Service Worker update-ready reload banner and CI `build:dist` verification gate)
+- [ ] **Stream D (`P2`):** `TICK-P03-05` (Fix calculator contextual links fallback (`Putney to Euston`) and allow any NR CRS station for `Next trains to...`)
 
 #### Wave 3.2 — Automated Headless Browser Verification
 
@@ -223,3 +224,9 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 #### Wave 7.1 — National Split-Ticket & Short-Start Anomaly Miner
 
 - [x] **Stream B (`P3`):** `TICK-P07-01` (Build-time Fares + Timetable/CIF + Routeing Guide miner for short-starts with Break of Journey checks, NR-to-NR splits at real calling points, TOC-only vs Any Permitted gaps, and a super-split optimiser)
+
+### Queue Batch 8 — Milestone M8: Planner UX & Live Boards
+
+#### Wave 8.1 — Next fastest expanded view & live dashboard
+
+- [ ] **Stream D (`P3`):** `TICK-P08-01` (Expand the Next fastest board and add a full-screen live departures dashboard with a live clock, paging, Calling-at ticker and wake lock)
