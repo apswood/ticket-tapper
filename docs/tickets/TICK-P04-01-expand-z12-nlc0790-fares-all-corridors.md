@@ -19,7 +19,7 @@ Zones 1–2 Tube/DLR through-tickets (`Zone U12`, `NLC 0790`) frequently beat Co
 
 ## 2. Dependencies & Execution Order
 - **Input Prerequisites:** `TICK-P02-02`, `TICK-P02-03`
-- **Blocks:** `TICK-P05-01`, `TICK-P05-02`, `TICK-P05-03`
+- **Blocks:** `TICK-P05-01`, `TICK-P05-02`, `TICK-P05-03`, `TICK-P07-01`
 - **Concurrency Compatibility:** Runs in Wave 4.1 alongside `TICK-P04-02` and `TICK-P04-03`; coordinate merges into `public/js/data.js` sequentially per the Shared-File Collision Protocol.
 
 ## 3. Scope Boundaries & Deliverables

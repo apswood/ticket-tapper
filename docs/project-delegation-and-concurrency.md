@@ -217,3 +217,9 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 #### Wave 6.3 — Multi-Terminus "Next Valid Train" & Quickest Journey Planner
 
 - [x] **Stream A (`P1`):** `TICK-P06-04` (Build Multi-Terminus Quickest vs Cheapest Valid Train planner supporting `(STP | KGX | MOG) -> WGC` live or at a chosen time)
+
+### Queue Batch 7 — Milestone M7: Automated Split-Ticket & Anomaly Mining
+
+#### Wave 7.1 — National Split-Ticket & Short-Start Anomaly Miner
+
+- [ ] **Stream B (`P3`):** `TICK-P07-01` (Build-time Fares + Timetable/CIF + Routeing Guide miner for short-starts with Break of Journey checks, NR-to-NR splits at real calling points, TOC-only vs Any Permitted gaps, and a super-split optimiser)
