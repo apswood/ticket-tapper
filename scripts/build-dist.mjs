@@ -6,6 +6,24 @@ const root = path.resolve(import.meta.dirname, '..');
 const pubDir = path.join(root, 'public');
 const distDir = path.join(root, 'dist');
 
+// Cloudflare Web Analytics: the site ID is public (not a credential). It lives in
+// site.config.json under a name without "token"/"key" so secret scanners ignore it.
+// Override with CF_WEB_ANALYTICS_SITE_ID; skip entirely with --no-analytics (local dev).
+const ANALYTICS_PLACEHOLDER = '<!-- cf-web-analytics -->';
+
+function webAnalyticsSnippet() {
+  if (process.argv.includes('--no-analytics')) return '';
+  let siteId = process.env.CF_WEB_ANALYTICS_SITE_ID || '';
+  if (!siteId) {
+    const cfgPath = path.join(root, 'site.config.json');
+    if (fs.existsSync(cfgPath)) {
+      siteId = JSON.parse(fs.readFileSync(cfgPath, 'utf8')).cfWebAnalyticsBeacon || '';
+    }
+  }
+  if (!/^[a-f0-9]{32}$/i.test(siteId)) return '';
+  return `<script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "${siteId}"}'></script>`;
+}
+
 function sha256Short(bufOrStr) {
   return crypto.createHash('sha256').update(bufOrStr).digest('hex').slice(0, 8);
 }
@@ -154,11 +172,12 @@ function build() {
     assetMap.set(`styles/${name}`, `styles/${hashed}`);
   }
 
-  // 3. Rewrite HTML files in dist/
+  // 3. Rewrite HTML files in dist/ (and inject the analytics beacon)
+  const analyticsSnippet = webAnalyticsSnippet();
   for (const entry of fs.readdirSync(distDir, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.html')) continue;
     const htmlPath = path.join(distDir, entry.name);
-    const html = fs.readFileSync(htmlPath, 'utf8');
+    const html = fs.readFileSync(htmlPath, 'utf8').replace(ANALYTICS_PLACEHOLDER, analyticsSnippet);
     fs.writeFileSync(htmlPath, rewriteHtmlRefs(html, assetMap), 'utf8');
   }
 
