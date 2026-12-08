@@ -263,7 +263,7 @@ export const FARE_ANOMALIES = {
     "travelWindows": 4,
     "journeyTypes": 2,
     "evaluations": 35720,
-    "anomalyGroups": 81,
+    "anomalyGroups": 151,
     "basis": "Adult, no Railcard, terminus to terminus, one day"
   },
   "anomalies": [

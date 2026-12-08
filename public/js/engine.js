@@ -377,9 +377,19 @@ const ROUTED_LINES = new Set(['MML', 'BML']);
 /**
  * Resolves the shared route of two stations. Handles multi-route London termini (alsoRoutes),
  * Thameslink core NR picks (Farringdon / City Thameslink / Blackfriars act as an Order-1 terminus on MML/BML),
- * the MML <-> BML Thameslink through route (TL), and Victoria / London Bridge falling back to a Zone 1 trip
+ * the cross-London through routes (ROUTE_META.through: TL, XR), and Victoria / London Bridge falling back to a Zone 1 trip
  * when paired with a WCML/ECML station.
  */
+function throughRouteFor(a, b) {
+  if (a.order < 2 || b.order < 2) return null;
+  const on = (stn, meta, i) =>
+    stationRoutes(stn).includes(meta.through[i]) && stn.order <= (meta.throughMaxOrder?.[i] ?? Infinity);
+  const hit = Object.values(ROUTE_META).find(
+    (m) => m.through && ((on(a, m, 0) && on(b, m, 1)) || (on(b, m, 0) && on(a, m, 1)))
+  );
+  return hit?.id || null;
+}
+
 export function resolveJourneyStations(fromRaw, toRaw) {
   let fromStn = fromRaw;
   let toStn = toRaw;
@@ -400,13 +410,8 @@ export function resolveJourneyStations(fromRaw, toRaw) {
   if (common) route = common;
   else if (fromStn.route === 'CROSS') route = toStn.route;
   else if (toStn.route === 'CROSS') route = fromStn.route;
-  else if (
-    fromStn.order >= 2 &&
-    toStn.order >= 2 &&
-    ((fromStn.route === 'MML' && toStn.route === 'BML') || (fromStn.route === 'BML' && toStn.route === 'MML'))
-  ) {
-    route = 'TL';
-  } else {
+  else if (throughRouteFor(fromStn, toStn)) route = throughRouteFor(fromStn, toStn);
+  else {
     // London Victoria / London Bridge / London Waterloo paired with a station on another line: treat as a TfL Zone 1 cross-London trip
     const fb = (stn) => (stn.crossFallback ? STATION_BY_NAME.get(stn.crossFallback) : null);
     if (fb(fromStn) && fromStn.order === 1) {
@@ -465,7 +470,7 @@ export function evaluateJourney(input, opts = {}) {
   }
   const { fromStn, toStn, route } = resolveJourneyStations(fromRaw, toRaw);
   const routeMeta = ROUTE_META[route] || null;
-  const isThroughTl = route === 'TL';
+  const isThrough = Boolean(routeMeta?.through);
 
   const days = parseDays(input.daysLabel);
   const lowOrder = Math.min(fromStn.order, toStn.order);
@@ -497,7 +502,7 @@ export function evaluateJourney(input, opts = {}) {
     if (fareLondon.name === queryLondon.name) return true;
     return Boolean(fareLondon.thameslinkCore && queryLondon.thameslinkCore);
   };
-  // TL through fares are matched on the exact station pair (orders belong to different lines)
+  // Through fares are matched on the exact station pair (orders belong to different lines)
   const pairMatch = (f) =>
     (f.origin === fromStn.name && f.destination === toStn.name) ||
     (f.origin === toStn.name && f.destination === fromStn.name);
@@ -615,7 +620,7 @@ export function evaluateJourney(input, opts = {}) {
   if (route !== 'MISMATCH' && !sameStation && !isPureTube) {
     const matchDirect = (f) =>
       f.route === route &&
-      (isThroughTl
+      (isThrough
         ? pairMatch(f)
         : f.lowOrder === lowOrder && f.highOrder === highOrder && londonEndOk(f)) &&
       (lowOrder > 0 || crossMatchesFareOrigin(f)) &&
@@ -670,7 +675,7 @@ export function evaluateJourney(input, opts = {}) {
   };
 
   let railOnlyClampedFare = null;
-  if (route !== 'MISMATCH' && !sameStation && !isPureTube && !isThroughTl) {
+  if (route !== 'MISMATCH' && !sameStation && !isPureTube && !isThrough) {
     if (isZone) {
       const matchSplitRail = (f) =>
         f.route === route &&
@@ -791,7 +796,7 @@ export function evaluateJourney(input, opts = {}) {
   // ---------- Option 3: Day Travelcard (Z1–6) ----------
   const travelcardInapplicable =
     isPureTube ||
-    isThroughTl ||
+    isThrough ||
     (input.londonZones === 'None (Terminus only)' && lowOrder > 0) ||
     input.journeyType === 'Single (One-Way)' ||
     isOpenReturn;
@@ -805,7 +810,7 @@ export function evaluateJourney(input, opts = {}) {
         ? 'Not applicable (same-day only)'
         : isPureTube
           ? 'Use Contactless / Oyster PAYG cap'
-          : isThroughTl
+          : isThrough
             ? 'Not applicable (cross-London through journey)'
             : 'Not applicable (Return/Z1–6 only)'
       : route === 'MISMATCH'
@@ -856,10 +861,10 @@ export function evaluateJourney(input, opts = {}) {
   }
 
   // ---------- Option 4: Contactless / Oyster Cap ----------
-  // TL: capping across the Thameslink core is not modelled; validity follows the non-contactless end if any
+  // Through routes: capping across the London core is not modelled; validity follows the non-contactless end if any
   const capStation = isPureTube
     ? effectiveCrossStation
-    : isThroughTl
+    : isThrough
       ? !fromStn.contactlessValid
         ? fromStn
         : !toStn.contactlessValid
@@ -886,9 +891,9 @@ export function evaluateJourney(input, opts = {}) {
     dailyCap: null,
   };
 
-  if (isThroughTl && !sameStation && capStation.contactlessValid) {
+  if (isThrough && !sameStation && capStation.contactlessValid) {
     const tlPayg = pricedFares
-      .filter((f) => f.route === 'TL' && pairMatch(f) && f.operator === 'PAYG' && windowMatches(f.travelWindow, input.travelWindow))
+      .filter((f) => f.route === route && pairMatch(f) && f.operator === 'PAYG' && windowMatches(f.travelWindow, input.travelWindow))
       .sort((a, b) => a.effectivePrice - b.effectivePrice);
     if (tlPayg.length > 0) {
       const daily = round2(tlPayg[0].effectivePrice + londonAddon);
@@ -896,12 +901,12 @@ export function evaluateJourney(input, opts = {}) {
         ...opt4,
         ticket: 'Contactless PAYG (uncapped through fare)',
         route: `${fromStn.name} - ${toStn.name}`,
-        operator: 'Thameslink / Contactless',
+        operator: `${routeMeta.label} / Contactless`,
         daily,
         weekly: round2(daily * days),
         dailyCap: null,
         weeklyCap: null,
-        notes: `${tlPayg[0].notes}; cross-London Thameslink PAYG is not modelled against daily/weekly caps`,
+        notes: `${tlPayg[0].notes}; cross-London ${routeMeta.label} PAYG is not modelled against daily/weekly caps`,
       };
     } else {
       opt4 = { ...opt4, ticket: 'No PAYG through fare in DB' };
@@ -1457,7 +1462,7 @@ export function evaluateJourney(input, opts = {}) {
     highOrder > 1 &&
     (Boolean(outerStation.fastTocStops) ||
       !outerStation.contactlessValid ||
-      (isThroughTl &&
+      (isThrough &&
         (Boolean(fromStn.fastTocStops) ||
           !fromStn.contactlessValid ||
           Boolean(toStn.fastTocStops) ||
@@ -1477,21 +1482,21 @@ export function evaluateJourney(input, opts = {}) {
   let corridorStations;
   if (route === 'CROSS' && (fromStn.isNr || toStn.isNr)) {
     corridorStations = sameStation ? [fromStn] : [fromStn, toStn];
-  } else if (corridorRoute === 'TL') {
-    // MML outer station -> St Pancras -> Thameslink core -> London Bridge -> BML outer station
-    const mmlEnd = fromStn.route === 'MML' ? fromStn : toStn;
-    const bmlEnd = fromStn.route === 'BML' ? fromStn : toStn;
-    const mmlLeg = STATIONS.filter((s) => s.route === 'MML' && s.order <= mmlEnd.order).sort((a, b) => b.order - a.order);
-    const bmlLeg = STATIONS.filter((s) => s.route === 'BML' && s.order >= 2 && s.order <= bmlEnd.order).sort(
-      (a, b) => a.order - b.order
-    );
+  } else if (corridorMeta.through) {
+    // First line's outer station -> its London core node -> second line's core node -> outer station
+    const [lineA, lineB] = corridorMeta.through;
+    const aEnd = stationRoutes(fromStn).includes(lineA) ? fromStn : toStn;
+    const bEnd = aEnd === fromStn ? toStn : fromStn;
+    const leg = (line, end) =>
+      STATIONS.filter((s) => stationRoutes(s).includes(line) && s.order >= 2 && s.order <= end.order).sort(
+        (a, b) => a.order - b.order
+      );
     corridorStations = [
-      ...mmlLeg,
-      STATION_BY_NAME.get('London St Pancras'),
-      STATION_BY_NAME.get('London Bridge'),
-      ...bmlLeg,
+      ...leg(lineA, aEnd).reverse(),
+      ...corridorMeta.core.map((name) => STATION_BY_NAME.get(name)),
+      ...leg(lineB, bEnd),
     ];
-    if (fromStn.route === 'BML') corridorStations.reverse();
+    if (aEnd !== fromStn) corridorStations.reverse();
   } else {
     const selectedTerminal =
       fromStn.order === 1 && stationRoutes(fromStn).includes(corridorRoute)
@@ -1808,7 +1813,7 @@ export function calcWeeklyCurve(input, opts = {}) {
   const baseEval = evals[0];
   const winnerId = baseEval.winner?.id;
   const capValue =
-    baseEval.route !== 'TL' && baseEval.outerStation.contactlessValid ? baseEval.outerStation.paygWeeklyCap : null;
+    !ROUTE_META[baseEval.route]?.through && baseEval.outerStation.contactlessValid ? baseEval.outerStation.paygWeeklyCap : null;
 
   // Compare Contactless PAYG (which curves flat at weekly cap) vs Best Paper/Rail ticket (linear)
   const paperSeriesId =

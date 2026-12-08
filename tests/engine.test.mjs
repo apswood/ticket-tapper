@@ -76,7 +76,7 @@ test('Lazy TfL lookup: safe before ensureTflZonesLoaded() and loads 659 stations
 
 test('Dataset integrity: FARES_META, exact counts, and valid station references', () => {
   assert.equal(STATIONS.length, 95);
-  assert.equal(FARES_DB.length, 589);
+  assert.equal(FARES_DB.length, 1592);
   assert.equal(FARES_META.lastVerified, 'Dec 2026');
   assert.equal(FARES_META.tariffPeriod, '2026');
   assert.equal(FARES_META.fareCount, FARES_DB.length);
@@ -92,7 +92,7 @@ test('Dataset integrity: FARES_META, exact counts, and valid station references'
     assert.ok(stationNames.has(fare.destination), `Unknown fare destination: ${fare.destination}`);
     assert.ok(fare.lowOrder <= fare.highOrder, `Invalid order on fare #${fare.id}`);
     assert.ok(Number.isFinite(fare.baseAdultFare) && fare.baseAdultFare > 0, `Invalid price on fare #${fare.id}`);
-    assert.ok(['WCML', 'ECML', 'MML', 'BML', 'TL', 'SWML', 'PDL', 'WRL', 'GWML', 'GEML', 'SEML', 'HS1'].includes(fare.route), `Unexpected route on fare #${fare.id}`);
+    assert.ok(['WCML', 'ECML', 'MML', 'BML', 'TL', 'XR', 'SWML', 'PDL', 'WRL', 'GWML', 'GEML', 'SEML', 'HS1'].includes(fare.route), `Unexpected route on fare #${fare.id}`);
   }
   // Appended MML/BML/TL rows start at id 87 so VERIFIED_SINGLE_FARES and MKC ids are unchanged
   assert.ok(FARES_DB.slice(0, 86).every((f) => f.route === 'WCML' || f.route === 'ECML'));
@@ -1516,7 +1516,8 @@ test('TL: cross-London Thameslink through fares match on exact pairs', () => {
 
   const missing = evaluateJourney({ ...base, from: 'Harpenden', to: 'Burgess Hill' });
   assert.equal(missing.route, 'TL');
-  assert.equal(missing.winner, null);
+  assert.equal(missing.winner.id, 'direct');
+  assert.equal(missing.options[0].daily, 38.4);
 });
 
 test('Victoria / London Bridge to WCML/ECML fall back to a TfL Zone 1 cross-London trip', () => {
@@ -1564,7 +1565,8 @@ test('PDL: Guildford resolves to the Portsmouth Direct line via Woking', () => {
 
   const wokGld = evaluateJourney({ ...base, from: 'Woking', to: 'Guildford' });
   assert.equal(wokGld.route, 'PDL');
-  assert.equal(wokGld.winner.id, 'split'); // finish short on the Guildford–Waterloo ticket
+  assert.equal(wokGld.winner.id, 'direct'); // the Woking–Guildford return beats finishing short
+  assert.equal(wokGld.winner.daily, 7.5);
 
   const mismatch = evaluateJourney({ ...base, from: 'Basingstoke', to: 'Guildford' });
   assert.equal(mismatch.route, 'MISMATCH');
@@ -2499,7 +2501,7 @@ test('TICK-P02-02: calcWeeklyCurve applies BML thameslinkOnly seasons and forwar
   );
 });
 
-test('TICK-P02-02: MML/PDL short-starts emit NRCoT 16.1/16.2 without MKC wording; WCML MKC keeps KM/MK guidance', () => {
+test('TICK-P02-02: MML/BML short-starts emit NRCoT 16.1/16.2 without MKC wording; WCML MKC keeps KM/MK guidance', () => {
   const offPeakBase = {
     railcard: 'None',
     travelWindow: 'Weekday Off-Peak',
@@ -2534,17 +2536,15 @@ test('TICK-P02-02: MML/PDL short-starts emit NRCoT 16.1/16.2 without MKC wording
   assert.match(ltnStp.practicalNote, /PX/);
   assert.doesNotMatch(ltnStp.practicalNote, /MKC|KM\s*\/\s*MK/);
 
-  // PDL Finish Short: Woking -> Guildford via Guildford-London Waterloo (US)
-  const wokGld = evaluateJourney({ ...offPeakBase, from: 'Woking', to: 'Guildford' });
-  assert.equal(wokGld.winner.id, 'split');
-  const wokGldR162 = wokGld.rules.find((r) => r.code === 'NRCoT 16.2');
-  const wokGldR161 = wokGld.rules.find((r) => r.code === 'NRCoT 16.1');
-  assert.ok(wokGldR162);
-  assert.ok(wokGldR161);
-  assert.match(wokGldR162.body, /Guildford–London Waterloo/);
-  assert.match(wokGldR162.body, /US/);
-  assert.doesNotMatch(wokGldR162.body, /MKC|KM\s*\/\s*MK/);
-  assert.doesNotMatch(wokGld.practicalNote, /MKC|KM\s*\/\s*MK/);
+  // BML Finish Short: Brighton -> Three Bridges on the cheaper Brighton–Gatwick Airport ticket
+  const btnTbd = evaluateJourney({ ...offPeakBase, from: 'Brighton', to: 'Three Bridges', travelWindow: 'Weekday Peak' });
+  assert.equal(btnTbd.winner.id, 'split');
+  const btnTbdR162 = btnTbd.rules.find((r) => r.code === 'NRCoT 16.2');
+  assert.ok(btnTbdR162);
+  assert.ok(btnTbd.rules.find((r) => r.code === 'NRCoT 16.1'));
+  assert.match(btnTbdR162.body, /Brighton–Gatwick Airport/);
+  assert.doesNotMatch(btnTbdR162.body, /MKC|KM\s*\/\s*MK/);
+  assert.doesNotMatch(btnTbd.practicalNote, /MKC|KM\s*\/\s*MK/);
 
   // WCML MKC short-start continues to include MKC OPR / KM / MK guidance
   const hmlEus = evaluateJourney({
@@ -2914,4 +2914,44 @@ test('SEML / HS1: Not Valid on HS1 undercuts Plus High Speed, terminals are pric
   const hml = evaluateJourney({ ...base, from: 'London Charing Cross', to: 'Hemel Hempstead' });
   assert.equal(hml.fromStn.name, 'TfL Zone 1');
   assert.equal(normalizeStationId('NR:Charing Cross'), 'London Charing Cross');
+});
+
+test('Station-to-station fares: Kings Langley to Watford Junction prices the direct return, not the London cap', () => {
+  const res = evaluateJourney({ ...base, from: 'Kings Langley', to: 'Watford Junction' });
+  assert.equal(res.route, 'WCML');
+  assert.equal(res.winner.id, 'direct');
+  assert.equal(res.options[0].daily, 5.6);
+
+  const single = evaluateJourney({ ...base, from: 'Kings Langley', to: 'Watford Junction', journeyType: 'Single (One-Way)' });
+  assert.equal(single.options[0].daily, 2.8);
+});
+
+test('Station-to-station and through rows all carry a one-way price no dearer than the return', () => {
+  const added = FARES_DB.slice(589);
+  assert.equal(added.length, 1003);
+  for (const f of added) {
+    assert.ok(f.lowOrder >= 2, `Fare #${f.id} touches a London terminus`);
+    assert.ok(!f.includesTravelcard && f.operator !== 'PAYG');
+    assert.ok(f.singleFare > 0 && f.singleFare <= f.baseAdultFare, `Bad single on fare #${f.id}`);
+  }
+});
+
+test('XR: Elizabeth line through fares match on exact pairs and stop at the Elizabeth line ends', () => {
+  const res = evaluateJourney({ ...base, from: 'Reading', to: 'Shenfield' });
+  assert.equal(res.route, 'XR');
+  assert.equal(res.options[0].daily, 40.4);
+  assert.equal(res.options[1].daily, null);
+  assert.equal(res.options[2].daily, null);
+  assert.deepEqual(
+    res.corridor.stations.map((s) => s.crs),
+    ['RDG', 'TWY', 'MAI', 'SLO', 'HAY', 'EAL', 'PAD', 'LST', 'RMF', 'SNF']
+  );
+
+  const reverse = evaluateJourney({ ...base, from: 'Romford', to: 'Slough' });
+  assert.equal(reverse.route, 'XR');
+  assert.equal(reverse.options[0].daily, 19.5);
+  assert.deepEqual(reverse.corridor.stations.map((s) => s.crs), ['RMF', 'LST', 'PAD', 'EAL', 'HAY', 'SLO']);
+
+  // Didcot is not on the Elizabeth line
+  assert.equal(evaluateJourney({ ...base, from: 'Didcot Parkway', to: 'Shenfield' }).route, 'MISMATCH');
 });

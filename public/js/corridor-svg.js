@@ -24,8 +24,8 @@ export function renderCorridor(result) {
         : `TfL Zones (${fromStn.crs} to ${toStn.crs})`;
   } else {
     titleEl.textContent =
-      corridor.route === 'TL'
-        ? `Thameslink through route (${fromStn.crs} to ${toStn.crs})`
+      ROUTE_META[corridor.route]?.through
+        ? `${ROUTE_META[corridor.route].label} through route (${fromStn.crs} to ${toStn.crs})`
         : `${ROUTE_META[corridor.route]?.label || corridor.route} corridor (${fromStn.crs} to ${toStn.crs})`;
   }
 
