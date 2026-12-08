@@ -27,7 +27,7 @@
   <link rel="preload" href="./fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./styles/app.css?v=24">
   <link rel="stylesheet" href="./styles/br.css?v=24">
-  <link rel="stylesheet" href="./styles/planner.css?v=5">
+  <link rel="stylesheet" href="./styles/planner.css?v=6">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -472,25 +472,16 @@
           <div>
             <p class="eyebrow">Live &amp; timetable departures</p>
             <h1>Next train &amp; termini</h1>
-            <p class="sub">Pick where you are going to, then choose multiple London origins to compare quickest arrival vs cheapest valid walk-up ticket.</p>
+            <p class="sub">Use <strong>Going to</strong> to compare the quickest arrival and cheapest valid walk-up ticket to one station from several London origins. Use <strong>Next fastest from</strong> to see the first train to every stop from the stations you pick.</p>
           </div>
         </div>
 
-        <section class="panel planner-panel" id="planner-termini-panel" aria-label="Multi-terminus departure planner">
-          <header>
-            <div>
-              <h2>Going to &amp; departures across termini</h2>
-              <p class="meta">Destinations grouped by line and London terminus: WCML, ECML/Great Northern, MML/Thameslink, Brighton Main Line, South Western, GWML/GEML/Elizabeth line and London Overground. Expand any train to see where it has called and where it calls next.</p>
-            </div>
-            <span class="pill neutral" id="planner-status-badge">Ready</span>
-          </header>
-
-          <div class="planner-controls">
-            <div class="field planner-field-corridor">
-              <label for="planner-destination">Going to</label>
-              <select id="planner-destination" class="input"></select>
-            </div>
-
+        <div class="panel planner-tabbar">
+          <div class="planner-tabs" role="tablist" aria-label="Planner boards">
+            <button type="button" role="tab" class="planner-tab" id="planner-tab-going" data-planner-tab="going" aria-controls="planner-termini-panel" aria-selected="true">Going to</button>
+            <button type="button" role="tab" class="planner-tab" id="planner-tab-nf" data-planner-tab="nf" aria-controls="planner-next-fastest-panel" aria-selected="false" tabindex="-1">Next fastest from</button>
+          </div>
+          <div class="planner-controls planner-shared-controls">
             <div class="field">
               <label id="planner-mode-label">Departure source</label>
               <div class="segmented" id="planner-mode-toggle" role="group" aria-labelledby="planner-mode-label">
@@ -512,14 +503,31 @@
               </div>
             </div>
 
+            <div class="planner-refresh-wrap">
+              <button type="button" class="btn primary" id="planner-refresh-btn">Refresh</button>
+            </div>
+          </div>
+        </div>
+
+        <section class="panel planner-panel" id="planner-termini-panel" role="tabpanel" aria-labelledby="planner-tab-going">
+          <header>
+            <div>
+              <h2>Departures across termini</h2>
+              <p class="meta">Destinations grouped by line and London terminus: WCML, ECML/Great Northern, MML/Thameslink, Brighton Main Line, South Western, GWML/GEML/Elizabeth line and London Overground. Expand any train to see where it has called and where it calls next.</p>
+            </div>
+            <span class="pill neutral" id="planner-status-badge">Ready</span>
+          </header>
+
+          <div class="planner-controls">
+            <div class="field planner-field-corridor">
+              <label for="planner-destination">Going to</label>
+              <select id="planner-destination" class="input"></select>
+            </div>
+
             <div class="field planner-field-split">
               <label for="planner-split-crs">Split stop (optional)</label>
               <input type="text" id="planner-split-crs" class="input planner-crs-input" maxlength="3" placeholder="e.g. FPK" autocomplete="off">
               <span class="hint" id="planner-split-hint"></span>
-            </div>
-
-            <div class="planner-refresh-wrap">
-              <button type="button" class="btn primary" id="planner-refresh-btn">Refresh</button>
             </div>
           </div>
 
@@ -562,11 +570,11 @@
           <footer class="planner-meta-footer" id="planner-meta-footer"></footer>
         </section>
 
-        <section class="panel planner-panel nf-panel" id="planner-next-fastest-panel" aria-label="Next fastest train board">
+        <section class="panel planner-panel nf-panel" id="planner-next-fastest-panel" role="tabpanel" aria-labelledby="planner-tab-nf" hidden>
           <header>
             <div>
-              <h2>Next fastest to</h2>
-              <p class="meta">Every station the trains call at, with the train that gets you there first. Add several termini to compare them, or pick a station along the line to see both directions. Uses the departure source, time and day above.</p>
+              <h2>Fastest train to every stop</h2>
+              <p class="meta">Every station the trains call at, with the train that gets you there first. Add several termini to compare them, or pick a station along the line to see both directions. The departure source, time and day are set above the tabs.</p>
             </div>
             <span class="pill neutral" id="nf-status-badge">Ready</span>
           </header>

@@ -1160,3 +1160,62 @@
 .pathfinder-route-card.is-both {
   border-color: var(--notice-pos-border);
 }
+
+/* ---- Tabs: "Going to" | "Next fastest from" share one control bar ---- */
+.planner-tabbar {
+  padding-top: 0;
+}
+
+.planner-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 calc(var(--card-pad) * -1) 14px;
+  padding: 0 var(--card-pad);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.planner-tab {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  padding: 14px 14px 11px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.planner-tab:hover {
+  color: var(--ink);
+}
+
+.planner-tab[aria-selected="true"] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.planner-tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+  border-radius: 6px 6px 0 0;
+}
+
+.planner-shared-controls {
+  margin-bottom: 0;
+}
+
+.nf-panel {
+  margin-top: 0;
+}
+
+@media (max-width: 640px) {
+  .planner-tab {
+    flex: 1 1 0;
+    padding-inline: 8px;
+  }
+}

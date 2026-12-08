@@ -36,7 +36,7 @@ import {
   renderAnomalies,
   bindSecondaryEvents,
 } from './view-secondary.js';
-import { initPlannerView, renderPlannerView, applyPlannerParams } from './view-planner.js?v=4';
+import { initPlannerView, renderPlannerView, applyPlannerParams } from './view-planner.js?v=5';
 import { initCrossLondonView, renderCrossLondonView, applyCrossLondonParams } from './view-cross-london.js?v=2';
 
 // ---------- Application State ----------
