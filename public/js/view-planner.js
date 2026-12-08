@@ -22,6 +22,7 @@ import { RDM_STATIONS, getRdmStationInfo, RDM_STATIONS_META } from './rdm-statio
 import { STATIONS } from './data.js';
 import { stationNameFor, allPatternStations } from './line-patterns.js';
 import { routeDiagram, renderRouteRow } from './planner-route.js';
+import { createNfDashboard } from './nf-dashboard.js';
 
 const MAX_ORIGINS = 6;
 const GROUP_ORDER = PLANNER_LINE_GROUPS;
@@ -83,6 +84,7 @@ function setPlannerTab(tab, { focus = false } = {}) {
     /* storage blocked: tab choice just won't persist */
   }
   applyTabUi();
+  if (next !== 'nf') leaveNextFastestModes();
   if (focus) byId(next === 'nf' ? 'planner-tab-nf' : 'planner-tab-going')?.focus();
   if (!changed || !plannerState.initialized) return;
   // Only the visible board fetches; catch up the one that was skipped while hidden.
@@ -129,7 +131,91 @@ const nfState = {
   fetchSeq: 0,
   lastResult: null,
   stale: true, // nothing rendered yet
+  lastOkMs: 0, // last successful live fetch (drives the dashboard's freshness light)
+  dashboard: null, // lazily created full-screen board controller
+  pendingBoard: false, // ?board=1 deep link waiting for the first render
 };
+
+// ==================== Expanded view & full-screen dashboard (TICK-P08-01) ====================
+function dashboardState() {
+  const last = nfState.lastResult;
+  return {
+    rows: last?.result?.rows || [],
+    origins: nfState.origins.map((c) => nfStationName(c)),
+    mode: plannerState.mode,
+    departTime: plannerState.departTime,
+    isLive: Boolean(last?.isLive),
+    lastOkMs: nfState.lastOkMs,
+  };
+}
+
+function setDashboardSource({ mode, time } = {}) {
+  if (mode === 'live' || mode === 'scheduled') plannerState.mode = mode;
+  if (/^\d{2}:\d{2}$/.test(time || '')) plannerState.departTime = time;
+  syncControlsFromState();
+  renderMultiTerminusPanel();
+  renderNextFastestPanel();
+}
+
+function ensureDashboard() {
+  if (nfState.dashboard) return nfState.dashboard;
+  const root = byId('nf-dashboard');
+  if (!root) return null;
+  nfState.dashboard = createNfDashboard({ root, getState: dashboardState, onSource: setDashboardSource });
+  return nfState.dashboard;
+}
+
+function refreshDashboard() {
+  if (nfState.dashboard?.isOpen()) nfState.dashboard.update();
+}
+
+function openDashboard(opts) {
+  if (plannerState.tab !== 'nf') setPlannerTab('nf');
+  ensureDashboard()?.open(opts);
+}
+
+function openPendingBoard() {
+  if (!nfState.pendingBoard) return;
+  nfState.pendingBoard = false;
+  openDashboard({ fullscreen: false });
+}
+
+function setExpanded(on) {
+  const next = Boolean(on);
+  document.body.classList.toggle('nf-expanded', next);
+  const btn = byId('nf-expand-btn');
+  if (btn) btn.setAttribute('aria-pressed', String(next));
+  const label = byId('nf-expand-label');
+  if (label) label.textContent = next ? 'Restore' : 'Expand';
+}
+
+function leaveNextFastestModes() {
+  setExpanded(false);
+  nfState.dashboard?.close();
+}
+
+function bindDashboardEvents() {
+  byId('nf-expand-btn')?.addEventListener('click', () => setExpanded(!document.body.classList.contains('nf-expanded')));
+  byId('nf-dashboard-btn')?.addEventListener('click', () => openDashboard({ fullscreen: true }));
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const view = byId('view-planner');
+    if (!view || view.hidden) return;
+    if (e.key === 'Escape' && !nfState.dashboard?.isOpen() && document.body.classList.contains('nf-expanded')) {
+      setExpanded(false);
+      return;
+    }
+    const tag = String(e.target?.tagName || '').toLowerCase();
+    if ((e.key === 'f' || e.key === 'F') && plannerState.tab === 'nf' && !nfState.dashboard?.isOpen()
+      && !['input', 'select', 'textarea'].includes(tag) && !e.target?.isContentEditable) {
+      e.preventDefault();
+      openDashboard({ fullscreen: true });
+    }
+  });
+  window.addEventListener('hashchange', () => {
+    if (!/^#planner/.test(window.location.hash)) leaveNextFastestModes();
+  });
+}
 
 const byId = (id) => document.getElementById(id);
 
@@ -912,8 +998,22 @@ export function applyPlannerParams(rawParams) {
     plannerState.destination = toCrs;
     resetOriginsForDestination(toCrs);
   }
+  const boardParam = String(get('board') || '').trim().toLowerCase();
+  const wantsBoard = boardParam === '1' || boardParam === 'true';
+  const wantsNf = wantsBoard || normaliseTab(get('tab')) === 'nf';
   const originsRaw = String(get('origins') || '').trim();
-  if (originsRaw) {
+  if (originsRaw && wantsNf) {
+    // The Next fastest board takes its own boarding stations (up to NF_MAX_ORIGINS).
+    const parsedNf = originsRaw
+      .split(',')
+      .map((s) => s.trim().toUpperCase())
+      .filter((c) => /^[A-Z]{3}$/.test(c))
+      .slice(0, NF_MAX_ORIGINS);
+    if (parsedNf.length > 0) {
+      nfState.origins = [...new Set(parsedNf)];
+      nfState.expanded.clear();
+    }
+  } else if (originsRaw) {
     const parsed = originsRaw
       .split(',')
       .map((s) => s.trim().toUpperCase())
@@ -932,14 +1032,17 @@ export function applyPlannerParams(rawParams) {
   const day = String(get('dayType') || get('day') || '').trim().toLowerCase();
   if (day === 'weekday' || day === 'weekend') plannerState.dayType = day;
   // A shared "Going to" link (?to=) opens that tab unless the link names one.
-  const tab = normaliseTab(get('tab')) || (toCrs ? 'going' : '');
+  const tab = wantsBoard ? 'nf' : normaliseTab(get('tab')) || (toCrs ? 'going' : '');
   if (tab) plannerState.tab = tab;
+  // ?board=1 opens the live dashboard overlay (browsers need a tap before full screen).
+  if (wantsBoard) nfState.pendingBoard = true;
 
   if (plannerState.initialized) {
     syncControlsFromState();
     applyTabUi();
     renderMultiTerminusPanel();
     renderNextFastestPanel();
+    openPendingBoard();
   }
 }
 
@@ -957,7 +1060,7 @@ export function initPlannerView() {
 export function renderPlannerView() {
   initPlannerView();
   syncControlsFromState();
-  return Promise.all([renderMultiTerminusPanel(), renderNextFastestPanel()]);
+  return Promise.all([renderMultiTerminusPanel(), renderNextFastestPanel()]).then(openPendingBoard);
 }
 
 
@@ -1074,6 +1177,7 @@ async function renderNextFastestPanel({ quiet = false } = {}) {
     if (seq !== nfState.fetchSeq) return;
     if (live.ok && live.boards?.length) {
       liveBoards = live.boards;
+      nfState.lastOkMs = Date.now();
       result = buildLiveNextFastest(liveBoards);
       isLive = true;
       note = `Live Darwin departures (next 20 trains per station), updated ${currentLocalHHMM()} and refreshed every minute.`;
@@ -1097,9 +1201,11 @@ async function renderNextFastestPanel({ quiet = false } = {}) {
     foot.textContent = `${note} ${result.rows.length} destinations. Earliest arrival wins; on a tie, the later departure. Tap a row for its calling points.`;
   }
   renderNextFastestBoardHtml(result, { isLive });
+  refreshDashboard();
 }
 
 function bindNextFastestEvents() {
+  bindDashboardEvents();
   const presetsEl = byId('nf-presets');
   if (presetsEl) {
     presetsEl.addEventListener('click', (e) => {

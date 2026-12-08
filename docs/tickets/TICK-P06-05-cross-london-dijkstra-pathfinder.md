@@ -22,7 +22,7 @@ Build a compact, zero-dependency London multi-modal transit graph (`public/js/lo
 - **Input Prerequisites (Must be fulfilled before start):**
   - None (unblocked at `T = 0` for Milestone M6)
 - **Blocks (Downstream tickets waiting on this):**
-  - None (delivers Milestone M6 cross-London pathfinding capability)
+  - `TICK-P06-06` (panel tidy; M6 capability itself is delivered)
 - **Concurrency Compatibility:**
   - Can run concurrently with: `TICK-P06-01`, `TICK-P06-02`, `TICK-P06-03`, `TICK-P06-04`
   - Cannot run concurrently with: tickets editing `public/js/london-graph.js` or `public/js/pathfinder.js`

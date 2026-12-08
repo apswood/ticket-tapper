@@ -23,7 +23,8 @@ Commuters travelling from central London often have multiple viable London termi
 - **Input Prerequisites (Must be fulfilled before start):**
   - `TICK-P06-02`, `TICK-P06-03`
 - **Blocks (Downstream tickets waiting on this):**
-  - None (delivers Milestone M6 live multi-terminus planner capability)
+  - `TICK-P08-01` (Next fastest expanded view & live dashboard; M6 capability itself is delivered)
+  - `TICK-P08-02` (calculator planner link follows To; crossover hint names the station)
 - **Concurrency Compatibility:**
   - Can run concurrently with: `TICK-P06-05`
   - Cannot run concurrently with: tickets editing `public/js/journey-planner.js`
