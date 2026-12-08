@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findCrossLondonRoutes, priceCrossLondonPath } from '../public/js/pathfinder.js';
+import { findCrossLondonRoutes, priceCrossLondonPath, isChangeOfTrain } from '../public/js/pathfinder.js';
 import { OSI_META, OSI_RULES, findOsiBetween, findSameNlcOsis } from '../public/js/osi-data.js';
 
 test('Putney (PUT) -> Euston (EUS): Fastest cuts through Zone 1, Cheapest avoids Zone 1 via Overground & saves money', () => {
@@ -24,7 +24,24 @@ test('Richmond (RMD) -> Stratford (SRA): Mildmay Overground orbital avoids Zone 
   assert.equal(res.ok, true);
   assert.equal(res.cheapest.avoidsZone1, true);
   assert.ok(res.cheapest.fareGbp <= 2.90);
-  assert.ok(res.cheapest.pinkCardReaderStations.includes('Willesden Junction') || res.cheapest.pinkCardReaderStations.includes('Highbury & Islington'));
+  // One Mildmay train end to end: no change of train, so no pink reader tap is needed
+  assert.deepEqual(res.cheapest.pinkCardReaderStations, []);
+});
+
+test('Pink Card Reader taps are only asked for where you change trains, not at stations the train runs through', () => {
+  // Putney -> Hammersmith: District through West Brompton to Earl's Court, no change at West Brompton
+  const put = findCrossLondonRoutes('PUT', 'HMD', { window: 'offpeak', railcard: 'None' });
+  assert.equal(put.ok, true);
+  assert.ok(!put.cheapest.pinkCardReaderStations.includes('West Brompton'));
+  assert.ok(!put.fastest.pinkCardReaderStations.includes('West Brompton'));
+
+  // Putney -> Euston (cheapest): change District -> Mildmay at West Brompton only;
+  // the Overground then runs through Kensington (Olympia) and Willesden Junction.
+  const eus = findCrossLondonRoutes('PUT', 'EUS', { window: 'offpeak', railcard: 'None' });
+  assert.deepEqual(eus.cheapest.pinkCardReaderStations, ['West Brompton']);
+
+  assert.equal(isChangeOfTrain({ mode: 'LU', line: 'District line' }, { mode: 'LU', line: 'District / Piccadilly line' }), false);
+  assert.equal(isChangeOfTrain({ mode: 'LU', line: 'District line' }, { mode: 'LO', line: 'Mildmay line (Overground)' }), true);
 });
 
 test('Wimbledon (WIM) -> Highbury & Islington (HHY): compares Zone 1 vs orbital Overground', () => {

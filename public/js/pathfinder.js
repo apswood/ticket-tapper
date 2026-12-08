@@ -139,6 +139,30 @@ function findModeTransferOsi(nodeId, prevMode, nextMode) {
   return null;
 }
 
+function lineTokens(line) {
+  return String(line || '')
+    .toLowerCase()
+    .replace(/\(.*?\)/g, '')
+    .replace(/\bline\b/g, '')
+    .split('/')
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
+/**
+ * True when two consecutive edges are different trains: a change of mode, or of
+ * line where the line labels share no line name ("District line" and
+ * "District / Piccadilly line" are the same District train).
+ */
+export function isChangeOfTrain(a, b) {
+  if (!a || !b) return false;
+  if (a.mode !== b.mode) return true;
+  if (a.line === b.line) return false;
+  const ta = lineTokens(a.line);
+  const tb = new Set(lineTokens(b.line));
+  return !ta.some((t) => tb.has(t));
+}
+
 function extractRouteSummary(pathEdges, fromId, toId, { window, railcard }) {
   let totalMins = 0;
   for (let i = 0; i < pathEdges.length; i++) {
@@ -151,13 +175,21 @@ function extractRouteSummary(pathEdges, fromId, toId, { window, railcard }) {
 
   const { paidNodes, usedNR, usedTfL, enteredZone1 } = summarizeZoneUsage(pathEdges);
 
-  // Identify Pink Card Reader interchanges (intermediate stations where route avoids Zone 1)
+  // Identify Pink Card Reader taps: only at stations where the passenger actually
+  // changes trains on a Zone 1-avoiding route. A train that merely runs through a
+  // pink-reader station (e.g. the District through West Brompton to Earl's Court)
+  // needs no tap there.
   const pinkReaders = [];
   if (!enteredZone1) {
     for (let i = 0; i < pathEdges.length - 1; i++) {
       const mid = pathEdges[i].to;
       const node = LONDON_NODES[mid];
-      if (node?.pinkReader && pathEdges[i].mode !== 'WALK' && pathEdges[i + 1].mode !== 'WALK') {
+      if (
+        node?.pinkReader &&
+        pathEdges[i].mode !== 'WALK' &&
+        pathEdges[i + 1].mode !== 'WALK' &&
+        isChangeOfTrain(pathEdges[i], pathEdges[i + 1])
+      ) {
         if (!pinkReaders.includes(node.name)) pinkReaders.push(node.name);
       }
     }
