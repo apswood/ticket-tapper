@@ -222,4 +222,4 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 7.1 — National Split-Ticket & Short-Start Anomaly Miner
 
-- [ ] **Stream B (`P3`):** `TICK-P07-01` (Build-time Fares + Timetable/CIF + Routeing Guide miner for short-starts with Break of Journey checks, NR-to-NR splits at real calling points, TOC-only vs Any Permitted gaps, and a super-split optimiser)
+- [x] **Stream B (`P3`):** `TICK-P07-01` (Build-time Fares + Timetable/CIF + Routeing Guide miner for short-starts with Break of Journey checks, NR-to-NR splits at real calling points, TOC-only vs Any Permitted gaps, and a super-split optimiser)

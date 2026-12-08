@@ -1442,6 +1442,51 @@ select.input {
 .anomaly-journey { font-weight: 600; }
 .anomalies-table .pill { margin-top: 6px; }
 .anomaly-also { margin-top: 4px; font-size: 12px; color: var(--muted); }
+
+/* Mined anomalies: a table on wide screens, one stacked block per journey on phones */
+.mined-journey { min-width: 190px; }
+.mined-option { min-width: 250px; }
+.mined-label { display: none; }
+.mined-legs { margin: 6px 0 0; padding: 0; list-style: none; }
+.mined-legs li + li { margin-top: 6px; }
+.mined-leg { display: flex; justify-content: space-between; gap: 12px; }
+.mined-leg .num { flex: none; }
+.mined-note { margin: 8px 0 0; font-size: var(--fs-small); color: var(--ink); }
+.mined-rules { margin-top: 8px; font-size: var(--fs-small); color: var(--muted); }
+.mined-rules summary { width: fit-content; padding: 4px 0; color: var(--accent); font-weight: 600; cursor: pointer; }
+.mined-rules ul { margin: 4px 0 0; padding-left: 18px; }
+.mined-footnote { margin: 0; max-width: 90ch; font-size: var(--fs-small); line-height: 1.6; color: var(--muted); }
+.mined-footnote strong { color: var(--ink); font-weight: 600; }
+
+@media (pointer: coarse) {
+  .mined-rules summary { padding: 12px 0; }
+}
+
+@media (max-width: 768px) {
+  .mined-wrap { overflow-x: visible; padding: 0 var(--card-pad); background: none; }
+  .mined-table, .mined-table tbody { display: block; }
+  .mined-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .mined-table tbody tr {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .mined-table tbody tr:last-child { border-bottom: 0; }
+  .mined-table tbody td { grid-column: 2; min-width: 0; padding: 0; border: 0; text-align: left; white-space: normal; }
+  .mined-table tbody td.mined-rank { grid-column: 1; }
+  .mined-table tbody tr.mined-message { display: block; padding: 0; }
+  .mined-table tbody tr.mined-message td { display: block; }
+  .mined-label { display: block; font-size: var(--fs-small); font-weight: 600; color: var(--muted); }
+}
+
 /* Disclaimer & data licences view */
 #view-disclaimer .disclaimer-section > header {
   margin-bottom: 10px;
