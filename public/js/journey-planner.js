@@ -9,7 +9,7 @@
  */
 import { PLANNER_FARES } from './planner-fares.js';
 import { getRdmStationInfo, RDM_STATIONS, RDM_STATIONS_META } from './rdm-stations.js';
-import { TFL_PAYG_ZONAL_FARES } from './data.js';
+import { STATIONS, TFL_PAYG_ZONAL_FARES } from './data.js';
 import {
   findPatternsBetween,
   orientedPatternsFrom,
@@ -417,13 +417,18 @@ export function buildScheduledBoards(destinationCrs, { origins, departTime = '09
   const destUpper = String(destinationCrs || '').trim().toUpperCase();
   const preset = MULTI_TERMINUS_GROUPS[destUpper] || null;
   const destInfo = getRdmStationInfo(destUpper);
-  if (!preset && !destInfo) return [];
+  if (!preset && !destInfo && !/^[A-Z]{3}$/.test(destUpper)) return [];
   const startMin = parseHHMM(departTime) ?? 540;
   const targetOrigins = origins?.length
     ? origins.map((c) => c.toUpperCase())
     : preset?.defaultOrigins || preset?.origins || ['KGX', 'STP'];
 
-  const destLabel = preset?.label || destInfo?.name || stationNameFor(destUpper);
+  const patName = stationNameFor(destUpper);
+  const destLabel =
+    preset?.label ||
+    destInfo?.name ||
+    (patName !== destUpper ? patName : STATIONS.find((s) => s.crs === destUpper)?.name) ||
+    destUpper;
   const generatedAt = new Date().toISOString();
   const endMin = startMin + horizonMinutes;
 
