@@ -6,6 +6,8 @@ const isDist = process.argv.includes('--dist');
 const targetName = isDist ? 'dist' : 'public';
 const targetDir = path.join(root, targetName);
 
+const CF_BEACON_SRC = 'https://static.cloudflareinsights.com/beacon.min.js';
+
 const failures = [];
 const fail = (msg) => failures.push(msg);
 
@@ -65,10 +67,13 @@ for (const file of files) {
   }
 
   if (ext === '.html') {
-    const thirdPartyScript = /<script[^>]+src\s*=\s*["']?https?:\/\//i;
     const thirdPartyCss = /<link[^>]+rel\s*=\s*["']?stylesheet["']?[^>]*href\s*=\s*["']?https?:\/\//i;
     const thirdPartyCssAlt = /<link[^>]+href\s*=\s*["']?https?:\/\/[^>]*rel\s*=\s*["']?stylesheet/i;
-    if (thirdPartyScript.test(text)) fail(`Third-party script in ${rel}`);
+    // Every script src, one-line safe (minified HTML): only the Cloudflare beacon may be third-party.
+    const scriptSrcs = [...text.matchAll(/<script\b[^>]*?\bsrc\s*=\s*["']?([^"'\s>]+)/gi)].map((m) => m[1]);
+    for (const src of scriptSrcs) {
+      if (/^(?:https?:)?\/\//i.test(src) && src !== CF_BEACON_SRC) fail(`Third-party script ${src} in ${rel}`);
+    }
     if (thirdPartyCss.test(text) || thirdPartyCssAlt.test(text)) fail(`Third-party stylesheet in ${rel}`);
 
     // Validate local <script src> and <link href> resolve to existing files on disk
@@ -107,6 +112,21 @@ for (const file of files) {
         }
       }
     }
+  }
+}
+
+// 2b. Web Analytics beacon: public/ holds a build placeholder, dist/ must hold the real beacon
+for (const page of ['index.html', '404.html']) {
+  const pagePath = path.join(targetDir, page);
+  if (!fs.existsSync(pagePath)) continue;
+  const pageText = fs.readFileSync(pagePath, 'utf8');
+  if (isDist) {
+    const beaconSrcs = [...pageText.matchAll(/<script\b[^>]*?\bsrc\s*=\s*["']?([^"'\s>]+)/gi)].map((m) => m[1]);
+    if (!beaconSrcs.includes(CF_BEACON_SRC) || !/data-cf-beacon=/.test(pageText)) {
+      fail(`Cloudflare Web Analytics beacon missing from ${targetName}/${page}`);
+    }
+  } else if (!pageText.includes('<!-- cf-web-analytics -->')) {
+    fail(`Missing <!-- cf-web-analytics --> build placeholder in ${targetName}/${page}`);
   }
 }
 
