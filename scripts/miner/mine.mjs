@@ -158,6 +158,7 @@ export function mineAnomalies(ctx) {
   const anchor = new Set(app.keys());
   const found = { shortStarts: new Map(), splits: new Map(), operatorGaps: new Map(), superSplits: new Map() };
   const pairs = new Set();
+  const index = new Map(); // "OOO-DDD|window|type" -> cheapest through ticket and cheapest split on any train checked
   const unknownBoj = new Map();
   const runs = new Map(); // "A|B" -> operators running A to B direct
 
@@ -202,10 +203,13 @@ export function mineAnomalies(ctx) {
   // Tapping in is the obvious alternative, so a row must beat it too, and its saving is measured from whichever is cheaper.
   // Where contactless works but its price is unknown we cannot claim a saving at all.
   const paygCache = new Map();
+  const paygPriceFor = (input) => {
+    const k = JSON.stringify(input);
+    if (!paygCache.has(k)) paygCache.set(k, paygPrice(input));
+    return paygCache.get(k);
+  };
   const againstPayg = (row) => {
-    const k = JSON.stringify(row.input);
-    if (!paygCache.has(k)) paygCache.set(k, paygPrice(row.input));
-    const payg = paygCache.get(k);
+    const payg = paygPriceFor(row.input);
     if (payg === undefined) return null;
     const best = Math.round(row.best.price * 100);
     const direct = Math.round(row.direct.price * 100);
@@ -217,6 +221,14 @@ export function mineAnomalies(ctx) {
       saving: pounds(payg - best),
       pct: Math.round(((payg - best) / payg) * 10000) / 100,
     };
+  };
+  // For the calculator: every split, including ones where the contactless price is unknown (the page says to compare)
+  const indexSplit = (key, row) => {
+    const payg = paygPriceFor(row.input);
+    const pence = Math.round(row.best.price * 100);
+    if (payg != null && payg - pence < MIN_SAVING) return;
+    const entry = index.get(key);
+    if (!entry.split || pence < entry.split.pence) entry.split = { pence, row, checkPayg: payg === undefined };
   };
   const keep = (bucket, key, found0) => {
     // An operator gap compares two tickets, so contactless only rules it out; it never becomes the dearer side
@@ -328,10 +340,14 @@ export function mineAnomalies(ctx) {
             }
 
             // 2. Splits at stations both trains call at
+            const indexKey = `${o.crs}-${d.crs}|${win.id}|${journeyType}`;
+            if (!(index.get(indexKey)?.through <= direct.pence)) {
+              index.set(indexKey, { ...index.get(indexKey), through: direct.pence, throughTicket: ticketText(direct.fares) });
+            }
             const split = bestSplit(pricer, out, back, i, j, journeyType);
             if (split && direct.pence - split.pence >= MIN_SAVING) {
               const at = split.legs.slice(0, -1).map((l) => nameOf(out.calls[l.j].crs));
-              keep('splits', key(''), base(
+              const row = base(
                 d.name, direct.pence, ticketText(direct.fares),
                 split.legs.map((l) => railLeg(nameOf(out.calls[l.i].crs), nameOf(out.calls[l.j].crs), l)),
                 [
@@ -339,7 +355,9 @@ export function mineAnomalies(ctx) {
                   'Carry every ticket and check each one is valid on your train.',
                 ],
                 split.pence
-              ));
+              );
+              keep('splits', key(''), row);
+              indexSplit(indexKey, row);
             }
 
             // 3. Operator-only ticket against the cheapest ticket any operator accepts
@@ -454,6 +472,9 @@ export function mineAnomalies(ctx) {
     pairs: pairs.size,
     unknownBoj: Object.fromEntries([...unknownBoj].sort((a, b) => byText(a[0], b[0]))),
     ...Object.fromEntries(Object.entries(ranked).map(([k, v]) => [k, v.rows])),
+    splitIndex: [...index.entries()]
+      .filter(([, e]) => e.split && e.through - e.split.pence >= MIN_SAVING)
+      .sort((a, b) => byText(a[0], b[0])),
     all: Object.fromEntries(Object.entries(found).map(([k, m]) => [k, [...m.values()]])),
   };
 }

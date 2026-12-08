@@ -1391,6 +1391,21 @@ select.input {
   .mined-label { display: block; font-size: var(--fs-small); font-weight: 600; color: var(--muted); }
 }
 
+/* Split tickets card in the calculator */
+.rail-split {
+  padding: 16px var(--card-pad);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--positive);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.rail-split-head h2 { margin: 0; font-size: 1.15rem; }
+.rail-split-head p { margin: 6px 0 0; }
+.rail-split .mined-legs { margin-top: 12px; max-width: 60ch; }
+.rail-split-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.rail-split-note p { flex: 1 1 280px; margin: 0; }
+.rail-split-foot { margin: 8px 0 0; max-width: 90ch; font-size: var(--fs-small); color: var(--muted); }
+
 /* Disclaimer & data licences view */
 #view-disclaimer .disclaimer-section > header {
   margin-bottom: 10px;
