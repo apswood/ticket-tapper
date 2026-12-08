@@ -30,6 +30,7 @@ import { LONDON_NODES } from './london-graph.js';
 import { RDM_STATIONS } from './rdm-stations.js';
 import { findSameNlcOsis, findOsiBetween } from './osi-data.js';
 import { renderCorridor } from './corridor-svg.js';
+import { renderSeasonCallout } from './season-callout.js';
 export { renderCorridor };
 
 export const isTflZone = (v) =>
@@ -549,44 +550,7 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
     })
     .join('');
 
-  const seasonEl = $('season-callout');
-  if (seasonEl) {
-    const sc = res.seasonComparison;
-    if (sc) {
-      seasonEl.hidden = false;
-      const badgeHtml = sc.cheaperThanDaily
-        ? `<span class="pill pos">Saves ${formatGBP(sc.savingVsCheapestDaily)} vs daily</span>`
-        : `<span class="pill">Daily tickets cheaper</span>`;
-      const sevenCheaper = sc.cheaperThanDaily && sc.bestSeason?.type === 'sevenDay';
-      const flexiCheaper = sc.cheaperThanDaily && sc.bestSeason?.type === 'flexi';
-      const zoneAddonText =
-        sc.includesLondonZones && sc.londonAddonWeekly > 0
-          ? ` Includes ${formatGBP(sc.londonAddonWeekly)} London Zones add-on.`
-          : '';
-      seasonEl.innerHTML = `
-        <div class="season-callout-head">
-          <div class="season-callout-title"><span class="pill accent">Season option</span> Season &amp; Flexi Season (${escapeHtml(sc.crs)} · ${escapeHtml(sc.operator)})</div>
-          ${badgeHtml}
-        </div>
-        <div class="season-callout-grid">
-          <div class="season-option${sevenCheaper ? ' is-cheaper' : ''}">
-            <div class="season-option-label">${escapeHtml(sc.sevenDay.label)}</div>
-            <div class="season-option-price num">${formatGBP(sc.sevenDay.weekly)} <small>/ wk</small></div>
-            <div class="season-option-meta num">${formatGBP(sc.sevenDay.dailyEquiv)}/day over ${res.days}d</div>
-          </div>
-          <div class="season-option${flexiCheaper ? ' is-cheaper' : ''}">
-            <div class="season-option-label">${escapeHtml(sc.flexi.label)}</div>
-            <div class="season-option-price num">${formatGBP(sc.flexi.weeklyEquiv)} <small>/ ${res.days}d</small></div>
-            <div class="season-option-meta num">${formatGBP(sc.flexi.perDay)}/day · ${formatGBP(sc.flexi.bundle8)} for 8 days</div>
-          </div>
-        </div>
-        <p class="season-callout-note">${escapeHtml(sc.notes)}${escapeHtml(zoneAddonText)}</p>
-      `;
-    } else {
-      seasonEl.hidden = true;
-      seasonEl.innerHTML = '';
-    }
-  }
+  renderSeasonCallout($('season-callout'), res);
 
   const rcBreakEl = $('railcard-breakeven');
   if (rcBreakEl) {

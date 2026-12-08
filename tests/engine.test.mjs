@@ -19,6 +19,7 @@ import {
 } from '../public/js/data.js';
 import {
   floorTo5p,
+  round2,
   calcEffectiveFare,
   calcLondonAddon,
   evaluateJourney,
@@ -27,6 +28,7 @@ import {
   cheapestTflZonePair,
   tflZonalFare,
 } from '../public/js/engine.js';
+import { renderSeasonCallout } from '../public/js/season-callout.js';
 import {
   ensureTflZonesLoaded,
   isTflZonesLoaded,
@@ -74,7 +76,7 @@ test('Lazy TfL lookup: safe before ensureTflZonesLoaded() and loads 659 stations
 
 test('Dataset integrity: FARES_META, exact counts, and valid station references', () => {
   assert.equal(STATIONS.length, 73);
-  assert.equal(FARES_DB.length, 393);
+  assert.equal(FARES_DB.length, 424);
   assert.equal(FARES_META.lastVerified, 'Dec 2026');
   assert.equal(FARES_META.tariffPeriod, '2026');
   assert.equal(FARES_META.fareCount, FARES_DB.length);
@@ -180,9 +182,9 @@ test('Mobile sheet live snapshot: TfL Zone 2/3 -> Hemel Hempstead, Network RC, W
   assert.equal(res.zonePayg, 7.2);
   assert.equal(res.londonAddon, 0);
 
-  // 1. Direct Rail: £36.00/d, £72.00/wk
-  assert.equal(res.options[0].daily, 36.0);
-  assert.equal(res.options[0].weekly, 72.0);
+  // 1. Direct Rail: £35.00/d (verified U12 Zones 1-2 Tube/DLR SDR), £70.00/wk
+  assert.equal(res.options[0].daily, 35.0);
+  assert.equal(res.options[0].weekly, 70.0);
   // 2. Split: PAYG + Rail: £7.20 + £28.00 = £35.20/d, £70.40/wk
   assert.equal(res.options[1].daily, 35.2);
   assert.equal(res.options[1].weekly, 70.4);
@@ -193,7 +195,7 @@ test('Mobile sheet live snapshot: TfL Zone 2/3 -> Hemel Hempstead, Network RC, W
   assert.equal(res.options[3].weekly, 70.0);
 
   assert.equal(res.winner.id, 'contactless');
-  assert.equal(res.savingsVsDirect, 2.0);
+  assert.equal(res.savingsVsDirect, 0);
 });
 
 test('TfL Zone 1, TfL Zone 2, and TfL Zone 3 Tube PAYG split and caps calculate accurately', () => {
@@ -221,7 +223,7 @@ test('TfL Zone 1, TfL Zone 2, and TfL Zone 3 Tube PAYG split and caps calculate 
     journeyType: 'Return (Same Day)',
   });
   assert.equal(z2.zonePayg, 7.2);
-  assert.equal(z2.options[0].daily, 36.0);
+  assert.equal(z2.options[0].daily, 35.0);
   assert.equal(z2.options[3].daily, 35.0);
 
   // TfL Zone 3 -> Hemel Hempstead, Weekday Peak, 1 day, Return: Zone 3 Tube PAYG = 2 * £3.90 = £7.80 + £28.00 = £35.80
@@ -639,7 +641,7 @@ test('NR+Tube mixed-mode pricing, verified hub fares, and fallback behaviour', a
 test('nearbyTubeTip triggers <= 1.2km when cheaper (incl. Zone 4 Richmond) and suppresses > 1.2km and 0m', async () => {
   await ensureTflZonesLoaded();
 
-  // NR:Putney (444m from East Putney Z2/3) -> Stevenage (Peak, 1d): £40.60 -> £36.00 saves £4.60
+  // NR:Putney (444m from East Putney Z2/3) -> Stevenage (Peak, 1d): £40.60 -> £35.90 (U12 SDR) saves £4.70
   const putSvg = evaluateJourney({
     from: 'NR:Putney',
     to: 'Stevenage',
@@ -653,7 +655,7 @@ test('nearbyTubeTip triggers <= 1.2km when cheaper (incl. Zone 4 Richmond) and s
   assert.equal(putSvg.nearbyTubeTip.tubeName, 'East Putney');
   assert.equal(putSvg.nearbyTubeTip.calcZone, 'TfL Zone 2/3');
   assert.equal(putSvg.nearbyTubeTip.distM, 444);
-  assert.equal(putSvg.nearbyTubeTip.saving, 4.6);
+  assert.equal(putSvg.nearbyTubeTip.saving, 4.7);
   assert.equal(putSvg.nearbyTubeTip.which, 'from');
 
   // NR:Putney -> London Euston (Peak, 1d): £8.90 cap -> £7.20 Tube saves £1.70
@@ -1404,7 +1406,7 @@ test('Backward compatibility: legacy Zone 1..6 and Zone 2/3 names transparently 
     journeyType: 'Return (Same Day)',
   });
   assert.equal(legacyRes.fromStn.name, 'TfL Zone 2/3');
-  assert.equal(legacyRes.options[0].daily, 36.0);
+  assert.equal(legacyRes.options[0].daily, 35.0);
   assert.equal(legacyRes.options[1].daily, 35.2);
   assert.equal(legacyRes.options[3].daily, 35.0);
   assert.equal(legacyRes.winner.id, 'contactless');
@@ -1621,9 +1623,9 @@ test('Fare anomalies: generated top 5 is current and ranked by saving', async ()
     const res = evaluateJourney(a.input, { month: 6 });
     assert.equal(res.winner.daily, a.best.daily);
   }
-  // Top saving: Luton Airport Parkway -> London Victoria (Zone 1 fallback) single via Luton Zones 1-2 (£11.60 vs £21.70)
-  assert.equal(fresh.anomalies[0].from, 'Luton Airport Parkway');
-  assert.equal(fresh.anomalies[0].saving, 10.1);
+  // Top saving: Watford Junction -> London Victoria (Zone 1 fallback) Contactless £20.40 vs U12 SDR £31.60
+  assert.equal(fresh.anomalies[0].from, 'Watford Junction');
+  assert.equal(fresh.anomalies[0].saving, 11.2);
 });
 
 test('MML Zones 1-2 Tube/DLR (NLC 0790): St Albans City beats Contactless PAYG and Luton U12 undercuts Harpenden & LTN', () => {
@@ -1684,17 +1686,24 @@ test('MML Zones 1-2 Tube/DLR (NLC 0790): St Albans City beats Contactless PAYG a
   assert.match(sacNew.practicalNote, /£1\.65 extra/);
 });
 
-test('Fare anomalies: Zones 1-2 tickets cheaper than tapping ranks verified MML U12 savings', async () => {
+test('Fare anomalies: Zones 1-2 tickets cheaper than tapping ranks verified multi-corridor U12 savings', async () => {
   const { FARE_ANOMALIES } = await import('../public/js/anomalies-data.js');
   const zonal = FARE_ANOMALIES.zonalBeatsPayg;
   assert.equal(zonal.length, 5);
-  assert.equal(zonal[0].from, 'Harpenden');
-  assert.equal(zonal[0].saving, 4.8);
-  assert.equal(zonal[1].from, 'St Albans City');
-  assert.equal(zonal[1].ticket.daily, 22.0);
-  assert.equal(zonal[1].payg.daily, 26.2);
-  assert.equal(zonal[1].saving, 4.2);
-  assert.equal(zonal[1].validityCode, 'ls');
+  assert.equal(zonal[0].from, 'Reading');
+  assert.equal(zonal[0].ticket.daily, 51.5);
+  assert.equal(zonal[0].payg.daily, 71.0);
+  assert.equal(zonal[0].saving, 19.5);
+  assert.equal(zonal[1].from, 'Hitchin');
+  assert.equal(zonal[1].ticket.daily, 40.7);
+  assert.equal(zonal[1].payg.daily, 46.0);
+  assert.equal(zonal[1].saving, 5.3);
+  const sac = zonal.find((z) => z.from === 'St Albans City');
+  assert.ok(sac);
+  assert.equal(sac.ticket.daily, 22.0);
+  assert.equal(sac.payg.daily, 26.2);
+  assert.equal(sac.saving, 4.2);
+  assert.equal(sac.validityCode, 'ls');
   for (let i = 1; i < zonal.length; i++) {
     assert.ok(zonal[i - 1].saving >= zonal[i].saving);
   }
@@ -2566,4 +2575,240 @@ test('TICK-P02-03: Luton Airport Parkway -> TfL Zone 2 Off-Peak Single uses expl
   assert.equal(res.options[0].daily, 21.7);
   assert.equal(res.options[0].fare.usesExplicitSingle, true);
   assert.equal(res.singleLegWarning, false);
+});
+
+test('TICK-P04-02: Monthly (3.84x) & Annual (40x) season equivalents and BML thameslinkOnly propagation', () => {
+  for (const s of SEASON_FARES) {
+    const terminus = ROUTE_META[s.route]?.defaultTerminal;
+    assert.ok(terminus, `Missing defaultTerminal for ${s.route}`);
+    const res = evaluateJourney({
+      from: s.station,
+      to: terminus,
+      railcard: 'None',
+      travelWindow: 'Weekday Peak',
+      londonZones: 'None (Terminus only)',
+      daysLabel: '5+ days',
+      journeyType: 'Return (Same Day)',
+    });
+    const sc = res.seasonComparison;
+    assert.ok(sc, `Expected seasonComparison for ${s.station}`);
+    const expectedMonthlyPrice = round2(s.sevenDay * 3.84);
+    const expectedMonthlyWeekly = round2((s.sevenDay * 3.84) / (52 / 12));
+    const expectedAnnualPrice = round2(s.sevenDay * 40);
+    const expectedAnnualWeekly = round2((s.sevenDay * 40) / 52);
+
+    assert.equal(sc.monthly.price, expectedMonthlyPrice, `${s.crs} monthly.price`);
+    assert.equal(sc.monthly.weeklyEquiv, expectedMonthlyWeekly, `${s.crs} monthly.weeklyEquiv`);
+    assert.equal(sc.monthly.dailyEquiv, round2(expectedMonthlyWeekly / 5), `${s.crs} monthly.dailyEquiv`);
+    assert.equal(sc.annual.price, expectedAnnualPrice, `${s.crs} annual.price`);
+    assert.equal(sc.annual.weeklyEquiv, expectedAnnualWeekly, `${s.crs} annual.weeklyEquiv`);
+    assert.equal(sc.annual.dailyEquiv, round2(expectedAnnualWeekly / 5), `${s.crs} annual.dailyEquiv`);
+    assert.equal(sc.annual.goldCardEligible, true, `${s.crs} annual.goldCardEligible`);
+  }
+
+  // Spot check MKC 5+ days Peak (backward-compatible bestSeason + new monthly/annual)
+  const mkc5d = evaluateJourney({
+    from: 'Milton Keynes Central',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '5+ days',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.equal(mkc5d.seasonComparison.monthly.price, 656.26);
+  assert.equal(mkc5d.seasonComparison.monthly.weeklyEquiv, 151.44);
+  assert.equal(mkc5d.seasonComparison.monthly.dailyEquiv, 30.29);
+  assert.equal(mkc5d.seasonComparison.annual.price, 6836.0);
+  assert.equal(mkc5d.seasonComparison.annual.weeklyEquiv, 131.46);
+  assert.equal(mkc5d.seasonComparison.annual.dailyEquiv, 26.29);
+  assert.equal(mkc5d.seasonComparison.annual.goldCardEligible, true);
+  assert.equal(mkc5d.seasonComparison.bestSeason.type, 'sevenDay');
+
+  // BML thameslinkOnly propagation: Brighton -> London Bridge vs Brighton -> London Victoria
+  const btnLbg = evaluateJourney({
+    from: 'Brighton',
+    to: 'London Bridge',
+    railcard: 'None',
+    travelWindow: 'Weekday Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '5+ days',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.equal(btnLbg.seasonComparison.operator, 'Thameslink Only');
+  assert.equal(btnLbg.seasonComparison.sevenDay.weekly, 130.1);
+  assert.equal(btnLbg.seasonComparison.monthly.price, 499.58);
+  assert.equal(btnLbg.seasonComparison.monthly.weeklyEquiv, 115.29);
+  assert.equal(btnLbg.seasonComparison.monthly.dailyEquiv, 23.06);
+  assert.equal(btnLbg.seasonComparison.monthly.label, 'Monthly Season (Thameslink Only)');
+  assert.equal(btnLbg.seasonComparison.annual.price, 5204.0);
+  assert.equal(btnLbg.seasonComparison.annual.weeklyEquiv, 100.08);
+  assert.equal(btnLbg.seasonComparison.annual.dailyEquiv, 20.02);
+  assert.equal(btnLbg.seasonComparison.annual.goldCardEligible, true);
+  assert.equal(btnLbg.seasonComparison.annual.label, 'Annual Season (Thameslink Only)');
+
+  const btnVic = evaluateJourney({
+    from: 'Brighton',
+    to: 'London Victoria',
+    railcard: 'None',
+    travelWindow: 'Weekday Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '5+ days',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.equal(btnVic.seasonComparison.operator, 'Any Permitted');
+  assert.equal(btnVic.seasonComparison.monthly.price, 545.28);
+  assert.equal(btnVic.seasonComparison.monthly.weeklyEquiv, 125.83);
+  assert.equal(btnVic.seasonComparison.annual.price, 5680.0);
+  assert.equal(btnVic.seasonComparison.annual.weeklyEquiv, 109.23);
+});
+
+test('TICK-P04-02: Advance fare guidance link present on eligible long-distance flows and suppressed elsewhere', () => {
+  const base = {
+    railcard: 'None',
+    travelWindow: 'Weekday Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Single (One-Way)',
+  };
+
+  for (const [from, to] of [
+    ['Peterborough', "London King's Cross"],
+    ['Milton Keynes Central', 'London Euston'],
+    ['Brighton', 'London Victoria'],
+    ['Basingstoke', 'London Waterloo'],
+    ['Reading', 'London Waterloo'],
+    ['Three Bridges', 'London Victoria'],
+  ]) {
+    const res = evaluateJourney({ ...base, from, to });
+    assert.ok(res.links[0].url.startsWith('https://www.brfares.com/!fares'), `links[0] preserved for ${from}`);
+    const advLink = res.links.find((l) => /Advance fare guidance/i.test(l.label));
+    assert.ok(advLink, `Expected Advance fare guidance link for ${from} -> ${to}`);
+    assert.equal(
+      advLink.url,
+      'https://www.nationalrail.co.uk/tickets-railcards-and-offers/ticket-types/advance-tickets/'
+    );
+  }
+
+  // Non-fastTocStops contactless inner flow, pure Tube, walking egg, and mismatch should not include Advance guidance
+  for (const [from, to] of [
+    ['Hemel Hempstead', 'London Euston'],
+    ['TfL Zone 1', 'London Euston'],
+    ['London St Pancras', "London King's Cross"],
+    ['Basingstoke', 'Guildford'],
+  ]) {
+    const res = evaluateJourney({ ...base, from, to });
+    const advLink = res.links.find((l) => /Advance fare guidance/i.test(l.label));
+    assert.equal(advLink, undefined, `Did not expect Advance fare guidance link for ${from} -> ${to}`);
+  }
+});
+
+test('TICK-P04-02: renderSeasonCallout renders 7-Day, Flexi, Monthly, Annual, and Gold Card note', () => {
+  const el = { hidden: true, innerHTML: '' };
+  const mkc5d = evaluateJourney({
+    from: 'Milton Keynes Central',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '5+ days',
+    journeyType: 'Return (Same Day)',
+  });
+  renderSeasonCallout(el, mkc5d);
+  assert.equal(el.hidden, false);
+  assert.match(el.innerHTML, /7-Day Season/);
+  assert.match(el.innerHTML, /Flexi Season \(8-in-28/);
+  assert.match(el.innerHTML, /Monthly Season/);
+  assert.match(el.innerHTML, /£656\.26/);
+  assert.match(el.innerHTML, /Annual Season/);
+  assert.match(el.innerHTML, /£6836\.00/);
+  assert.match(el.innerHTML, /Gold Card/);
+
+  const mkc1d = evaluateJourney({
+    from: 'Milton Keynes Central',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  renderSeasonCallout(el, mkc1d);
+  assert.equal(el.hidden, true);
+  assert.equal(el.innerHTML, '');
+});
+
+test('TICK-P04-01: Multi-corridor Zones 1-2 Tube/DLR (NLC 0790) fares carry explicit singles, valid codes, and paper fulfilment', () => {
+  // All 31 appended U12 rows (IDs 394..424) use paper fulfilment and explicit singleFare
+  const appendedU12 = FARES_DB.slice(393);
+  assert.equal(appendedU12.length, 31);
+  for (const fare of appendedU12) {
+    assert.equal(fare.origin, 'TfL Zone 2');
+    assert.equal(fare.ticketFulfilment, 'paper', `Expected paper fulfilment on ${fare.destination} ${fare.ticketType}`);
+    assert.equal(fare.eticketAllowed, false, `Expected eticketAllowed=false on ${fare.destination} ${fare.ticketType}`);
+    assert.ok(fare.singleFare != null && fare.singleFare > 0 && fare.singleFare <= fare.baseAdultFare, `Invalid singleFare on ${fare.destination}`);
+    if (fare.travelWindow === 'Off-Peak') {
+      assert.ok(['px', 'b1', 'c0', 'us'].includes(fare.validityCode), `Unexpected validityCode '${fare.validityCode}' on ${fare.destination}`);
+    } else {
+      assert.equal(fare.validityCode, '');
+    }
+  }
+
+  // Targeted FARES_DB row spot checks across WCML, ECML, BML, SWML, WRL
+  const expectedRows = [
+    { route: 'WCML', dest: 'Watford Junction', win: 'Anytime', ret: 31.6, single: 17.3, code: '' },
+    { route: 'WCML', dest: 'Hemel Hempstead', win: 'Off-Peak', ret: 27.0, single: 13.5, code: 'px' },
+    { route: 'ECML', dest: 'Potters Bar', win: 'Off-Peak', ret: 19.7, single: 14.1, code: 'b1' },
+    { route: 'ECML', dest: 'Stevenage', win: 'Off-Peak', ret: 27.1, single: 13.5, code: 'px' },
+    { route: 'BML', dest: 'Redhill', win: 'Off-Peak', ret: 22.2, single: 16.9, code: 'c0' },
+    { route: 'BML', dest: 'Gatwick Airport', win: 'Off-Peak', ret: 28.5, single: 24.8, code: 'c0' },
+    { route: 'SWML', dest: 'Woking', win: 'Off-Peak', ret: 30.6, single: 18.7, code: 'us' },
+    { route: 'WRL', dest: 'Staines', win: 'Off-Peak', ret: 20.6, single: 10.3, code: 'px' },
+    { route: 'WRL', dest: 'Reading', win: 'Off-Peak', ret: 32.1, single: 26.6, code: 'us' },
+  ];
+  for (const exp of expectedRows) {
+    const row = appendedU12.find((f) => f.route === exp.route && f.destination === exp.dest && f.travelWindow === exp.win);
+    assert.ok(row, `Missing U12 row for ${exp.route} ${exp.dest} ${exp.win}`);
+    assert.equal(row.baseAdultFare, exp.ret);
+    assert.equal(row.singleFare, exp.single);
+    assert.equal(row.validityCode, exp.code);
+    assert.equal(row.ticketFulfilment, 'paper');
+  }
+
+  // End-to-end evaluateJourney checks across all 5 corridors (Return + Single)
+  const baseInput = {
+    to: 'TfL Zone 2',
+    railcard: 'None',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+  };
+  const evalCases = [
+    { from: 'Watford Junction', travelWindow: 'Weekday Peak', journeyType: 'Return (Same Day)', daily: 31.6, singleFare: 17.3, code: '', explicitSingle: false },
+    { from: 'Watford Junction', travelWindow: 'Weekday Peak', journeyType: 'Single (One-Way)', daily: 17.3, singleFare: 17.3, code: '', explicitSingle: true },
+    { from: 'Hemel Hempstead', travelWindow: 'Weekday Peak', journeyType: 'Return (Same Day)', daily: 35.0, singleFare: 17.5, code: '', explicitSingle: false },
+    { from: 'Hemel Hempstead', travelWindow: 'Weekday Peak', journeyType: 'Single (One-Way)', daily: 17.5, singleFare: 17.5, code: '', explicitSingle: true },
+    { from: 'Potters Bar', travelWindow: 'Weekday Off-Peak', journeyType: 'Return (Same Day)', daily: 19.7, singleFare: 14.1, code: 'b1', explicitSingle: false },
+    { from: 'Potters Bar', travelWindow: 'Weekday Off-Peak', journeyType: 'Single (One-Way)', daily: 14.1, singleFare: 14.1, code: 'b1', explicitSingle: true },
+    { from: 'Stevenage', travelWindow: 'Weekday Off-Peak', journeyType: 'Return (Same Day)', daily: 27.1, singleFare: 13.5, code: 'px', explicitSingle: false },
+    { from: 'Stevenage', travelWindow: 'Weekday Peak', journeyType: 'Single (One-Way)', daily: 17.9, singleFare: 17.9, code: '', explicitSingle: true },
+    { from: 'Redhill', travelWindow: 'Weekday Off-Peak', journeyType: 'Return (Same Day)', daily: 22.2, singleFare: 16.9, code: 'c0', explicitSingle: false },
+    { from: 'Redhill', travelWindow: 'Weekday Peak', journeyType: 'Single (One-Way)', daily: 16.9, singleFare: 16.9, code: '', explicitSingle: true },
+    { from: 'Gatwick Airport', travelWindow: 'Weekday Off-Peak', journeyType: 'Return (Same Day)', daily: 28.5, singleFare: 24.8, code: 'c0', explicitSingle: false },
+    { from: 'Gatwick Airport', travelWindow: 'Weekday Peak', journeyType: 'Single (One-Way)', daily: 24.8, singleFare: 24.8, code: '', explicitSingle: true },
+    { from: 'Woking', travelWindow: 'Weekday Off-Peak', journeyType: 'Return (Same Day)', daily: 30.6, singleFare: 18.7, code: 'us', explicitSingle: false },
+    { from: 'Woking', travelWindow: 'Weekday Off-Peak', journeyType: 'Single (One-Way)', daily: 18.7, singleFare: 18.7, code: 'us', explicitSingle: true },
+    { from: 'Staines', travelWindow: 'Weekday Off-Peak', journeyType: 'Return (Same Day)', daily: 20.6, singleFare: 10.3, code: 'px', explicitSingle: false },
+    { from: 'Staines', travelWindow: 'Weekday Peak', journeyType: 'Single (One-Way)', daily: 14.4, singleFare: 14.4, code: '', explicitSingle: true },
+    { from: 'Reading', travelWindow: 'Weekday Off-Peak', journeyType: 'Return (Same Day)', daily: 32.1, singleFare: 26.6, code: 'us', explicitSingle: false },
+    { from: 'Reading', travelWindow: 'Weekday Peak', journeyType: 'Single (One-Way)', daily: 26.6, singleFare: 26.6, code: '', explicitSingle: true },
+  ];
+  for (const c of evalCases) {
+    const res = evaluateJourney({ ...baseInput, from: c.from, travelWindow: c.travelWindow, journeyType: c.journeyType });
+    const direct = res.options[0];
+    assert.equal(direct.daily, c.daily, `${c.from} ${c.travelWindow} ${c.journeyType} daily`);
+    assert.equal(direct.fare.singleFare, c.singleFare, `${c.from} ${c.travelWindow} ${c.journeyType} singleFare`);
+    assert.equal(direct.fare.validityCode, c.code, `${c.from} ${c.travelWindow} ${c.journeyType} validityCode`);
+    assert.equal(direct.fare.ticketFulfilment, 'paper', `${c.from} ${c.travelWindow} ${c.journeyType} paper`);
+    assert.equal(direct.fare.usesExplicitSingle, c.explicitSingle, `${c.from} ${c.travelWindow} ${c.journeyType} explicitSingle`);
+  }
 });
