@@ -23,6 +23,8 @@ jobs:
           node-version: "22"
       - name: Run fare engine unit tests
         run: npm test
+      - name: Verify fare dataset integrity
+        run: npm run verify:fares
       - name: Run static site hygiene checks
         run: npm run check
       - name: Build fingerprinted dist bundle
