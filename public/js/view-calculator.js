@@ -15,6 +15,7 @@ import {
   isTflZonesLoaded,
   searchUnifiedStations,
   resolveStation,
+  tflPickZoneLabel,
 } from './tfl-lookup.js?v=5';
 import {
   $,
@@ -102,7 +103,8 @@ function syncSelectStationOption(selectEl, value, tflName = null) {
     const opt = document.createElement('option');
     opt.value = value;
     opt.dataset.dynamicTfl = 'true';
-    opt.textContent = `${tfl} · ${value}`;
+    // Boundary stations show both zones (e.g. "Earl's Court · TfL Zone 1/2"); they are priced on the cheapest one
+    opt.textContent = `${tfl} · ${tflPickZoneLabel(value, tfl) || value}`;
     selectEl.prepend(opt);
   }
 }

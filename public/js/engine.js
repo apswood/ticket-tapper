@@ -10,8 +10,10 @@ import {
   THAMESLINK_CORE_NR,
   TERMINUS_ACCESSIBILITY,
   stationRoutes,
+  TFL_PAYG_ZONAL_FARES,
+  TFL_WEEKLY_CAPS_EXCL_ZONE1,
 } from './data.js?v=7';
-import { resolveStation, mapZoneToCalcZone } from './tfl-lookup.js?v=5';
+import { resolveStation, mapZoneToCalcZone, getTflStationByName, tflZoneCandidates } from './tfl-lookup.js?v=5';
 
 export function isYouthRailcard(railcard) {
   return railcard === '16-25 Railcard' || railcard === '26-30 Railcard' || railcard === '16-17 Saver';
@@ -239,6 +241,95 @@ export function calcLondonAddon({ londonZones, lowOrder, railcard, travelWindow 
     : (z12?.paygDailyOffPeakCap ?? 8.9);
 }
 
+/**
+ * Fare zones a CROSS (London) pick can be charged as. A TfL station picked onto a calculator zone (input
+ * fromTflName/toTflName, e.g. Earl's Court -> 'TfL Zone 1') uses its real TfL zone ("1/2"); NR picks use their
+ * own zone; bare 'TfL Zone N' / 'TfL Zone 2/3' picks use the zone(s) in the name. Zones 7+ are outside the model.
+ */
+export function crossZoneCandidates(stn, tflName = null) {
+  if (!stn || stn.route !== 'CROSS') return [];
+  const inModel = (zs) => zs.filter((z) => z >= 1 && z <= 6);
+  const tfl = tflName && !stn.isNr ? getTflStationByName(tflName) : null;
+  if (tfl && mapZoneToCalcZone(tfl.zone) === stn.name) {
+    const zs = inModel(tflZoneCandidates(tfl.zone));
+    if (zs.length) return zs;
+  }
+  if (stn.isNr && stn.zone) {
+    const zs = inModel(tflZoneCandidates(stn.zone));
+    if (zs.length) return zs;
+  }
+  const m = /^TfL Zone (\d)(?:\/(\d))?$/.exec(stn.name || '');
+  return m ? inModel(m[2] ? [Number(m[1]), Number(m[2])] : [Number(m[1])]) : [];
+}
+
+/** TfL PAYG single (peak/off-peak) for a zone range; journeys outside Zone 1 assume a route that avoids Zone 1. */
+export function tflZonalFare(lo, hi) {
+  const a = Math.min(lo, hi);
+  const b = Math.max(lo, hi);
+  return a === 1 ? TFL_PAYG_ZONAL_FARES.via1[b] || null : TFL_PAYG_ZONAL_FARES.notVia1[b - a + 1] || null;
+}
+
+/**
+ * TfL charges a boundary (dual-zone) station as whichever of its zones gives the cheapest fare for the journey,
+ * so e.g. East Putney (2/3) -> Earl's Court (1/2) is a Zone 2 -> Zone 2 journey. Returns the cheapest zone pair
+ * for the travel window (ties go to the narrower range, i.e. the lower cap), or null if either end is unknown.
+ */
+export function cheapestTflZonePair(fromZones, toZones, travelWindow) {
+  const key = travelWindow === 'Weekday Peak' ? 'peak' : 'offPeak';
+  let best = null;
+  for (const f of fromZones) {
+    for (const t of toZones) {
+      const fare = tflZonalFare(f, t);
+      if (!fare) continue;
+      const lo = Math.min(f, t);
+      const hi = Math.max(f, t);
+      const better =
+        !best ||
+        fare[key] < best.fare[key] ||
+        (fare[key] === best.fare[key] && (hi < best.hi || (hi === best.hi && lo > best.lo)));
+      if (better) best = { fromZone: f, toZone: t, lo, hi, viaZone1: lo === 1, fare };
+    }
+  }
+  return best;
+}
+
+/** Discounted off-peak single (Railcard on Oyster / Zip): one third off, rounded down to 5p. */
+function oysterDiscountSingle(offPeak) {
+  return Math.floor(Math.round(offPeak * 200) / 3 / 5) * 5 / 100;
+}
+
+/**
+ * For an all-London (CROSS <-> CROSS) TfL journey, builds the zone template used for PAYG fares and caps from the
+ * cheapest zone pair. NR-only mixed-mode picks keep their through-fare tariffs (returns null).
+ */
+export function zonalTubeStation(fromStn, toStn, input) {
+  const mixedNr = (s) => s.isNr && !s.isTflRail;
+  if (mixedNr(fromStn) || mixedNr(toStn)) return null;
+  const pair = cheapestTflZonePair(
+    crossZoneCandidates(fromStn, input.fromTflName),
+    crossZoneCandidates(toStn, input.toTflName),
+    input.travelWindow
+  );
+  if (!pair) return null;
+  const template = STATION_BY_NAME.get(`TfL Zone ${pair.hi}`);
+  if (!template) return null;
+  const range = pair.lo === pair.hi ? `Zone ${pair.lo}` : `Zones ${pair.lo}–${pair.hi}`;
+  const tubeYouthOffPeakSingle = pair.viaZone1
+    ? STATION_BY_NAME.get(`TfL Zone ${pair.hi}`).tubeYouthOffPeakSingle
+    : oysterDiscountSingle(pair.fare.offPeak);
+  const paygWeeklyCap = pair.viaZone1
+    ? template.paygWeeklyCap
+    : Math.min(template.paygWeeklyCap, TFL_WEEKLY_CAPS_EXCL_ZONE1[pair.hi] ?? template.paygWeeklyCap);
+  return {
+    ...template,
+    tubePeakSingle: pair.fare.peak,
+    tubeOffPeakSingle: pair.fare.offPeak,
+    tubeYouthOffPeakSingle,
+    paygWeeklyCap,
+    zonePair: { ...pair, label: pair.viaZone1 ? range : `${range} (not via Zone 1)` },
+  };
+}
+
 export function calcZonePayg(crossStation, { railcard, travelWindow, journeyType }) {
   const peak = crossStation?.tubePeakSingle ?? 3.6;
   const offPeak = crossStation?.tubeOffPeakSingle ?? 3.1;
@@ -344,7 +435,13 @@ export function evaluateJourney(input, opts = {}) {
   const highOrder = Math.max(fromStn.order, toStn.order);
   const outerStation = fromStn.order >= toStn.order ? fromStn : toStn;
   const bothFastToc = fromStn.fastTocStops && toStn.fastTocStops;
-  const sameStation = (fromStn.id || fromStn.name) === (toStn.id || toStn.name);
+  // Two different TfL stations picked onto the same calculator zone (e.g. Earl's Court and Victoria both on
+  // 'TfL Zone 1') are a real journey, not the same station.
+  const pickKey = (stn, tflName) =>
+    stn.route === 'CROSS' && !stn.isNr && typeof tflName === 'string' && tflName.trim()
+      ? `${stn.name}|${tflName.trim().toLowerCase()}`
+      : stn.id || stn.name;
+  const sameStation = pickKey(fromStn, input.fromTflName) === pickKey(toStn, input.toTflName);
   const bothCross = fromStn.route === 'CROSS' && toStn.route === 'CROSS';
   const crossStation = fromStn.route === 'CROSS' ? fromStn : toStn.route === 'CROSS' ? toStn : null;
 
@@ -381,10 +478,11 @@ export function evaluateJourney(input, opts = {}) {
       : '';
 
   // For intra-London CROSS↔CROSS, pick the outer-most zone for TfL tariff & cap
+  // TfL picks on both ends are priced on the cheapest zone pair (dual-zone stations count as either zone);
+  // NR mixed-mode picks fall back to the outer-most zone's through-fare tariff.
   const effectiveCrossStation = bothCross
-    ? fromStn.tubePeakSingle >= toStn.tubePeakSingle
-      ? fromStn
-      : toStn
+    ? zonalTubeStation(fromStn, toStn, input) ||
+      (fromStn.tubePeakSingle >= toStn.tubePeakSingle ? fromStn : toStn)
     : crossStation;
 
   const zonePayg = calcZonePayg(effectiveCrossStation, {
@@ -1089,7 +1187,13 @@ export function evaluateJourney(input, opts = {}) {
         effectiveCrossStation.isNr && !effectiveCrossStation.isTflRail
           ? 'NR+Tube mixed-mode PAYG'
           : 'TfL Underground PAYG';
-      practicalNote = `${effectiveCrossStation.name} ${modeLabel}: £${effectiveCrossStation.tubeOffPeakSingle.toFixed(
+      const zp = effectiveCrossStation.zonePair;
+      const zoneLead = zp
+        ? `${zp.label} ${modeLabel} (boundary stations are charged as whichever zone is cheapest${
+            zp.viaZone1 ? '' : '; journeys routed through Zone 1 pay the Zones 1–' + zp.hi + ' fare'
+          })`
+        : `${effectiveCrossStation.name} ${modeLabel}`;
+      practicalNote = `${zoneLead}: £${effectiveCrossStation.tubeOffPeakSingle.toFixed(
         2
       )} off-peak / £${effectiveCrossStation.tubePeakSingle.toFixed(
         2
@@ -1425,37 +1529,109 @@ export function evaluateJourney(input, opts = {}) {
     }
   }
 
-  // ---------- Railcard Breakeven ----------
+  // ---------- Railcard Breakeven & Smart Advisory ----------
   let railcardBreakeven = null;
+  let railcardAdvice = null;
   if (
     !opts.skipBreakeven &&
-    input.railcard !== 'None' &&
     !walkingEgg &&
     !sameStation &&
     route !== 'MISMATCH' &&
     winner &&
     winner.weekly != null
   ) {
-    const rcObj = RAILCARDS.find((r) => r.id === input.railcard);
-    const annualCost = rcObj?.annualCost ?? 0;
-    if (annualCost > 0) {
+    if (input.railcard !== 'None') {
+      const rcObj = RAILCARDS.find((r) => r.id === input.railcard);
+      const annualCost = rcObj?.annualCost ?? 0;
       const noRcEval = evaluateJourney(
         { ...input, railcard: 'None' },
         { skipNearbyTip: true, skipBreakeven: true, month: effectiveMonth }
       );
       if (noRcEval.winner && noRcEval.winner.weekly != null) {
-        const savingPerWeek = round2(noRcEval.winner.weekly - winner.weekly);
+        const adultPrice = noRcEval.winner.weekly;
+        const railcardPrice = winner.weekly;
+        const adultDaily = noRcEval.winner.daily;
+        const railcardDaily = winner.daily;
+        const savingPerWeek = round2(adultPrice - railcardPrice);
         const savingPerDay = round2(savingPerWeek / days);
-        if (savingPerDay > 0) {
+        if (adultPrice < railcardPrice) {
+          const savingWithout = round2(railcardPrice - adultPrice);
+          const savingWithoutPerDay = round2(savingWithout / days);
+          const clampedRailFares = options.filter((o) => o.fare?.clamped).map((o) => o.fare);
+          let reason;
+          if (
+            input.railcard === 'Network Railcard' &&
+            (input.travelWindow === 'Weekday Off-Peak' || input.travelWindow === 'Weekday Super Off-Peak') &&
+            clampedRailFares.length > 0
+          ) {
+            reason = `Network Railcard enforces a £13.00 weekday minimum fare, which is higher than the £${adultDaily.toFixed(2)} adult fare.`;
+          } else if (
+            (input.railcard === '16-25 Railcard' || input.railcard === '26-30 Railcard') &&
+            clampedRailFares.some((f) => !f.includesTravelcard)
+          ) {
+            reason = `${input.railcard} enforces a £12.00 weekday peak minimum fare, which is higher than the £${adultDaily.toFixed(2)} adult fare.`;
+          } else if (
+            (input.railcard === '16-25 Railcard' || input.railcard === '26-30 Railcard') &&
+            clampedRailFares.some((f) => f.includesTravelcard)
+          ) {
+            reason = `${input.railcard} enforces a £23.60 Anytime Travelcard minimum fare, which is higher than the £${adultDaily.toFixed(2)} adult fare.`;
+          } else {
+            reason = `The standard adult/PAYG fare (£${adultPrice.toFixed(2)}) is cheaper than the ${input.railcard} ticket (£${railcardPrice.toFixed(2)}) on this journey.`;
+          }
+          railcardAdvice = {
+            mode: 'cheaper-without',
+            railcard: input.railcard,
+            adultPrice,
+            railcardPrice,
+            savingWithout,
+            savingWithoutPerDay,
+            adultDaily,
+            railcardDaily,
+            reason,
+          };
+        } else if (annualCost > 0 && savingPerDay > 0) {
           railcardBreakeven = {
             railcard: input.railcard,
             annualCost,
             savingPerDay,
             savingPerWeek,
             tripsToPayBack: Math.ceil(annualCost / savingPerDay),
-            baselineWeekly: noRcEval.winner.weekly,
-            discountedWeekly: winner.weekly,
+            baselineWeekly: adultPrice,
+            discountedWeekly: railcardPrice,
           };
+          railcardAdvice = {
+            mode: 'saving',
+            ...railcardBreakeven,
+          };
+        }
+      }
+    } else {
+      const netRcObj = RAILCARDS.find((r) => r.id === 'Network Railcard');
+      const annualCost = netRcObj?.annualCost ?? 35;
+      if (annualCost > 0) {
+        const netRcEval = evaluateJourney(
+          { ...input, railcard: 'Network Railcard' },
+          { skipNearbyTip: true, skipBreakeven: true, month: effectiveMonth }
+        );
+        if (netRcEval.winner && netRcEval.winner.weekly != null && netRcEval.winner.weekly < winner.weekly) {
+          const currentPrice = winner.weekly;
+          const railcardPrice = netRcEval.winner.weekly;
+          const savingWeekly = round2(currentPrice - railcardPrice);
+          const savingPerDay = round2(savingWeekly / days);
+          if (savingPerDay > 0) {
+            railcardAdvice = {
+              mode: 'suggest',
+              suggestedRailcard: 'Network Railcard',
+              annualCost,
+              railcardPrice,
+              currentPrice,
+              railcardDaily: netRcEval.winner.daily,
+              currentDaily: winner.daily,
+              savingPerDay,
+              savingWeekly,
+              tripsToPayBack: Math.ceil(annualCost / savingPerDay),
+            };
+          }
         }
       }
     }
@@ -1507,6 +1683,7 @@ export function evaluateJourney(input, opts = {}) {
     nearbyTubeTip,
     seasonComparison,
     railcardBreakeven,
+    railcardAdvice,
     singleLegWarning,
     singleLegNote,
     options,

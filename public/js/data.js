@@ -37,8 +37,9 @@ export const DAYS_OPTIONS = [
 ];
 
 export const JOURNEY_TYPES = [
-  { id: 'Return (Same Day)', label: 'Return (Same Day)', short: 'Return', mult: 1 },
   { id: 'Single (One-Way)', label: 'Single (One-Way)', short: 'Single', mult: 0.5 },
+  { id: 'Return (Same Day)', label: 'Return (Same Day)', short: 'Return', mult: 1 },
+  { id: 'Open Return (1 Month)', label: 'Open Return (1 Month)', short: 'Open Return', mult: 1 },
 ];
 
 export const STATIONS = [
@@ -132,9 +133,9 @@ export const STATIONS = [
   { name: 'TfL Zone 2', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z2', brFaresCode: '0786', tubePeakSingle: 3.6, tubeOffPeakSingle: 3.1, tubeYouthOffPeakSingle: 2.05, paygDailyPeakCap: 8.9, paygDailyOffPeakCap: 8.9, paygYouthOffPeakDailyCap: 5.9, paygWeeklyCap: 44.7 },
   { name: 'TfL Zone 2/3', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z2/3', brFaresCode: '0786', tubePeakSingle: 3.6, tubeOffPeakSingle: 3.1, tubeYouthOffPeakSingle: 2.05, paygDailyPeakCap: 8.9, paygDailyOffPeakCap: 8.9, paygYouthOffPeakDailyCap: 5.9, paygWeeklyCap: 44.7 },
   { name: 'TfL Zone 3', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z3', brFaresCode: '0787', tubePeakSingle: 3.9, tubeOffPeakSingle: 3.3, tubeYouthOffPeakSingle: 2.15, paygDailyPeakCap: 10.5, paygDailyOffPeakCap: 10.5, paygYouthOffPeakDailyCap: 6.95, paygWeeklyCap: 52.5 },
-  { name: 'TfL Zone 4', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z4', brFaresCode: '0788', tubePeakSingle: 4.7, tubeOffPeakSingle: 3.5, tubeYouthOffPeakSingle: 2.3, paygDailyPeakCap: 12.8, paygDailyOffPeakCap: 12.8, paygYouthOffPeakDailyCap: 8.5, paygWeeklyCap: 64.2 },
+  { name: 'TfL Zone 4', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z4', brFaresCode: '0788', tubePeakSingle: 4.8, tubeOffPeakSingle: 3.6, tubeYouthOffPeakSingle: 2.3, paygDailyPeakCap: 12.8, paygDailyOffPeakCap: 12.8, paygYouthOffPeakDailyCap: 8.5, paygWeeklyCap: 64.2 },
   { name: 'TfL Zone 5', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z5', brFaresCode: '0789', tubePeakSingle: 5.3, tubeOffPeakSingle: 3.8, tubeYouthOffPeakSingle: 2.5, paygDailyPeakCap: 15.3, paygDailyOffPeakCap: 15.3, paygYouthOffPeakDailyCap: 10.15, paygWeeklyCap: 76.4 },
-  { name: 'TfL Zone 6', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z6', brFaresCode: '0790', tubePeakSingle: 5.8, tubeOffPeakSingle: 4.0, tubeYouthOffPeakSingle: 2.65, paygDailyPeakCap: 16.3, paygDailyOffPeakCap: 16.3, paygYouthOffPeakDailyCap: 10.85, paygWeeklyCap: 81.6 },
+  { name: 'TfL Zone 6', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z6', brFaresCode: '0790', tubePeakSingle: 5.9, tubeOffPeakSingle: 4.0, tubeYouthOffPeakSingle: 2.65, paygDailyPeakCap: 16.3, paygDailyOffPeakCap: 16.3, paygYouthOffPeakDailyCap: 10.85, paygWeeklyCap: 81.6 },
 ];
 
 export const STATION_BY_NAME = new Map(STATIONS.map((s) => [s.name, s]));
@@ -230,6 +231,30 @@ export const SEASON_FARES = [
 ];
 
 export const SEASON_FARE_BY_STATION = new Map(SEASON_FARES.map((s) => [s.station, s]));
+
+// TfL March 2026 adult PAYG single fares (Tube / DLR / Overground / Elizabeth line), GLA MD3464 Annex Table A1
+// (cross-checked with Time Out's March 2026 zone table). Frozen through the July 2026 changes (MD3517) for Zones 1-6.
+// via1: journeys including Zone 1, keyed by the outer zone. notVia1: journeys outside Zone 1, keyed by zones crossed.
+export const TFL_PAYG_ZONAL_FARES = {
+  via1: {
+    1: { peak: 3.1, offPeak: 3.0 },
+    2: { peak: 3.6, offPeak: 3.1 },
+    3: { peak: 3.9, offPeak: 3.3 },
+    4: { peak: 4.8, offPeak: 3.6 },
+    5: { peak: 5.3, offPeak: 3.8 },
+    6: { peak: 5.9, offPeak: 4.0 },
+  },
+  notVia1: {
+    1: { peak: 2.3, offPeak: 2.2 },
+    2: { peak: 2.5, offPeak: 2.3 },
+    3: { peak: 3.2, offPeak: 2.4 },
+    4: { peak: 3.4, offPeak: 2.5 },
+    5: { peak: 3.8, offPeak: 2.6 },
+  },
+};
+
+// Zones 2-N 7-day Travelcards = the Monday-Sunday PAYG cap for journeys that stay outside Zone 1 (MD3464, frozen)
+export const TFL_WEEKLY_CAPS_EXCL_ZONE1 = { 2: 33.5, 3: 33.5, 4: 37.1, 5: 44.5, 6: 55.9 };
 
 // Official March 2026 TfL National Rail + Tube mixed-mode ("Through Fares") and daily/weekly caps
 // Sources: GLA MD3464 Annex Tables A1 & A3; TfL National Railcard discount off-peak caps
@@ -863,6 +888,90 @@ export const FARES_DB = RAW_FARES.map((row, idx) => {
     validityCode,
     lowOrder,
     highOrder,
+  };
+});
+
+// Verified 2026 Period / Open Return (1-month return validity) reference fares for key long-distance & commuter flows.
+// Stored separately from FARES_DB so same-day fare counts and positional IDs stay unchanged.
+// Ticket codes: SSR = Super Off-Peak Return, SVR = Off-Peak Return, SOR = Anytime Return (return valid 1 calendar month).
+const RAW_OPEN_RETURN_FARES = [
+  // WCML
+  ['WCML', 'Milton Keynes Central', 'London Euston', 'LNR Super Off-Peak Open Return (SSR · 1 Month)', 'SSR', 'LNR Only', 29.9, 'Super Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; LNR Only; Restriction KM/MK; BoJ permitted return', 'km'],
+  ['WCML', 'Milton Keynes Central', 'London Euston', 'LNR Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'LNR Only', 35.6, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; LNR Only; Restriction LW; BoJ permitted return', 'lw'],
+  ['WCML', 'Milton Keynes Central', 'London Euston', 'LNR Anytime Open Return (SOR · 1 Month)', 'SOR', 'LNR Only', 63.2, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; LNR Only; valid any train', ''],
+  ['WCML', 'Hemel Hempstead', 'London Euston', 'LNR Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'LNR Only', 25.6, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; LNR Only; BoJ permitted return', 'pz'],
+  ['WCML', 'Hemel Hempstead', 'London Euston', 'LNR Anytime Open Return (SOR · 1 Month)', 'SOR', 'LNR Only', 34.8, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; LNR Only; valid any train', ''],
+  // ECML
+  ['ECML', 'Peterborough', "London King's Cross", 'Super Off-Peak Open Return (SSR · 1 Month)', 'SSR', 'TL & GN', 46.5, 'Super Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; TL & GN Only; Restriction TN', 'tn'],
+  ['ECML', 'Peterborough', "London King's Cross", 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'TL & GN', 56.4, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; TL & GN Only; Restriction B1', 'b1'],
+  ['ECML', 'Peterborough', "London King's Cross", 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'TL & GN', 93.6, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; TL & GN Only; valid any train', ''],
+  ['ECML', 'Stevenage', "London King's Cross", 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'TL & GN', 27.4, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; covers KGX, STP & Moorgate', 'pz'],
+  ['ECML', 'Stevenage', "London King's Cross", 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'TL & GN', 36.4, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; covers KGX, STP & Moorgate', ''],
+  // MML
+  ['MML', 'Bedford', 'London St Pancras', 'Super Off-Peak Open Return (SSR · 1 Month)', 'SSR', 'Any Permitted', 43.8, 'Super Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; London Thameslink stations; Restriction LS', 'ls'],
+  ['MML', 'Bedford', 'London St Pancras', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 51.2, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; London Thameslink stations; Restriction C4', 'c4'],
+  ['MML', 'Bedford', 'London St Pancras', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Any Permitted', 69.6, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; London Thameslink stations', ''],
+  ['MML', 'St Albans City', 'London St Pancras', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 25.8, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; London Thameslink stations; Restriction C4', 'c4'],
+  ['MML', 'St Albans City', 'London St Pancras', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Any Permitted', 31.8, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; London Thameslink stations', ''],
+  // BML
+  ['BML', 'Brighton', 'London Victoria', 'Super Off-Peak Open Return (SSR · 1 Month)', 'SSR', 'Any Permitted', 36.5, 'Super Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; valid to London Victoria; Restriction PB', 'pb'],
+  ['BML', 'Brighton', 'London Victoria', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 46.8, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; valid to London Victoria; Restriction C0', 'c0'],
+  ['BML', 'Brighton', 'London Victoria', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Any Permitted', 70.0, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; valid to London Victoria', ''],
+  ['BML', 'Brighton', 'London Bridge', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Thameslink Only', 34.2, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; Thameslink Only; Restriction C0', 'c0'],
+  ['BML', 'Brighton', 'London Bridge', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Thameslink Only', 63.6, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; Thameslink Only', ''],
+  // SWML & WRL
+  ['SWML', 'Woking', 'London Waterloo', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 29.8, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; SWR to London Waterloo; Restriction US', 'us'],
+  ['SWML', 'Woking', 'London Waterloo', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Any Permitted', 30.4, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; SWR to London Waterloo', ''],
+  ['WRL', 'Reading', 'London Waterloo', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Via Staines', 31.6, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; via Staines (SWR); Restriction US', 'us'],
+  ['WRL', 'Reading', 'London Waterloo', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Via Staines', 46.2, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; via Staines (SWR)', ''],
+  ['WRL', 'Reading', 'London Waterloo', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 42.4, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; Any Permitted (incl. GWR / Elizabeth line); Restriction O9', 'o9'],
+  ['WRL', 'Reading', 'London Waterloo', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Any Permitted', 70.2, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; Any Permitted (incl. GWR / Elizabeth line)', ''],
+];
+
+export const OPEN_RETURN_FARES = RAW_OPEN_RETURN_FARES.map((row, idx) => {
+  const [
+    route,
+    origin,
+    destination,
+    ticketType,
+    ticketCode,
+    operator,
+    baseAdultFare,
+    travelWindow,
+    bojOutward,
+    bojReturn,
+    networkRcEligible,
+    y1625RcEligible,
+    notes,
+    validityCode,
+  ] = row;
+  const o = STATION_BY_NAME.get(origin);
+  const d = STATION_BY_NAME.get(destination);
+  if (!o || !d) throw new Error(`Unknown station in OPEN_RETURN_FARES row ${idx + 1}: ${origin} -> ${destination}`);
+  return {
+    id: `OR-${idx + 1}`,
+    route,
+    origin,
+    destination,
+    ticketType,
+    ticketCode,
+    operator,
+    baseAdultFare,
+    singleFare: null,
+    isSingleLegPriced: false,
+    isOpenReturn: true,
+    ticketFulfilment: 'eticket',
+    eticketAllowed: true,
+    travelWindow,
+    includesTravelcard: false,
+    bojOutward,
+    bojReturn,
+    networkRcEligible,
+    y1625RcEligible,
+    notes,
+    validityCode,
+    lowOrder: Math.min(o.order, d.order),
+    highOrder: Math.max(o.order, d.order),
   };
 });
 

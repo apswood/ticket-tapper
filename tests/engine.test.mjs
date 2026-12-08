@@ -23,6 +23,8 @@ import {
   calcLondonAddon,
   evaluateJourney,
   calcWeeklyCurve,
+  cheapestTflZonePair,
+  tflZonalFare,
 } from '../public/js/engine.js';
 import {
   ensureTflZonesLoaded,
@@ -39,6 +41,9 @@ import {
   matchesZoneGroup,
   getZoneTariff,
   getZoneChartCounts,
+  tflZoneCandidates,
+  getTflStationByName,
+  tflPickZoneLabel,
 } from '../public/js/tfl-lookup.js';
 
 test('Lazy TfL lookup: safe before ensureTflZonesLoaded() and loads 659 stations once on demand', async () => {
@@ -249,7 +254,7 @@ test('TfL Zone 1, TfL Zone 2, and TfL Zone 3 Tube PAYG split and caps calculate 
 });
 
 test('TfL Zones 4, 5, and 6 Tube PAYG split, daily/weekly caps, and youth off-peak caps', () => {
-  // TfL Zone 4 -> London Euston (Peak return: 2 * £4.70 = £9.40, weekly cap £64.20)
+  // TfL Zone 4 -> London Euston (Peak return: 2 * £4.80 = £9.60 per MD3464 Table A1, weekly cap £64.20)
   const z4Peak = evaluateJourney({
     from: 'TfL Zone 4',
     to: 'London Euston',
@@ -259,8 +264,8 @@ test('TfL Zones 4, 5, and 6 Tube PAYG split, daily/weekly caps, and youth off-pe
     daysLabel: '1 day',
     journeyType: 'Return (Same Day)',
   });
-  assert.equal(z4Peak.zonePayg, 9.4);
-  assert.equal(z4Peak.options[3].daily, 9.4);
+  assert.equal(z4Peak.zonePayg, 9.6);
+  assert.equal(z4Peak.options[3].daily, 9.6);
   assert.equal(z4Peak.options[3].dailyCap, 12.8);
   assert.equal(z4Peak.options[3].weeklyCap, 64.2);
 
@@ -698,7 +703,7 @@ test('nearbyTubeTip triggers <= 1.2km when cheaper (incl. Zone 4 Richmond) and s
   });
   assert.equal(wimSvg.nearbyTubeTip, null);
 
-  // Nearest Tube in Zone 4 (North Sheen -> Richmond Zone 4, 1055m): unlocked in Phase 3, saves £3.80
+  // Nearest Tube in Zone 4 (North Sheen -> Richmond Zone 4, 1055m): unlocked in Phase 3, saves £3.60 (Z1-4 peak £4.80)
   const nshSvg = evaluateJourney({
     from: 'NR:North Sheen',
     to: 'Stevenage',
@@ -711,7 +716,7 @@ test('nearbyTubeTip triggers <= 1.2km when cheaper (incl. Zone 4 Richmond) and s
   assert.ok(nshSvg.nearbyTubeTip);
   assert.equal(nshSvg.nearbyTubeTip.tubeName, 'Richmond');
   assert.equal(nshSvg.nearbyTubeTip.calcZone, 'TfL Zone 4');
-  assert.equal(nshSvg.nearbyTubeTip.saving, 3.8);
+  assert.equal(nshSvg.nearbyTubeTip.saving, 3.6);
 });
 
 test('MKC benchmark baselines and comparisons stay in sync with calcEffectiveFare()', () => {
@@ -1131,7 +1136,7 @@ test('sameStation returns null options and identical-station verdict', () => {
   assert.match(res.verdict, /Select two different stations/);
 });
 
-test('bothCross (intra-London Zone-to-Zone) uses outer-most zone tariff and cap', () => {
+test('bothCross (intra-London Zone-to-Zone) prices the zone range travelled and its cap', () => {
   const z1ToZ3 = evaluateJourney({
     from: 'TfL Zone 1',
     to: 'TfL Zone 3',
@@ -1158,8 +1163,9 @@ test('bothCross (intra-London Zone-to-Zone) uses outer-most zone tariff and cap'
     journeyType: 'Return (Same Day)',
   });
   assert.equal(z4ToZ6.route, 'CROSS');
-  assert.equal(z4ToZ6.options[3].daily, 16.3); // Zone 6 daily cap
-  assert.equal(z4ToZ6.options[3].weeklyCap, 81.6);
+  assert.equal(z4ToZ6.zonePayg, 4.8); // 2 * £2.40 (3 zones outside Zone 1, off-peak)
+  assert.equal(z4ToZ6.options[3].dailyCap, 16.3); // Zones 1-6 daily cap
+  assert.equal(z4ToZ6.options[3].weeklyCap, 55.9); // Zones 2-6 weekly cap (journey stays outside Zone 1)
 });
 
 test('bothFastToc gates Fast TOC Only fares to fast-stop pairs only', () => {
@@ -2210,4 +2216,213 @@ test('TICK-P01-01: Zone 1-2 only vs Heavy (3+ trips / Daily Cap) add-on parity a
   assert.equal(wfjHeavy.options[3].daily, 16.05);
   assert.equal(wfjZ12.options[3].dailyCap, 16.05);
   assert.equal(wfjHeavy.options[3].dailyCap, 16.05);
+});
+
+test('Smart Railcard Advisory: cheaper-without min fare warning, no-suggest when adult is cheaper, and suggest payback prompt', () => {
+  // 1. Exact real-world case: SAC -> VIC, Weekday Super Off-Peak, Single (One-Way), 1 day, None (Terminus only)
+  //    With Network Railcard: £13.00 (clamped to £13.00 weekday min fare) vs None: £11.40 -> cheaper without by £1.60!
+  const sacVicRc = evaluateJourney({
+    from: 'St Albans City',
+    to: 'London Victoria',
+    railcard: 'Network Railcard',
+    travelWindow: 'Weekday Super Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Single (One-Way)',
+  });
+  assert.equal(sacVicRc.winner.weekly, 13.0);
+  assert.equal(sacVicRc.railcardBreakeven, null);
+  assert.ok(sacVicRc.railcardAdvice);
+  assert.equal(sacVicRc.railcardAdvice.mode, 'cheaper-without');
+  assert.equal(sacVicRc.railcardAdvice.adultPrice, 11.4);
+  assert.equal(sacVicRc.railcardAdvice.railcardPrice, 13.0);
+  assert.equal(sacVicRc.railcardAdvice.savingWithout, 1.6);
+  assert.equal(sacVicRc.railcardAdvice.adultDaily, 11.4);
+  assert.equal(sacVicRc.railcardAdvice.railcardDaily, 13.0);
+  assert.match(sacVicRc.railcardAdvice.reason, /£13\.00 weekday minimum fare/);
+  assert.match(sacVicRc.railcardAdvice.reason, /£11\.40/);
+
+  // 2. Same route with railcard: 'None' -> does NOT suggest Network Railcard (adult £11.40 is already cheaper than £13.00)
+  const sacVicNone = evaluateJourney({
+    from: 'St Albans City',
+    to: 'London Victoria',
+    railcard: 'None',
+    travelWindow: 'Weekday Super Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Single (One-Way)',
+  });
+  assert.equal(sacVicNone.winner.weekly, 11.4);
+  assert.equal(sacVicNone.railcardBreakeven, null);
+  assert.equal(sacVicNone.railcardAdvice, null);
+
+  // 3. Weekday Peak with railcard: 'None' -> does NOT suggest Network Railcard (ineligible before 10:00 Mon-Fri)
+  const hmlPeakNone = evaluateJourney({
+    from: 'Hemel Hempstead',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.equal(hmlPeakNone.railcardAdvice, null);
+
+  // 4. HML -> EUS, Weekday Off-Peak, Return (Same Day), 1 day with railcard: 'None'
+  //    Adult £20.00 vs Network Railcard £13.30 -> saves £6.70/day, £35 / £6.70 = 6 trips payback
+  const hmlOffPeakNone = evaluateJourney({
+    from: 'Hemel Hempstead',
+    to: 'London Euston',
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.equal(hmlOffPeakNone.railcardBreakeven, null);
+  assert.ok(hmlOffPeakNone.railcardAdvice);
+  assert.equal(hmlOffPeakNone.railcardAdvice.mode, 'suggest');
+  assert.equal(hmlOffPeakNone.railcardAdvice.suggestedRailcard, 'Network Railcard');
+  assert.equal(hmlOffPeakNone.railcardAdvice.annualCost, 35);
+  assert.equal(hmlOffPeakNone.railcardAdvice.currentPrice, 20.0);
+  assert.equal(hmlOffPeakNone.railcardAdvice.railcardPrice, 13.3);
+  assert.equal(hmlOffPeakNone.railcardAdvice.savingPerDay, 6.7);
+  assert.equal(hmlOffPeakNone.railcardAdvice.savingWeekly, 6.7);
+  assert.equal(hmlOffPeakNone.railcardAdvice.tripsToPayBack, 6);
+
+  // 5. Existing saving mode populates both railcardBreakeven and railcardAdvice.mode === 'saving'
+  const hmlOffPeakRc = evaluateJourney({
+    from: 'Hemel Hempstead',
+    to: 'London Euston',
+    railcard: 'Network Railcard',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  });
+  assert.ok(hmlOffPeakRc.railcardBreakeven);
+  assert.ok(hmlOffPeakRc.railcardAdvice);
+  assert.equal(hmlOffPeakRc.railcardAdvice.mode, 'saving');
+  assert.equal(hmlOffPeakRc.railcardAdvice.tripsToPayBack, 6);
+  assert.equal(hmlOffPeakRc.railcardAdvice.savingPerDay, 6.7);
+});
+
+test('Dual-zone TfL stations: zone candidates, cheapest pair and picker labels', async () => {
+  await ensureTflZonesLoaded();
+  assert.deepEqual(tflZoneCandidates('1/2'), [1, 2]);
+  assert.deepEqual(tflZoneCandidates('3/Trams fare zone'), [3]);
+  assert.deepEqual(tflZoneCandidates('6/7'), [6, 7]);
+  assert.deepEqual(tflZoneCandidates('Trams fare zone'), []);
+
+  // Andrew's list (Time Out / MyLondon) all match the official TfL feed
+  const expected = {
+    '1/2': ["Earl's Court", 'Vauxhall', 'Notting Hill Gate', 'Elephant & Castle', 'Kennington'],
+    '2/3': ['East Putney', 'Clapham South', 'Stratford', 'North Greenwich', 'Turnham Green', 'Hampstead', 'Willesden Junction'],
+    '3/4': ['Kew Gardens', 'South Wimbledon', 'Leytonstone', 'Bounds Green'],
+    '5/6': ['Hatton Cross'],
+    '6/7': ['Moor Park'],
+  };
+  for (const [zone, names] of Object.entries(expected)) {
+    for (const n of names) assert.equal(getTflStationByName(n)?.zone, zone, n);
+  }
+  // ...and the feed has more boundary stations than the news lists, e.g. Hoxton and West Ham
+  assert.equal(getTflStationByName('Hoxton')?.zone, '1/2');
+  assert.equal(getTflStationByName('West Ham')?.zone, '2/3');
+  assert.equal(getTflStationByName('West Brompton')?.zone, '2');
+
+  assert.equal(tflPickZoneLabel('TfL Zone 1', "Earl's Court"), 'TfL Zone 1/2');
+  assert.equal(tflPickZoneLabel('TfL Zone 5', 'Hatton Cross'), 'TfL Zone 5/6');
+  assert.equal(tflPickZoneLabel('TfL Zone 2/3', 'East Putney'), 'TfL Zone 2/3');
+  assert.equal(tflPickZoneLabel('TfL Zone 2', 'East Putney'), null); // name does not belong to that zone
+
+  const hx = searchUnifiedStations('Hatton Cross')[0];
+  assert.equal(hx.calcStation, 'TfL Zone 5');
+  assert.equal(hx.badge, 'TfL Zone 5/6');
+  assert.match(hx.meta, /cheapest of Zones 5\/6/);
+
+  // Cheapest pair: Earl's Court (1/2) <-> East Putney (2/3) is Zone 2 only
+  const pair = cheapestTflZonePair([1, 2], [2, 3], 'Weekday Peak');
+  assert.deepEqual([pair.lo, pair.hi, pair.viaZone1], [2, 2, false]);
+  assert.equal(pair.fare.peak, 2.3);
+  // Earl's Court -> Zone 1 counts as Zone 1
+  assert.deepEqual(cheapestTflZonePair([1, 2], [1], 'Weekday Peak').hi, 1);
+  // Hatton Cross (5/6) -> Zone 6 is a single-zone (Zone 6) trip; Zone 4 -> Hatton Cross is Zones 4-5
+  assert.deepEqual([cheapestTflZonePair([5, 6], [6], 'Weekday Peak').lo, cheapestTflZonePair([5, 6], [6], 'Weekday Peak').hi], [6, 6]);
+  assert.deepEqual([cheapestTflZonePair([4], [5, 6], 'Weekday Off-Peak').lo, cheapestTflZonePair([4], [5, 6], 'Weekday Off-Peak').hi], [4, 5]);
+  assert.equal(tflZonalFare(1, 4).peak, 4.8);
+  assert.equal(tflZonalFare(3, 6).offPeak, 2.5); // 4 zones outside Zone 1
+});
+
+test('Dual-zone TfL stations: East Putney -> Earl\'s Court prices as Zone 2 -> Zone 2', async () => {
+  await ensureTflZonesLoaded();
+  const base = {
+    railcard: 'None',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  };
+  const peak = evaluateJourney({
+    ...base,
+    from: 'TfL Zone 2/3',
+    fromTflName: 'East Putney',
+    to: 'TfL Zone 1',
+    toTflName: "Earl's Court",
+    travelWindow: 'Weekday Peak',
+  });
+  assert.equal(peak.sameStation, false);
+  assert.equal(peak.zonePayg, 4.6); // 2 * £2.30 Zone 2 only peak (was 2 * £3.60 Zones 1-2)
+  assert.equal(peak.options[3].daily, 4.6);
+  assert.equal(peak.options[3].weeklyCap, 33.5); // Zones 2-3 weekly cap
+  assert.match(peak.practicalNote, /Zone 2 \(not via Zone 1\)/);
+
+  const offPeakRc = evaluateJourney({
+    ...base,
+    from: 'TfL Zone 1',
+    fromTflName: "Earl's Court",
+    to: 'TfL Zone 2/3',
+    toTflName: 'East Putney',
+    railcard: '16-25 Railcard',
+    travelWindow: 'Weekday Off-Peak',
+  });
+  assert.equal(offPeakRc.zonePayg, 2.9); // 2 * £1.45 (one third off £2.20, rounded down to 5p)
+
+  // Without the TfL names the placeholder zones are used: Zone 1 <-> Zone 2/3 is a Zones 1-2 trip
+  const generic = evaluateJourney({ ...base, from: 'TfL Zone 2/3', to: 'TfL Zone 1', travelWindow: 'Weekday Peak' });
+  assert.equal(generic.zonePayg, 7.2);
+
+  // Two different Zone 1 stations are a real journey; the same TfL station twice is not
+  const z1 = evaluateJourney({
+    ...base,
+    from: 'TfL Zone 1',
+    fromTflName: "Earl's Court",
+    to: 'TfL Zone 1',
+    toTflName: 'Kennington',
+    travelWindow: 'Weekday Peak',
+  });
+  assert.equal(z1.sameStation, false);
+  assert.equal(z1.zonePayg, 4.6); // both 1/2: Zone 2 only beats Zone 1 (£2.30 vs £3.10)
+  const same = evaluateJourney({
+    ...base,
+    from: 'TfL Zone 1',
+    fromTflName: "Earl's Court",
+    to: 'TfL Zone 1',
+    toTflName: "Earl's Court",
+    travelWindow: 'Weekday Peak',
+  });
+  assert.equal(same.sameStation, true);
+
+  // Hatton Cross (5/6) <-> Moor Park (6/7, Zone 7 outside the model) is a Zone 6 only trip
+  const hxMp = evaluateJourney({
+    ...base,
+    from: 'TfL Zone 5',
+    fromTflName: 'Hatton Cross',
+    to: 'TfL Zone 6',
+    toTflName: 'Moor Park',
+    travelWindow: 'Weekday Peak',
+  });
+  assert.equal(hxMp.zonePayg, 4.6);
+
+  // Boundary stations heading for a main-line terminus still use their inner zone (cheapest to Zone 1)
+  const ecToEus = evaluateJourney({ ...base, from: 'TfL Zone 1', fromTflName: "Earl's Court", to: 'London Euston', travelWindow: 'Weekday Peak' });
+  assert.equal(ecToEus.zonePayg, 6.2);
 });
