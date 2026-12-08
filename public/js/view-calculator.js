@@ -697,7 +697,7 @@ function renderStationSearchResults(which) {
   const container = $(`results-${which}`);
   if (!q) {
     searchEl.removeAttribute('aria-activedescendant');
-    container.innerHTML = `<div class="quick-zone-empty">Type any WCML, ECML, MML, BML, SWML, PDL, WRL, London NR or Tube station, CRS code, or postcode.</div>`;
+    container.innerHTML = `<div class="quick-zone-empty">Type any WCML, ECML, MML, BML, SWML, PDL, WRL, GWML, GEML, SEML, HS1, London NR or Tube station, CRS code, or postcode.</div>`;
     return;
   }
   const matches = searchUnifiedStations(q, 8);

@@ -41,6 +41,10 @@ const CORRIDOR_DEFAULT_ORIGINS = {
   SWML: 'WAT,CLJ',
   PDL: 'WAT,CLJ',
   WRL: 'WAT,CLJ',
+  GWML: 'PAD',
+  GEML: 'LST',
+  SEML: 'CHX,LBG',
+  HS1: 'STP',
 };
 
 function resolveNrCrs(station, tflName) {

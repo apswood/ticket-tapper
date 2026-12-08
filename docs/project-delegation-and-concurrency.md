@@ -199,9 +199,9 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 5.1 — Strategic Corridor Expansions (3-way parallel dev, sequential merge to `data.js`)
 
-- [ ] **Stream A (`P4`):** `TICK-P05-01` (Add GWML & Elizabeth line corridor Paddington–Reading/Oxford fares, routing, and tests)
-- [ ] **Stream A (`P4`):** `TICK-P05-02` (Add GEML corridor Liverpool Street–Shenfield/Chelmsford/Colchester fares, routing, and tests)
-- [ ] **Stream A (`P4`):** `TICK-P05-03` (Add SEML & HS1 Kent corridor St Pancras/Charing Cross–Ashford/Kent fares, routing, and tests)
+- [x] **Stream A (`P4`):** `TICK-P05-01` (Add GWML & Elizabeth line corridor Paddington–Reading/Oxford fares, routing, and tests)
+- [x] **Stream A (`P4`):** `TICK-P05-02` (Add GEML corridor Liverpool Street–Shenfield/Chelmsford/Colchester fares, routing, and tests)
+- [x] **Stream A (`P4`):** `TICK-P05-03` (Add SEML & HS1 Kent corridor St Pancras/Charing Cross–Ashford/Kent fares, routing, and tests)
 
 ### Queue Batch 6 — Milestone M6: Rail Data Marketplace, Multi-Terminus Planner & Cross-London Pathfinding
 

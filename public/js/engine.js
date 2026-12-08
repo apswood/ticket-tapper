@@ -482,15 +482,16 @@ export function evaluateJourney(input, opts = {}) {
   const bothCross = fromStn.route === 'CROSS' && toStn.route === 'CROSS';
   const crossStation = fromStn.route === 'CROSS' ? fromStn : toStn.route === 'CROSS' ? toStn : null;
 
-  // London end validity: BML fares are priced per London station (Victoria vs the Thameslink core), and MML
-  // 'London Thameslink' fares are valid to every Thameslink core station. WCML/ECML keep their shared-terminal rules.
+  // London end validity: routes flagged terminalPriced in ROUTE_META (MML, BML, SEML) price fares per London station
+  // (Victoria vs the Thameslink core; Charing Cross vs London Bridge vs St Pancras HS1), and 'London Thameslink' fares are
+  // valid to every Thameslink core station. WCML/ECML keep their shared-terminal rules.
   const queryLondon = fromStn.order === 1 ? fromStn : toStn.order === 1 ? toStn : null;
   const fareLondonName = (f) => {
     const o = STATION_BY_NAME.get(f.origin);
     return o && o.order === 1 ? f.origin : f.destination;
   };
   const londonEndOk = (f) => {
-    if (!queryLondon || (route !== 'BML' && route !== 'MML')) return true;
+    if (!queryLondon || !ROUTE_META[route]?.terminalPriced) return true;
     const fareLondon = STATION_BY_NAME.get(fareLondonName(f));
     if (!fareLondon || fareLondon.order !== 1) return true;
     if (fareLondon.name === queryLondon.name) return true;

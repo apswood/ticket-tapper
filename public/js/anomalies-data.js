@@ -44,6 +44,26 @@ export const FARE_ANOMALIES = {
     },
     {
       "rank": 3,
+      "station": "Twyford",
+      "route": "GWML",
+      "routeLabel": "GWML",
+      "ticketType": "Anytime Day Return (SDR)",
+      "travelWindow": "Anytime",
+      "dear": {
+        "operator": "Via Reading",
+        "destination": "London Paddington",
+        "fare": 65.4
+      },
+      "cheap": {
+        "operator": "Not via Reading",
+        "destination": "London Paddington",
+        "fare": 36.2
+      },
+      "gap": 29.2,
+      "pct": 44.65
+    },
+    {
+      "rank": 4,
       "station": "Farnborough (Main)",
       "route": "SWML",
       "routeLabel": "SWML",
@@ -63,7 +83,7 @@ export const FARE_ANOMALIES = {
       "pct": 38.85
     },
     {
-      "rank": 4,
+      "rank": 5,
       "station": "Gatwick Airport",
       "route": "BML",
       "routeLabel": "BML",
@@ -81,26 +101,6 @@ export const FARE_ANOMALIES = {
       },
       "gap": 24.5,
       "pct": 39.77
-    },
-    {
-      "rank": 5,
-      "station": "Wokingham",
-      "route": "WRL",
-      "routeLabel": "WRL",
-      "ticketType": "Anytime Day Return (SDR)",
-      "travelWindow": "Anytime",
-      "dear": {
-        "operator": "Any Permitted",
-        "destination": "London Waterloo",
-        "fare": 61.7
-      },
-      "cheap": {
-        "operator": "Via Staines",
-        "destination": "London Waterloo",
-        "fare": 38.8
-      },
-      "gap": 22.9,
-      "pct": 37.12
     }
   ],
   "zonalBeatsPayg": [
@@ -256,14 +256,14 @@ export const FARE_ANOMALIES = {
     }
   ],
   "meta": {
-    "routeGroups": 37,
-    "zonalGroups": 74,
-    "stations": 73,
-    "pairs": 2628,
+    "routeGroups": 66,
+    "zonalGroups": 86,
+    "stations": 95,
+    "pairs": 4465,
     "travelWindows": 4,
     "journeyTypes": 2,
-    "evaluations": 21024,
-    "anomalyGroups": 73,
+    "evaluations": 35720,
+    "anomalyGroups": 81,
     "basis": "Adult, no Railcard, terminus to terminus, one day"
   },
   "anomalies": [

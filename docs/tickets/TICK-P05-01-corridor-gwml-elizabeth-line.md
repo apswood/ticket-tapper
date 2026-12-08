@@ -53,3 +53,12 @@ npm test
 npm run check
 python scripts/verify-ticket-queue.py --by-wave --strict --check-bidirectional
 ```
+
+## 7. Implementation Notes (Done, Dec 2026)
+- Fares are from the Rail Data Marketplace fares feed (RSPS5045, generated 07/12/2026) via `scripts/miner/fares.mjs`, spot-checked against BRFares (Slough, Twyford, Oxford, Reading; every price matched) and the National Rail PAYG caps table (valid 8 Mar 2026).
+- Stations: London Paddington (1), Ealing Broadway (2), Hayes & Harlington (3), Slough (4), Maidenhead (5), Twyford (6), Reading (9, `WRL` primary with `alsoRoutes: ['GWML']`), Didcot Parkway (10), Oxford (11). Reading keeps its WRL order, so GWML orders have a gap.
+- Oyster ends at Hayes & Harlington (`oysterLastOrder: 3`; Oyster is not accepted beyond West Drayton). Contactless runs to Reading (`contactlessLastOrder: 9`); Didcot and Oxford have neither.
+- Twyford carries both `Not via Reading` (£36.20 SDR) and `Via Reading` (£65.40 SDR) fares; Twyford's season uses the cheaper not-via-Reading fare (£119.10 / £253.60).
+- Reading's GWML U12 (`NLC 0790`) rows and the Slough / Maidenhead U12 rows were added; Oxford carries an `SVR` open return.
+- `tfl-lookup.js`: `Paddington` alias plus legacy `NR:Paddington` and `NR:Ealing Broadway`.
+- Tests: GWML completeness and routing tests in `tests/engine.test.mjs`.
