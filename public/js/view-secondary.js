@@ -249,6 +249,15 @@ export function renderStations(state) {
         ? 'Mon–Sun Contactless weekly cap for TfL Zones 1–6'
         : `Mon–Sun Contactless weekly cap along ${filter}`;
 
+  const outsideStations = rows.filter((s) => !s.contactlessValid || s.paygWeeklyCap == null);
+  const chartMeta = $('stations-chart-meta');
+  if (chartMeta) {
+    chartMeta.textContent =
+      outsideStations.length === 0
+        ? 'All stations in this view accept TfL Contactless.'
+        : `Stations without bars are outside TfL Contactless (${outsideStations.map((s) => s.name).join(', ')})`;
+  }
+
   const chartStations = rows.filter((s) => s.paygWeeklyCap != null);
   const stage = $('stations-cap-chart');
   if (chartStations.length > 0 && state.view === 'stations') {
@@ -414,7 +423,13 @@ async function renderTopAnomalies() {
       anomaliesData = dMod.FARE_ANOMALIES;
       buildAnomaliesHtml = vMod.buildAnomaliesTablesHtml;
     } catch {
-      tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">Could not load fare anomalies. Please try again.</div></td></tr>';
+      const errRow = (cols, msg) =>
+        `<tr><td colspan="${cols}"><div class="empty-state">${msg}</div></td></tr>`;
+      if (tbody) tbody.innerHTML = errRow(6, 'Could not load fare anomalies. Please try again.');
+      const zonalBody = $('zonal-payg-tbody');
+      if (zonalBody) zonalBody.innerHTML = errRow(6, 'Could not load Zones 1-2 comparisons. Please try again.');
+      const gapsBody = $('route-gaps-tbody');
+      if (gapsBody) gapsBody.innerHTML = errRow(5, 'Could not load route comparisons. Please try again.');
       return;
     }
   }
