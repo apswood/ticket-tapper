@@ -1448,6 +1448,27 @@ export function evaluateJourney(input, opts = {}) {
           },
   ];
 
+  const isAdvanceEligible =
+    !walkingEgg &&
+    !sameStation &&
+    route !== 'MISMATCH' &&
+    !isPureTube &&
+    highOrder > 1 &&
+    (Boolean(outerStation.fastTocStops) ||
+      !outerStation.contactlessValid ||
+      (isThroughTl &&
+        (Boolean(fromStn.fastTocStops) ||
+          !fromStn.contactlessValid ||
+          Boolean(toStn.fastTocStops) ||
+          !toStn.contactlessValid)));
+  if (isAdvanceEligible) {
+    links.push({
+      label: `Advance fare guidance: ${fromStn.crs} → ${toStn.crs}`,
+      detail: `Check booked-train Advance singles for ${fromStn.name} to ${toStn.name} (up to 12 weeks ahead, Railcard eligible)`,
+      url: 'https://www.nationalrail.co.uk/tickets-railcards-and-offers/ticket-types/advance-tickets/',
+    });
+  }
+
   // ---------- Corridor Visualization Data ----------
   const corridorRoute = ROUTE_META[route] ? route : 'WCML';
   const corridorMeta = ROUTE_META[corridorRoute];
@@ -1525,6 +1546,23 @@ export function evaluateJourney(input, opts = {}) {
         weeklyEquiv: flexiWeeklyEquiv,
         label: `Flexi Season (8-in-28, ${seasonData.operator})`,
       };
+      const monthlyPrice = round2(seasonData.sevenDay * 3.84);
+      const monthlyWeeklyEquiv = round2((seasonData.sevenDay * 3.84) / (52 / 12));
+      const monthly = {
+        price: monthlyPrice,
+        weeklyEquiv: monthlyWeeklyEquiv,
+        dailyEquiv: round2(monthlyWeeklyEquiv / days),
+        label: `Monthly Season (${seasonData.operator})`,
+      };
+      const annualPrice = round2(seasonData.sevenDay * 40);
+      const annualWeeklyEquiv = round2((seasonData.sevenDay * 40) / 52);
+      const annual = {
+        price: annualPrice,
+        weeklyEquiv: annualWeeklyEquiv,
+        dailyEquiv: round2(annualWeeklyEquiv / days),
+        goldCardEligible: true,
+        label: `Annual Season (${seasonData.operator})`,
+      };
       const bestSeason =
         sevenDay.weekly <= flexi.weeklyEquiv
           ? { type: 'sevenDay', label: sevenDay.label, weekly: sevenDay.weekly, dailyEquiv: sevenDay.dailyEquiv }
@@ -1542,6 +1580,8 @@ export function evaluateJourney(input, opts = {}) {
         londonAddonWeekly,
         sevenDay,
         flexi,
+        monthly,
+        annual,
         bestSeason,
         cheaperThanDaily,
         savingVsCheapestDaily,
