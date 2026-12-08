@@ -8,20 +8,21 @@
  */
 import {
   MULTI_TERMINUS_GROUPS,
+  PLANNER_LINE_GROUPS,
+  groupSameTrain,
+  buildScheduledStationBoards,
+  buildNextFastestBoard,
+  fetchLiveStationBoards,
   PLANNER_LICENCE,
   buildScheduledBoards,
   rankMultiTerminusDepartures,
   fetchLiveMultiTerminus,
 } from './journey-planner.js';
 import { RDM_STATIONS, getRdmStationInfo, RDM_STATIONS_META } from './rdm-stations.js';
+import { buildServiceRoute, locateTrain, stationNameFor, allPatternStations } from './line-patterns.js';
 
 const MAX_ORIGINS = 6;
-const GROUP_ORDER = [
-  'ECML & Great Northern',
-  'Elizabeth line, GWML & GEML',
-  'Brighton & Thameslink',
-  'WCML & South Western',
-];
+const GROUP_ORDER = PLANNER_LINE_GROUPS;
 const FALLBACK_ORIGINS = ['PAD', 'EAL', 'KGX', 'STP', 'VIC', 'WAT', 'LST', 'EUS'];
 
 const plannerState = {
@@ -34,6 +35,27 @@ const plannerState = {
   dayType: 'weekday', // 'weekday' | 'weekend'
   splitCrs: '',
   fetchSeq: 0,
+  expandedRoutes: new Set(), // serviceIds whose calling-point diagram is open
+};
+
+// "Next fastest to" board (station-style: every destination, the train that gets there first)
+const NF_MAX_ORIGINS = 6;
+const NF_PRESETS = [
+  { label: "King's Cross + St Pancras + Moorgate", origins: ['KGX', 'STP', 'MOG'] },
+  { label: 'Euston', origins: ['EUS'] },
+  { label: 'Thameslink core', origins: ['STP', 'ZFD', 'CTK', 'BFR', 'LBG'] },
+  { label: 'Victoria + London Bridge', origins: ['VIC', 'LBG'] },
+  { label: 'Waterloo + Vauxhall + Clapham Jn', origins: ['WAT', 'VXH', 'CLJ'] },
+  { label: 'Paddington + Liverpool St', origins: ['PAD', 'LST'] },
+  { label: 'Watford Junction (both ways)', origins: ['WFJ'] },
+  { label: 'Clapham Junction (all lines)', origins: ['CLJ'] },
+];
+const nfState = {
+  origins: ['KGX', 'STP', 'MOG'],
+  filter: '',
+  expanded: new Set(),
+  fetchSeq: 0,
+  lastResult: null,
 };
 
 const byId = (id) => document.getElementById(id);
@@ -120,6 +142,12 @@ function populateDestinationSelect() {
 
   const grouped = GROUP_ORDER.map((groupName) => {
     const items = Object.values(MULTI_TERMINUS_GROUPS).filter((g) => g.corridorGroup === groupName);
+    // Within a line: the destination order follows distance from London (journey time from the first origin).
+    items.sort((a, b) => {
+      const ja = a.typicalJourneyMins?.[a.origins[0]] ?? 0;
+      const jb = b.typicalJourneyMins?.[b.origins[0]] ?? 0;
+      return ja - jb || a.label.localeCompare(b.label, 'en-GB');
+    });
     if (!items.length) return '';
     return `
       <optgroup label="${escapeHtml(groupName)}">
@@ -162,7 +190,7 @@ function renderOriginSelector() {
       .map((crs) => {
         const active = plannerState.selectedOrigins.includes(crs);
         const info = getRdmStationInfo(crs);
-        const shortName = info ? info.name.replace(/^London\s+/i, '') : crs;
+        const shortName = (info ? info.name : stationNameFor(crs)).replace(/^London\s+/i, '');
         return `
           <button type="button" class="origin-chip" data-origin-chip="${escapeHtml(crs)}" aria-pressed="${String(active)}">
             <span class="origin-chip-crs">${escapeHtml(crs)}</span>
@@ -232,6 +260,140 @@ function syncControlsFromState() {
     const raw = String(plannerState.splitCrs || '').trim().toUpperCase();
     splitHint.textContent = raw.length > 0 && !/^[A-Z]{3}$/.test(raw) ? 'Enter 3-letter CRS (e.g. FPK)' : '';
   }
+}
+
+function londonNowMinutes() {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/London',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date());
+    const h = Number(parts.find((x) => x.type === 'hour')?.value) % 24;
+    const m = Number(parts.find((x) => x.type === 'minute')?.value);
+    if (Number.isFinite(h) && Number.isFinite(m)) return h * 60 + m;
+  } catch {
+    // fall through
+  }
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+const TRAIN_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 1.5h8A2.5 2.5 0 0 1 14.5 4v6.5a2 2 0 0 1-1.6 2l1.3 1.8h-1.6l-1.2-1.7H4.6l-1.2 1.7H1.8l1.3-1.8a2 2 0 0 1-1.6-2V4A2.5 2.5 0 0 1 4 1.5Zm-.5 3V8h9V4.5h-9ZM4.5 10a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>';
+
+function stopNames(list, max) {
+  const names = list.map((s) => s.name);
+  if (names.length <= max) return names.join(', ');
+  return `${names.slice(0, max).join(', ')} +${names.length - max} more`;
+}
+
+/**
+ * Expandable "Called at / Calling at" row with a vertical line diagram of the
+ * whole service and a marker for where the train is now.
+ */
+function routeDiagram(svc, { isLive, alsoBoard = [] } = {}) {
+  const stops = buildServiceRoute(svc);
+  const prev = stops.filter((s) => s.role === 'previous');
+  const destIdx = stops.findIndex((s) => s.role === 'destination');
+  const toDest = stops.filter((s, i) => s.role !== 'previous' && s.role !== 'origin' && (destIdx < 0 || i <= destIdx));
+  if (!prev.length && toDest.length <= 1 && stops.length <= 2) {
+    // Only the destination is known: nothing worth expanding.
+    return null;
+  }
+
+  const position = svc.isCancelled ? { state: 'unknown', index: -1, fraction: 0, label: '' } : locateTrain(stops, londonNowMinutes());
+  const sourceNote = isLive && !svc.isTimetableEstimate ? 'Live Darwin calling points' : 'Timetable estimate (typical stopping pattern)';
+  const finalName = svc.finalDestinationName || stops[stops.length - 1]?.name || '';
+  const startName = svc.originOfService || stops[0]?.name || '';
+
+  const summaryParts = [];
+  if (toDest.length) {
+    summaryParts.push(`<span class="planner-route-key">Calling at</span> ${escapeHtml(stopNames(toDest, 4))}`);
+  }
+  if (prev.length) {
+    summaryParts.push(`<span class="planner-route-key">Called at</span> ${escapeHtml(stopNames(prev.slice(-3).reverse(), 3))}${prev.length > 3 ? ' …' : ''}`);
+  }
+  const posPill = position.label && !['unknown', 'not-started'].includes(position.state)
+    ? `<span class="pill ${position.state === 'finished' ? 'neutral' : 'accent'} planner-route-pos">${escapeHtml(position.label)}</span>`
+    : '';
+
+  const items = stops
+    .map((s, i) => {
+      const passed = position.state !== 'unknown' && position.state !== 'not-started' && i <= position.index && !(position.state === 'at' && i === position.index);
+      const afterDest = destIdx >= 0 && i > destIdx;
+      const classes = [
+        'route-stop',
+        `is-${s.role}`,
+        passed ? 'is-passed' : '',
+        afterDest ? 'is-beyond' : '',
+        s.isCancelled ? 'is-cancelled' : '',
+        alsoBoard.includes(String(s.crs || '').toUpperCase()) ? 'is-alt-board' : '',
+      ].filter(Boolean).join(' ');
+
+      let tag = '';
+      if (s.role === 'origin') tag = 'Board here';
+      else if (alsoBoard.includes(String(s.crs || '').toUpperCase())) tag = 'Or board here';
+      else if (s.role === 'destination') tag = 'Alight';
+      else if (s.role === 'previous') tag = s.hasActual ? 'Called' : '';
+      if (s.isCancelled) tag = 'Cancelled';
+
+      const timeDiff = s.st && s.displayTime && s.displayTime !== s.st
+        ? `<span class="route-time-was">${escapeHtml(s.st)}</span>`
+        : '';
+
+      let marker = '';
+      if (position.index === i && position.state !== 'unknown') {
+        const frac = position.state === 'between' ? position.fraction : 0;
+        const where = position.state === 'between' ? 'is-moving' : 'is-stopped';
+        marker = `<span class="route-train ${where}" style="--route-frac:${frac.toFixed(2)}" title="${escapeHtml(position.label)}">${TRAIN_ICON}</span>`;
+      }
+
+      return `
+        <li class="${classes}">
+          <span class="route-time num">${escapeHtml(s.displayTime || '')}${timeDiff}</span>
+          <span class="route-node" aria-hidden="true"></span>
+          <span class="route-name">${escapeHtml(s.name)}${s.crs ? ` <span class="route-crs">${escapeHtml(s.crs)}</span>` : ''}</span>
+          ${tag ? `<span class="route-tag">${escapeHtml(tag)}</span>` : ''}
+          ${marker}
+        </li>
+      `;
+    })
+    .join('');
+
+  return {
+    summaryHtml: summaryParts.join(' <span class="planner-route-sep">·</span> '),
+    posPill,
+    bodyHtml: `
+      <div class="planner-route-body">
+        <p class="planner-route-meta">
+          ${svc.routeLabel ? `<strong>${escapeHtml(svc.routeLabel)}</strong> · ` : ''}${escapeHtml(startName)} to ${escapeHtml(finalName)} · ${escapeHtml(sourceNote)}
+        </p>
+        <ol class="route-line" aria-label="Stops for the ${escapeHtml(svc.std || '')} from ${escapeHtml(svc.originName || svc.originCrs)}">
+          ${items}
+        </ol>
+      </div>
+    `,
+  };
+}
+
+function renderRouteRow(svc, { isLive, alsoBoard = [], colspan = 7 }) {
+  const diagram = routeDiagram(svc, { isLive, alsoBoard });
+  if (!diagram) return '';
+  const open = plannerState.expandedRoutes.has(svc.serviceId);
+  return `
+    <tr class="planner-route-row${svc.isCancelled ? ' is-cancelled' : ''}">
+      <td colspan="${colspan}">
+        <details class="planner-route" data-route-service="${escapeHtml(svc.serviceId)}"${open ? ' open' : ''}>
+          <summary>
+            <span class="planner-route-summary">${diagram.summaryHtml}</span>
+            ${diagram.posPill}
+          </summary>
+          ${diagram.bodyHtml}
+        </details>
+      </td>
+    </tr>
+  `;
 }
 
 function renderStatusBadge(kind, text) {
@@ -346,12 +508,26 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
         : 'No departures match the current destination, origin selection, or split-stop filter.';
       tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">${note}</div></td></tr>`;
     } else {
-      tbody.innerHTML = ranked.candidates
-        .map((svc) => {
-          const isQuickest = ranked.quickest && ranked.quickest.serviceId === svc.serviceId;
-          const isCheapest = ranked.cheapestValid && ranked.cheapestValid.serviceId === svc.serviceId;
+      tbody.innerHTML = groupSameTrain(ranked.candidates)
+        .map((group) => {
+          // One row per physical train; other stations you could board it at are listed in the row.
+          const svc = group.primary;
+          const others = group.boardings.filter((b) => b !== svc);
+          const isQuickest = Boolean(ranked.quickest) && group.boardings.some((b) => b.serviceId === ranked.quickest.serviceId);
+          const isCheapest = Boolean(ranked.cheapestValid) && group.boardings.some((b) => b.serviceId === ranked.cheapestValid.serviceId);
+          const alsoHtml = others.length
+            ? `<ul class="planner-also-from" aria-label="Other stations this train calls at">
+                ${others
+                  .map((o) => {
+                    const fare = o.cheapestValidTier ? ` · ${escapeHtml(formatGbp(o.cheapestValidTier.price))}` : '';
+                    return `<li><span class="planner-also-label">also from</span> <span class="crs-tag">${escapeHtml(o.originCrs)}</span> <strong class="num">${escapeHtml(o.std)}</strong> <span class="planner-also-meta num">${escapeHtml(String(o.journeyMinutes))} min${fare}</span></li>`;
+                  })
+                  .join('')}
+              </ul>`
+            : '';
           const rowClasses = [
             svc.isCancelled ? 'is-cancelled' : '',
+            others.length ? 'has-same-train' : '',
             isQuickest ? 'is-quickest-row' : '',
             isCheapest ? 'is-cheapest-row' : '',
           ].filter(Boolean).join(' ');
@@ -411,6 +587,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
                   <span>${escapeHtml(svc.originName)}</span>
                 </div>
                 ${walkHtml}
+                ${alsoHtml}
                 ${badges ? `<div class="planner-row-badges">${badges}</div>` : ''}
               </td>
               <td>
@@ -429,6 +606,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
               <td>${fareCellHtml}</td>
               <td>${splitCellHtml}</td>
             </tr>
+            ${renderRouteRow(svc, { isLive, alsoBoard: others.map((o) => o.originCrs) })}
           `;
         })
         .join('');
@@ -572,6 +750,7 @@ function bindEvents() {
       const nextDest = String(e.target.value || '').toUpperCase();
       if (!nextDest) return;
       plannerState.destination = nextDest;
+      plannerState.expandedRoutes.clear();
       resetOriginsForDestination(nextDest);
       syncControlsFromState();
       renderMultiTerminusPanel();
@@ -622,6 +801,7 @@ function bindEvents() {
       plannerState.mode = btn.dataset.plannerMode;
       syncControlsFromState();
       renderMultiTerminusPanel();
+      renderNextFastestPanel();
     });
   }
 
@@ -629,7 +809,10 @@ function bindEvents() {
   if (timeInput) {
     timeInput.addEventListener('change', (e) => {
       plannerState.departTime = e.target.value || '09:00';
-      if (plannerState.mode === 'scheduled') renderMultiTerminusPanel();
+      if (plannerState.mode === 'scheduled') {
+        renderMultiTerminusPanel();
+        renderNextFastestPanel();
+      }
     });
   }
 
@@ -641,6 +824,7 @@ function bindEvents() {
       plannerState.dayType = btn.dataset.dayType;
       syncControlsFromState();
       renderMultiTerminusPanel();
+      renderNextFastestPanel();
     });
   }
 
@@ -655,12 +839,31 @@ function bindEvents() {
     });
   }
 
+  const tbodyEl = byId('planner-departures-tbody');
+  if (tbodyEl) {
+    // 'toggle' does not bubble, so listen in the capture phase.
+    tbodyEl.addEventListener(
+      'toggle',
+      (e) => {
+        const el = e.target;
+        if (!(el instanceof HTMLElement) || !el.matches('details[data-route-service]')) return;
+        const id = el.dataset.routeService;
+        if (el.open) plannerState.expandedRoutes.add(id);
+        else plannerState.expandedRoutes.delete(id);
+      },
+      true
+    );
+  }
+
   const refreshBtn = byId('planner-refresh-btn');
   if (refreshBtn) {
     refreshBtn.addEventListener('click', () => {
       renderMultiTerminusPanel();
+      renderNextFastestPanel();
     });
   }
+
+  bindNextFastestEvents();
 }
 
 export function applyPlannerParams(rawParams) {
@@ -710,5 +913,189 @@ export function initPlannerView() {
 export function renderPlannerView() {
   initPlannerView();
   syncControlsFromState();
-  return renderMultiTerminusPanel();
+  return Promise.all([renderMultiTerminusPanel(), renderNextFastestPanel()]);
+}
+
+
+// ==================== "Next fastest to" board ====================
+
+function nfStationName(crs) {
+  return (getRdmStationInfo(crs)?.name || stationNameFor(crs)).replace(/^London\s+/i, '');
+}
+
+function renderNextFastestControls() {
+  const presetsEl = byId('nf-presets');
+  if (presetsEl) {
+    const key = nfState.origins.join(',');
+    presetsEl.innerHTML = NF_PRESETS.map(
+      (p) => `<button type="button" class="btn compact" data-nf-preset="${escapeHtml(p.origins.join(','))}" aria-pressed="${String(p.origins.join(',') === key)}">${escapeHtml(p.label)}</button>`
+    ).join('');
+  }
+  const chipsEl = byId('nf-origin-chips');
+  if (chipsEl) {
+    chipsEl.innerHTML = nfState.origins
+      .map(
+        (crs) => `
+        <button type="button" class="origin-chip" data-nf-remove="${escapeHtml(crs)}" aria-pressed="true" title="Remove ${escapeHtml(nfStationName(crs))}">
+          <span class="origin-chip-crs">${escapeHtml(crs)}</span>
+          <span class="origin-chip-name">${escapeHtml(nfStationName(crs))}</span>
+          <span class="nf-chip-x" aria-hidden="true">×</span>
+        </button>`
+      )
+      .join('');
+  }
+  const addEl = byId('nf-add-origin');
+  if (addEl) {
+    const chosen = new Set(nfState.origins);
+    addEl.innerHTML = [
+      '<option value="">+ Add a station (terminus or along the line)...</option>',
+      ...allPatternStations()
+        .filter((st) => !chosen.has(st.crs))
+        .map((st) => `<option value="${escapeHtml(st.crs)}">${escapeHtml(st.name)} (${escapeHtml(st.crs)})</option>`),
+    ].join('');
+    addEl.disabled = nfState.origins.length >= NF_MAX_ORIGINS;
+  }
+  const filterEl = byId('nf-filter');
+  if (filterEl && filterEl.value !== nfState.filter) filterEl.value = nfState.filter;
+}
+
+function renderNextFastestBoardHtml(result, { isLive }) {
+  const boardEl = byId('nf-board');
+  if (!boardEl) return;
+  const q = nfState.filter.trim().toLowerCase();
+  const rows = result.rows.filter((r) => !q || r.destName.toLowerCase().includes(q) || r.destCrs.toLowerCase() === q);
+  if (!rows.length) {
+    boardEl.innerHTML = `<div class="empty-state">${result.rows.length ? 'No destinations match that search.' : 'No departures found from these stations in the next two hours.'}</div>`;
+    return;
+  }
+  const multi = nfState.origins.length > 1;
+  const head = `
+    <div class="nf-row nf-head" aria-hidden="true">
+      <span>Destination</span><span>Time</span>${multi ? '<span>From</span>' : ''}<span>Plat</span><span>Operator</span><span>Arrives</span>
+    </div>`;
+  const body = rows
+    .map((r) => {
+      const svc = r.service;
+      const diagram = routeDiagram(svc, { isLive });
+      const open = nfState.expanded.has(r.destCrs);
+      const late = r.etd && !/^on time$/i.test(r.etd) ? `<span class="nf-exp">Exp ${escapeHtml(r.etd)}</span>` : '';
+      const summary = `
+        <span class="nf-dest">${escapeHtml(r.destName)}</span>
+        <span class="nf-time num">${escapeHtml(r.departure)}${late}</span>
+        ${multi ? `<span class="nf-from"><span class="crs-tag">${escapeHtml(r.originCrs)}</span></span>` : ''}
+        <span class="nf-plat num">${escapeHtml(r.platform || '-')}</span>
+        <span class="nf-op">${escapeHtml(r.operator)}</span>
+        <span class="nf-arr num">${escapeHtml(r.arrival)} <small>${escapeHtml(String(r.journeyMinutes))} min</small></span>`;
+      if (!diagram) return `<div class="nf-row nf-static">${summary}</div>`;
+      return `
+        <details class="nf-item" data-nf-dest="${escapeHtml(r.destCrs)}"${open ? ' open' : ''}>
+          <summary class="nf-row">${summary}</summary>
+          <div class="nf-detail">
+            <div class="nf-detail-head">
+              <span class="planner-route-summary">${diagram.summaryHtml}</span>
+              ${diagram.posPill}
+            </div>
+            ${diagram.bodyHtml}
+          </div>
+        </details>`;
+    })
+    .join('');
+  boardEl.innerHTML = `<div class="nf-board-inner${multi ? ' is-multi' : ''}">${head}${body}</div>`;
+}
+
+async function renderNextFastestPanel() {
+  if (!byId('nf-board')) return;
+  renderNextFastestControls();
+  const seq = ++nfState.fetchSeq;
+  const badge = byId('nf-status-badge');
+  const foot = byId('nf-foot');
+  const origins = nfState.origins;
+  if (!origins.length) {
+    byId('nf-board').innerHTML = '<div class="empty-state">Add at least one station to build the board.</div>';
+    return;
+  }
+
+  let result;
+  let isLive = false;
+  let note = '';
+  if (plannerState.mode === 'live') {
+    if (badge) { badge.className = 'pill neutral'; badge.textContent = 'Checking live boards...'; }
+    const live = await fetchLiveStationBoards({ origins, rows: 20 });
+    if (seq !== nfState.fetchSeq) return;
+    if (live.ok && live.boards?.length) {
+      result = buildNextFastestBoard({ boards: live.boards });
+      isLive = true;
+      note = 'Live Darwin departures (next 20 trains per station).';
+    } else {
+      const t = currentLocalHHMM();
+      result = buildNextFastestBoard({ boards: buildScheduledStationBoards(origins, { departTime: t }), departTime: t });
+      note = `Live feed unavailable, so this is a timetable estimate from ${t}.`;
+    }
+  } else {
+    const t = plannerState.departTime || '09:00';
+    result = buildNextFastestBoard({ boards: buildScheduledStationBoards(origins, { departTime: t }), departTime: t });
+    note = `Timetable estimate from ${t} (typical stopping patterns).`;
+  }
+  if (seq !== nfState.fetchSeq) return;
+  nfState.lastResult = { result, isLive };
+  if (badge) {
+    badge.className = `pill ${isLive ? 'pos' : 'neutral'}`;
+    badge.textContent = isLive ? 'Live Darwin LDBWS' : 'Timetable estimate';
+  }
+  if (foot) {
+    foot.textContent = `${note} ${result.rows.length} destinations. Earliest arrival wins; on a tie, the later departure. Tap a row for its calling points.`;
+  }
+  renderNextFastestBoardHtml(result, { isLive });
+}
+
+function bindNextFastestEvents() {
+  const presetsEl = byId('nf-presets');
+  if (presetsEl) {
+    presetsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-nf-preset]');
+      if (!btn) return;
+      nfState.origins = btn.dataset.nfPreset.split(',');
+      nfState.expanded.clear();
+      renderNextFastestPanel();
+    });
+  }
+  const chipsEl = byId('nf-origin-chips');
+  if (chipsEl) {
+    chipsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-nf-remove]');
+      if (!btn || nfState.origins.length <= 1) return;
+      nfState.origins = nfState.origins.filter((c) => c !== btn.dataset.nfRemove);
+      renderNextFastestPanel();
+    });
+  }
+  const addEl = byId('nf-add-origin');
+  if (addEl) {
+    addEl.addEventListener('change', (e) => {
+      const crs = String(e.target.value || '').toUpperCase();
+      e.target.value = '';
+      if (!crs || nfState.origins.includes(crs) || nfState.origins.length >= NF_MAX_ORIGINS) return;
+      nfState.origins = [...nfState.origins, crs];
+      renderNextFastestPanel();
+    });
+  }
+  const filterEl = byId('nf-filter');
+  if (filterEl) {
+    filterEl.addEventListener('input', (e) => {
+      nfState.filter = e.target.value || '';
+      if (nfState.lastResult) renderNextFastestBoardHtml(nfState.lastResult.result, { isLive: nfState.lastResult.isLive });
+    });
+  }
+  const boardEl = byId('nf-board');
+  if (boardEl) {
+    boardEl.addEventListener(
+      'toggle',
+      (e) => {
+        const el = e.target;
+        if (!(el instanceof HTMLElement) || !el.matches('details[data-nf-dest]')) return;
+        if (el.open) nfState.expanded.add(el.dataset.nfDest);
+        else nfState.expanded.delete(el.dataset.nfDest);
+      },
+      true
+    );
+  }
 }

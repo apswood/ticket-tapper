@@ -53,6 +53,19 @@ function diffMinutes(startHHMM, endHHMM) {
   return d >= 0 ? d : null;
 }
 
+/**
+ * Stable identity for one physical train across different stations' boards.
+ * Prefers the RSID; otherwise operator + final destination + its booked arrival
+ * there (identical on every board that shows the train).
+ */
+export function trainKeyFor(svc, callingPoints) {
+  if (svc?.rsid) return `rsid:${svc.rsid}`;
+  const last = callingPoints[callingPoints.length - 1];
+  const destCrs = svc?.destination?.[0]?.crs || last?.crs || '';
+  if (!last?.st) return null;
+  return `sched:${svc?.operatorCode || ''}:${destCrs}:${last.st}`;
+}
+
 export function normalizeDarwinBoard(rawBoard, originCrs, filterToCrs) {
   const trainServices = Array.isArray(rawBoard?.trainServices) ? rawBoard.trainServices : [];
   const services = trainServices.map((svc) => {
@@ -61,20 +74,27 @@ export function normalizeDarwinBoard(rawBoard, originCrs, filterToCrs) {
     const isCancelled = Boolean(svc.isCancelled) || /^cancelled$/i.test(etd);
     const effectiveDep = /^\d{2}:\d{2}$/.test(etd) ? etd : std;
 
-    const callingLists = Array.isArray(svc.subsequentCallingPoints) ? svc.subsequentCallingPoints : [];
-    const callingPoints = [];
-    for (const list of callingLists) {
-      const pts = Array.isArray(list?.callingPoint) ? list.callingPoint : [];
-      for (const pt of pts) {
-        callingPoints.push({
-          crs: String(pt.crs || '').toUpperCase(),
-          name: pt.locationName || pt.crs || '',
-          st: pt.st || null,
-          et: pt.et || 'On time',
-          isCancelled: Boolean(pt.isCancelled) || /^cancelled$/i.test(pt.et || ''),
-        });
+    // GetDepBoardWithDetails returns both lists: previousCallingPoints ("called at",
+    // with actual times in `at` once passed) and subsequentCallingPoints ("calling at").
+    const readCallingPoints = (lists) => {
+      const out = [];
+      for (const list of Array.isArray(lists) ? lists : []) {
+        const pts = Array.isArray(list?.callingPoint) ? list.callingPoint : [];
+        for (const pt of pts) {
+          out.push({
+            crs: String(pt.crs || '').toUpperCase(),
+            name: pt.locationName || pt.crs || '',
+            st: pt.st || null,
+            et: pt.et || (pt.at ? null : 'On time'),
+            at: pt.at || null,
+            isCancelled: Boolean(pt.isCancelled) || /^cancelled$/i.test(pt.et || ''),
+          });
+        }
       }
-    }
+      return out;
+    };
+    const callingPoints = readCallingPoints(svc.subsequentCallingPoints);
+    const previousCallingPoints = readCallingPoints(svc.previousCallingPoints);
 
     const destCall = filterToCrs
       ? callingPoints.find((p) => p.crs === filterToCrs)
@@ -98,6 +118,15 @@ export function normalizeDarwinBoard(rawBoard, originCrs, filterToCrs) {
       operator: svc.operator || 'National Rail',
       operatorCode: svc.operatorCode || null,
       callingPoints,
+      previousCallingPoints,
+      atd: svc.atd || null,
+      // Retail Service ID: the same physical train carries the same RSID on every
+      // station's board (LDBWS serviceID is per-location), so use it to match trains.
+      rsid: svc.rsid || null,
+      trainKey: trainKeyFor(svc, callingPoints),
+      originOfService: svc.origin?.[0]?.locationName || null,
+      finalDestinationCrs: svc.destination?.[0]?.crs || null,
+      finalDestinationName: svc.destination?.[0]?.locationName || null,
       estimatedArrival: destArrTime,
       journeyMinutes: effectiveDep && destArrTime ? diffMinutes(effectiveDep, destArrTime) : null,
     };

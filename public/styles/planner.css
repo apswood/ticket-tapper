@@ -622,3 +622,541 @@
     flex: 1 1 auto;
   }
 }
+
+/* ---- Calling at / called at: expandable route line diagram ---- */
+.planner-table tr:has(+ tr.planner-route-row) td {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+
+.planner-table tr.planner-route-row td {
+  padding-top: 0;
+}
+
+.planner-route > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-small);
+  color: var(--muted);
+  padding: 4px 0;
+}
+
+.planner-route > summary::-webkit-details-marker {
+  display: none;
+}
+
+.planner-route > summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+  flex: none;
+}
+
+.planner-route[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.planner-route > summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.planner-route-summary {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.planner-route-key {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.planner-route-sep {
+  color: var(--faint);
+}
+
+.planner-route-pos {
+  flex: none;
+}
+
+.planner-route-body {
+  padding: 6px 0 10px 18px;
+}
+
+.planner-route-meta {
+  margin: 0 0 10px;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+.route-line {
+  --route-col-time: 64px;
+  --route-col-node: 22px;
+  --route-line: color-mix(in srgb, var(--accent) 70%, var(--border));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 620px;
+}
+
+.route-stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--route-col-time) var(--route-col-node) minmax(0, max-content) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  min-height: 30px;
+  font-size: var(--fs-small);
+  color: var(--ink);
+}
+
+/* the track: a segment from each node down to the next one */
+.route-stop::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--route-col-time) + 8px + (var(--route-col-node) / 2) - 2px);
+  top: 50%;
+  height: 100%;
+  width: 4px;
+  background: var(--route-line);
+  border-radius: 2px;
+}
+
+.route-stop:last-child::after {
+  display: none;
+}
+
+.route-time {
+  text-align: right;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.route-time-was {
+  font-size: 0.85em;
+  text-decoration: line-through;
+  color: var(--faint);
+}
+
+.route-node {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid var(--route-line);
+}
+
+.route-name {
+  min-width: 0;
+}
+
+.route-crs {
+  font-size: 0.8em;
+  color: var(--faint);
+  letter-spacing: 0.04em;
+}
+
+.route-tag {
+  justify-self: start;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* called at (before your station), and the part after you alight */
+.route-stop.is-previous,
+.route-stop.is-beyond {
+  color: var(--muted);
+}
+
+.route-stop.is-previous::after,
+.route-stop.is-beyond::after,
+.route-stop.is-destination::after {
+  background: var(--border);
+}
+
+.route-stop.is-previous .route-node,
+.route-stop.is-beyond .route-node {
+  width: 10px;
+  height: 10px;
+  border-width: 2px;
+  border-color: var(--control);
+}
+
+/* your journey: board and alight */
+.route-stop.is-origin,
+.route-stop.is-destination {
+  font-weight: 700;
+}
+
+.route-stop.is-origin .route-node,
+.route-stop.is-destination .route-node {
+  width: 16px;
+  height: 16px;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.route-stop.is-destination .route-tag,
+.route-stop.is-origin .route-tag {
+  color: var(--accent);
+}
+
+/* already travelled */
+.route-stop.is-passed .route-node {
+  background: var(--route-line);
+}
+
+.route-stop.is-passed.is-previous .route-node {
+  background: var(--control);
+}
+
+.route-stop.is-cancelled .route-name {
+  text-decoration: line-through;
+  color: var(--negative);
+}
+
+.route-stop.is-cancelled .route-tag {
+  color: var(--negative);
+}
+
+/* where the train is now */
+.route-train {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--route-col-time) + 8px + (var(--route-col-node) / 2));
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  background: var(--warning);
+  color: #fff;
+  box-shadow: 0 0 0 3px var(--surface);
+}
+
+.route-train.is-moving {
+  top: calc(50% + var(--route-frac, 0.5) * 100%);
+  animation: route-train-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes route-train-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px var(--surface), 0 0 0 3px color-mix(in srgb, var(--warning) 40%, transparent); }
+  50% { box-shadow: 0 0 0 3px var(--surface), 0 0 0 8px color-mix(in srgb, var(--warning) 0%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-train.is-moving {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .route-line {
+    --route-col-time: 48px;
+  }
+  .route-tag {
+    grid-column: 3;
+  }
+  .planner-route-body {
+    padding-left: 4px;
+  }
+}
+
+/* keep the diagram in view when the departures table scrolls sideways on phones */
+.planner-route {
+  position: sticky;
+  left: 0;
+  max-width: calc(100vw - 48px);
+}
+
+/* ---- Same train boarded at more than one station ---- */
+.planner-also-from {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+.planner-also-from li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+
+.planner-also-from .crs-tag {
+  font-size: 0.85em;
+  padding: 1px 6px;
+}
+
+.planner-also-label,
+.planner-also-meta {
+  white-space: nowrap;
+}
+
+.route-stop.is-alt-board {
+  font-weight: 700;
+}
+
+.route-stop.is-alt-board .route-node {
+  width: 14px;
+  height: 14px;
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.route-stop.is-alt-board .route-tag {
+  color: var(--accent);
+}
+
+/* ---- "Next fastest to" board (station-style) ---- */
+.nf-panel {
+  margin-top: 16px;
+}
+
+.nf-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 12px;
+}
+
+.nf-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 280px);
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.nf-chip-x {
+  margin-left: 2px;
+  opacity: 0.7;
+}
+
+.nf-board {
+  --nf-bg: #0b1a3a;
+  --nf-band: #1d3fb8;
+  --nf-head: #f4e27a;
+  --nf-ink: #f8fafc;
+  --nf-muted: #b8c4dc;
+  --nf-rule: rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--nf-bg);
+  color: var(--nf-ink);
+}
+
+.nf-board .empty-state {
+  color: var(--nf-muted);
+  padding: 18px;
+}
+
+.nf-board-inner {
+  --nf-cols: minmax(140px, 2.2fr) 70px 54px minmax(110px, 1.4fr) 110px;
+  max-height: 640px;
+  overflow: auto;
+}
+
+.nf-board-inner.is-multi {
+  --nf-cols: minmax(140px, 2.2fr) 70px 64px 54px minmax(110px, 1.4fr) 110px;
+}
+
+.nf-row {
+  display: grid;
+  grid-template-columns: var(--nf-cols);
+  gap: 10px;
+  align-items: center;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--nf-rule);
+  font-size: var(--fs-body, 0.95rem);
+}
+
+.nf-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--nf-band);
+  color: var(--nf-head);
+  font-weight: 700;
+  font-size: var(--fs-small);
+  letter-spacing: 0.02em;
+}
+
+.nf-item > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.nf-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+.nf-item > summary:hover,
+.nf-item[open] > summary {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.nf-item > summary:focus-visible {
+  outline: 2px solid var(--nf-head);
+  outline-offset: -2px;
+}
+
+.nf-dest {
+  font-weight: 600;
+}
+
+.nf-time,
+.nf-plat {
+  font-weight: 600;
+}
+
+.nf-exp {
+  display: block;
+  font-size: 0.78em;
+  color: #fbbf24;
+}
+
+.nf-op {
+  color: var(--nf-muted);
+}
+
+.nf-arr small {
+  color: var(--nf-muted);
+  margin-left: 4px;
+}
+
+.nf-from .crs-tag {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--nf-ink);
+  border-color: transparent;
+}
+
+.nf-detail {
+  background: var(--surface);
+  color: var(--ink);
+  padding: 8px 14px 4px;
+  border-bottom: 1px solid var(--nf-rule);
+}
+
+.nf-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+.nf-foot {
+  margin-top: 8px;
+}
+
+@media (max-width: 720px) {
+  .nf-controls {
+    grid-template-columns: 1fr;
+  }
+  .nf-board-inner,
+  .nf-board-inner.is-multi {
+    --nf-cols: minmax(0, 1fr) 52px 70px;
+  }
+  .nf-op,
+  .nf-plat,
+  .nf-from,
+  .nf-head span:nth-child(n + 3):not(:last-child) {
+    display: none;
+  }
+}
+
+/* ---- Planner controls: wrap instead of overflowing the panel ---- */
+.planner-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 14px;
+}
+
+.planner-controls > * {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.planner-controls > .planner-field-corridor {
+  flex: 1 1 260px;
+}
+
+.planner-controls > #planner-time-field {
+  flex: 0 0 120px;
+}
+
+.planner-controls > .planner-field-split {
+  flex: 0 1 150px;
+}
+
+.planner-controls > .planner-field-split .input {
+  width: 100%;
+}
+
+.planner-crs-input::placeholder {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+
+.planner-refresh-wrap {
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .planner-controls > *,
+  .planner-controls > .planner-field-split,
+  .planner-controls > #planner-time-field {
+    flex: 1 1 100%;
+  }
+  .planner-refresh-wrap {
+    margin-left: 0;
+  }
+}
+
+/* origin column: keep text off the row edge and give "also from" lines room */
+.planner-table tbody tr:not(.planner-route-row) > td:first-child,
+.planner-table thead th:first-child {
+  padding-left: 12px;
+  min-width: 240px;
+}
+
+.planner-table tr.planner-route-row > td {
+  padding-left: 12px;
+}
+
+/* Cross-London: one card when the fastest route is also the cheapest */
+.pathfinder-cards-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 720px;
+}
+
+.pathfinder-route-card.is-both {
+  border-color: var(--notice-pos-border);
+}

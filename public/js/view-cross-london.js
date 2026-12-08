@@ -162,7 +162,7 @@ function renderRouteCardHtml(title, badgeCls, route) {
           return `
             <li class="route-leg-item">
               <div class="route-leg-top">
-                <span class="route-leg-stations">${escapeHtml(leg.fromName)} -&gt; ${escapeHtml(leg.toName)}</span>
+                <span class="route-leg-stations">${escapeHtml(leg.fromName)} → ${escapeHtml(leg.toName)}</span>
                 <span class="route-leg-mins num">${escapeHtml(String(leg.mins))} min</span>
               </div>
               <div class="route-leg-meta">
@@ -199,6 +199,11 @@ function renderRouteCardHtml(title, badgeCls, route) {
   `;
 }
 
+function routeSignature(route) {
+  if (!route) return '';
+  return (route.legs || []).map((l) => `${l.fromName}|${l.toName}|${l.mode}|${l.line}`).join('>') + `#${route.totalMins}#${route.fareGbp}`;
+}
+
 function renderCrossRoutes() {
   const tradeoffEl = byId('pathfinder-tradeoff');
   const fastestEl = byId('pathfinder-card-fastest');
@@ -206,6 +211,9 @@ function renderCrossRoutes() {
   if (!tradeoffEl || !fastestEl || !cheapestEl) return;
 
   if (crossState.from === crossState.to) {
+    tradeoffEl.hidden = false;
+    cheapestEl.hidden = false;
+    byId('pathfinder-cards-grid')?.classList.remove('is-single');
     tradeoffEl.className = 'notice-banner pathfinder-tradeoff';
     tradeoffEl.innerHTML = '<strong>Same station selected:</strong> <p>Pick two different London stations to compare fastest vs Zone 1-avoiding routes.</p>';
     fastestEl.innerHTML = '<div class="empty-state">Select a different destination station.</div>';
@@ -219,6 +227,7 @@ function renderCrossRoutes() {
   });
 
   if (!res.ok) {
+    tradeoffEl.hidden = false;
     tradeoffEl.className = 'notice-banner pathfinder-tradeoff';
     tradeoffEl.innerHTML = `<strong>Route unavailable:</strong> <p>${escapeHtml(res.error || 'Could not compute route.')}</p>`;
     fastestEl.innerHTML = '';
@@ -227,6 +236,21 @@ function renderCrossRoutes() {
   }
 
   const { fastest, cheapest, tradeoff } = res;
+  const gridEl = byId('pathfinder-cards-grid');
+  const sameRoute = routeSignature(fastest) === routeSignature(cheapest);
+  if (gridEl) gridEl.classList.toggle('is-single', sameRoute);
+  cheapestEl.hidden = sameRoute;
+  fastestEl.classList.toggle('is-both', sameRoute);
+
+  if (sameRoute) {
+    // One route wins on both counts: a single card says it all, no banner needed.
+    tradeoffEl.hidden = true;
+    tradeoffEl.innerHTML = '';
+    fastestEl.innerHTML = renderRouteCardHtml('Fastest and cheapest', 'is-positive-price', fastest);
+    cheapestEl.innerHTML = '';
+    return;
+  }
+  tradeoffEl.hidden = false;
   if (tradeoff.costSavingGbp > 0) {
     tradeoffEl.className = 'notice-banner positive pathfinder-tradeoff';
     const rateNote = tradeoff.valuePerHourGbp
