@@ -27,8 +27,12 @@ jobs:
         run: npm run verify:fares
       - name: Run static site hygiene checks
         run: npm run check
+      - name: Run headless browser UI smoke tests
+        run: npm run test:ui
       - name: Build fingerprinted dist bundle
         run: npm run build
+      - name: Verify built dist bundle integrity
+        run: npm run check:dist
       - name: Validate Wrangler deployment bundle (dry-run)
         env:
           npm_config_yes: "true"
