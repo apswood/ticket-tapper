@@ -178,14 +178,14 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 3.1 — Accessibility Remediation, Search/Chart UX & SW Update Banner (3-way parallel)
 
-- [ ] **Stream E (`P2`):** `TICK-P03-01` (Remediate expandable row ARIA roles, search labels, chart `aria-live` scrubbing, drawer focus trap, and segmented Home/End keys)
-- [ ] **Stream D (`P3`):** `TICK-P03-02` (Add search-hero form submit, quick-pick corridor chips, interactive chart bars, and Route Gaps calculator links)
-- [ ] **Stream C (`P3`):** `TICK-P03-03` (Add Service Worker update-ready reload banner and CI `build:dist` verification gate)
-- [ ] **Stream D (`P2`):** `TICK-P03-05` (Fix calculator contextual links fallback (`Putney to Euston`) and allow any NR CRS station for `Next trains to...`)
+- [x] **Stream E (`P2`):** `TICK-P03-01` (Remediate expandable row ARIA roles, search labels, chart `aria-live` scrubbing, drawer focus trap, and segmented Home/End keys)
+- [x] **Stream D (`P3`):** `TICK-P03-02` (Add search-hero form submit, quick-pick corridor chips, interactive chart bars, and Route Gaps calculator links)
+- [x] **Stream C (`P3`):** `TICK-P03-03` (Add Service Worker update-ready reload banner and CI `build:dist` verification gate)
+- [x] **Stream D (`P2`):** `TICK-P03-05` (Fix calculator contextual links fallback (`Putney to Euston`) and allow any NR CRS station for `Next trains to...`)
 
 #### Wave 3.2 — Automated Headless Browser Verification
 
-- [ ] **Stream F (`P3`):** `TICK-P03-04` (Add headless browser smoke test suite covering URL routing, saved routes, accessibility, and offline PWA caching)
+- [x] **Stream F (`P3`):** `TICK-P03-04` (Add headless browser smoke test suite covering URL routing, saved routes, accessibility, and offline PWA caching)
 
 ### Queue Batch 4 — Milestone M4: Fare Engine & Coverage Expansion
 
