@@ -9,7 +9,9 @@ import {
   minedMoreLabel,
 } from '../public/js/mined-anomalies.js';
 import { MINED_ANOMALIES } from '../public/js/mined-anomalies-data.js';
-import { formatGBP } from '../public/js/engine.js';
+import { RAIL_SPLITS } from '../public/js/rail-splits-data.js';
+import { buildRailcardNoteHtml, buildRailSplitHtml, compareRailSplit, findRailSplit, railSplitHeadline } from '../public/js/rail-splits.js';
+import { evaluateJourney, formatGBP } from '../public/js/engine.js';
 import { escapeHtml } from '../public/js/ui-utils.js';
 
 const helpers = { escapeHtml, formatGBP };
@@ -127,5 +129,54 @@ test('Mined anomalies: the shipped data file renders in every section', () => {
   for (const s of MINED_SECTIONS) {
     assert.ok(Array.isArray(MINED_ANOMALIES[s.key]) && MINED_ANOMALIES[s.key].length <= 25);
     assert.doesNotMatch(buildMinedSectionHtml(s, MINED_ANOMALIES, helpers).html, /undefined|NaN|\[object/);
+  }
+});
+
+const calcSplit = (from, to, journeyType, over = {}) => {
+  const input = {
+    from, to, railcard: 'None', travelWindow: 'Weekday Off-Peak', journeyType, londonZones: 'None (Terminus only)', daysLabel: '1 day', ...over,
+  };
+  const res = evaluateJourney(input, { month: 6 });
+  return { res, split: findRailSplit(RAIL_SPLITS, { fromCrs: res.fromStn.crs, toCrs: res.toStn.crs, travelWindow: input.travelWindow, journeyType }) };
+};
+
+test('Rail splits: Watford to Milton Keynes splits at Bletchley on a single but not a day return', () => {
+  const { res, split } = calcSplit('Watford Junction', 'Milton Keynes Central', 'Single (One-Way)');
+  const found = compareRailSplit(res, split);
+  assert.deepEqual([found.total, found.saving, split.legs[0].to], [15.9, 7.6, 'Bletchley']);
+  assert.equal(railSplitHeadline(found, res), 'Split on some trains: £15.90');
+  const estimate = { options: [{ weekly: 12, fare: { singleLegWarning: true } }] };
+  assert.equal(railSplitHeadline(found, estimate), 'Estimate. Split tickets: £15.90');
+  const note = buildRailcardNoteHtml(found, 'Network Railcard');
+  for (const text of ['£15.90', 'Bletchley', 'not priced splits with a Network Railcard', 'data-set-railcard="None"']) assert.ok(note.includes(text), text);
+  const html = buildRailSplitHtml(found, res, 'Tuesday');
+  for (const text of ['£15.90', '£7.60', 'Watford Junction to Bletchley', 'must call at Bletchley', `Works on the ${split.dep}`, 'time limits', 'National Rail']) {
+    assert.ok(html.includes(text), text);
+  }
+  assert.equal(calcSplit('Watford Junction', 'Milton Keynes Central', 'Return (Same Day)').split, null);
+});
+
+test('Rail splits: only shown when cheaper than every real price', () => {
+  const split = { through: 20, throughTicket: 'Through', price: 15, legs: [] };
+  const res = (options, over = {}) => ({ londonAddon: 0, days: 1, lowOrder: 1, options, ...over });
+  const at = (id, weekly, fare = null) => ({ id, weekly, shortLabel: id, fare });
+  assert.equal(compareRailSplit(res([]), split).saving, 5);
+  assert.equal(compareRailSplit(res([at('direct', 14)]), split), null);
+  assert.equal(compareRailSplit(res([at('contactless', 14)]), split), null);
+  assert.equal(compareRailSplit(res([at('direct', 14, { singleLegWarning: true })]), split).saving, 5, 'estimated single ignored');
+  assert.equal(compareRailSplit(res([at('contactless', 14)], { lowOrder: 2 }), split).saving, 5, 'daily cap is not a fare');
+  assert.deepEqual(
+    (({ total, saving }) => [total, saving])(compareRailSplit(res([at('direct', 50)], { days: 3, londonAddon: 1 }), split)), [48, 2]
+  );
+  assert.equal(compareRailSplit(res([]), null), null);
+});
+
+test('Rail splits: generated file matches the miner run and every split beats its through ticket', () => {
+  assert.equal(RAIL_SPLITS.meta.sourceHash, MINED_ANOMALIES.meta.sourceHash);
+  for (const [pair, rows] of Object.entries(RAIL_SPLITS.splits)) {
+    for (const r of rows) {
+      assert.ok(r[7].length >= 2, pair);
+      assert.ok(r[7].reduce((s, l) => s + l[1], 0) < r[2], pair);
+    }
   }
 });

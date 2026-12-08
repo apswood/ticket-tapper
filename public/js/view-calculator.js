@@ -27,6 +27,7 @@ import {
 } from './ui-utils.js';
 import { renderCorridor } from './corridor-svg.js';
 import { renderSeasonCallout } from './season-callout.js';
+import { renderRailSplit } from './rail-splits.js';
 import { buildContextualLinksData, renderContextualLinks } from './calc-context-links.js';
 export { renderCorridor, buildContextualLinksData };
 
@@ -586,6 +587,7 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
     .join('');
 
   renderSeasonCallout($('season-callout'), res);
+  renderRailSplit($('rail-split'), res);
 
   const rcBreakEl = $('railcard-breakeven');
   if (rcBreakEl) {
@@ -798,9 +800,8 @@ export function bindCalculatorInteractions({ state, onInputChange, onOpenBenchma
     });
   }
 
-  const rcBreakEl = $('railcard-breakeven');
-  if (rcBreakEl) {
-    rcBreakEl.addEventListener('click', (e) => {
+  for (const rcSwitchEl of [$('railcard-breakeven'), $('rail-split')]) {
+    rcSwitchEl?.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-set-railcard]');
       if (!btn) return;
       const nextRc = btn.dataset.setRailcard;
