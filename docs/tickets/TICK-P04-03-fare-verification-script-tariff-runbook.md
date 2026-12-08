@@ -18,7 +18,7 @@ As `FARES_DB` scales past 400+ rows and prepares for Phase 5 corridor expansions
 
 ## 2. Dependencies & Execution Order
 - **Input Prerequisites:** `TICK-P02-03`
-- **Blocks:** `TICK-P05-01`, `TICK-P05-02`, `TICK-P05-03`
+- **Blocks:** `TICK-P05-01`, `TICK-P05-02`, `TICK-P05-03`, `TICK-P07-01`
 - **Concurrency Compatibility:** Safe to run in parallel with `TICK-P04-01` and `TICK-P04-02` (Wave 4.1). Write ownership is `scripts/verify-fares.mjs`, `docs/tariff-refresh-runbook.md`, `package.json`, and `.github/workflows/ci.yml`.
 
 ## 3. Scope Boundaries & Deliverables
