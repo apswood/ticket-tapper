@@ -191,12 +191,12 @@ function checkSeasonFares(seasonFares, stationByName, errors) {
 
 function checkRouteMeta(routeMeta, stations, stationByName, errors) {
   for (const [routeId, meta] of Object.entries(routeMeta)) {
-    if (routeId === 'TL') {
+    if (meta.through) {
       if (meta.defaultTerminal !== null) {
-        errors.push(`ROUTE_META.TL: expected defaultTerminal to be null (got ${JSON.stringify(meta.defaultTerminal)})`);
+        errors.push(`ROUTE_META.${routeId}: expected defaultTerminal to be null (got ${JSON.stringify(meta.defaultTerminal)})`);
       }
       if (meta.oysterLastOrder !== null || meta.contactlessLastOrder !== null) {
-        errors.push(`ROUTE_META.TL: expected oysterLastOrder and contactlessLastOrder to be null`);
+        errors.push(`ROUTE_META.${routeId}: expected oysterLastOrder and contactlessLastOrder to be null`);
       }
       continue;
     }

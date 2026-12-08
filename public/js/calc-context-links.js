@@ -105,6 +105,7 @@ export function buildContextualLinksData(res) {
   const isZoneOrCross =
     res.lowOrder === 0 ||
     res.route === 'TL' ||
+    res.route === 'XR' ||
     res.isCrossLondon ||
     res.isPureTube ||
     res.londonAddon > 0 ||

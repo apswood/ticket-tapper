@@ -203,6 +203,10 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 - [x] **Stream A (`P4`):** `TICK-P05-02` (Add GEML corridor Liverpool Street–Shenfield/Chelmsford/Colchester fares, routing, and tests)
 - [x] **Stream A (`P4`):** `TICK-P05-03` (Add SEML & HS1 Kent corridor St Pancras/Charing Cross–Ashford/Kent fares, routing, and tests)
 
+#### Wave 5.2 — Direct fare coverage
+
+- [x] **Stream A (`P3`):** `TICK-P05-04` (Add station-to-station and cross-London through fares from the RDM feed)
+
 ### Queue Batch 6 — Milestone M6: Rail Data Marketplace, Multi-Terminus Planner & Cross-London Pathfinding
 
 #### Wave 6.1 — RDM Open Licence Gate & Cross-London Dijkstra Pathfinding (2-way parallel)
