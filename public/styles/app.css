@@ -1442,6 +1442,36 @@ select.input {
 .anomaly-journey { font-weight: 600; }
 .anomalies-table .pill { margin-top: 6px; }
 .anomaly-also { margin-top: 4px; font-size: 12px; color: var(--muted); }
-.disclaimer-panel h2 { font-size: var(--fs-small, 13px); text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 6px; }
-.disclaimer-panel p { margin: 0; font-size: 13px; color: var(--muted); max-width: 90ch; }
-.desk-note a { color: inherit; }
+/* Disclaimer & data licences view */
+#view-disclaimer .disclaimer-section > header {
+  margin-bottom: 10px;
+}
+
+#view-disclaimer .disclaimer-section p {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+#view-disclaimer .disclaimer-section p + p {
+  margin-top: 12px;
+}
+
+#view-disclaimer .disclaimer-section strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.desk-note a {
+  color: var(--navy-ink);
+  text-decoration: underline;
+  text-decoration-color: rgba(201, 207, 219, 0.35);
+  text-underline-offset: 2px;
+  transition: color var(--t-ui) var(--ease-out), text-decoration-color var(--t-ui) var(--ease-out);
+}
+
+.desk-note a:hover {
+  color: #fff;
+  text-decoration-color: currentColor;
+}

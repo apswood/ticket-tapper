@@ -1170,6 +1170,20 @@
   box-shadow: var(--shadow-card);
 }
 
+.railcard-breakeven.is-warn {
+  border-color: var(--notice-warn-border);
+  background: var(--notice-warn-bg);
+}
+
+.railcard-breakeven.is-warn .railcard-breakeven-title {
+  color: var(--notice-warn-ink);
+}
+
+.railcard-breakeven.is-suggest {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  background: color-mix(in srgb, var(--accent-wash) 45%, var(--surface));
+}
+
 .railcard-breakeven-head {
   display: flex;
   align-items: center;
@@ -1186,6 +1200,10 @@
 }
 
 .railcard-breakeven-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   font-family: var(--font-head);
   font-size: 0.92rem;
   font-weight: 600;
@@ -1208,6 +1226,31 @@
   padding: 4px 10px;
   border-radius: var(--radius-pill);
   white-space: nowrap;
+}
+
+.railcard-advice-btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.railcard-breakeven.is-warn .railcard-advice-btn {
+  background: var(--surface);
+  border-color: var(--notice-warn-border);
+  color: var(--notice-warn-ink);
+}
+
+.railcard-breakeven.is-warn .railcard-advice-btn:hover {
+  background: var(--pill-warning-bg);
+}
+
+.railcard-breakeven.is-suggest .railcard-advice-btn {
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
+  color: var(--accent);
+}
+
+.railcard-breakeven.is-suggest .railcard-advice-btn:hover {
+  background: var(--accent-wash);
 }
 
 /* ---------- Chart and guidance pair ---------- */
