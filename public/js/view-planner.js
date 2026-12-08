@@ -19,7 +19,8 @@ import {
   fetchLiveMultiTerminus,
 } from './journey-planner.js';
 import { RDM_STATIONS, getRdmStationInfo, RDM_STATIONS_META } from './rdm-stations.js';
-import { buildServiceRoute, locateTrain, stationNameFor, allPatternStations } from './line-patterns.js';
+import { stationNameFor, allPatternStations } from './line-patterns.js';
+import { routeDiagram, renderRouteRow } from './planner-route.js';
 
 const MAX_ORIGINS = 6;
 const GROUP_ORDER = PLANNER_LINE_GROUPS;
@@ -36,7 +37,77 @@ const plannerState = {
   splitCrs: '',
   fetchSeq: 0,
   expandedRoutes: new Set(), // serviceIds whose calling-point diagram is open
+  tab: readStoredTab(), // 'going' | 'nf': which board is showing
+  stale: false, // a render was skipped while the "Going to" tab was hidden
 };
+
+// ==================== Tabs: "Going to" | "Next fastest from" ====================
+const PLANNER_TABS = ['going', 'nf'];
+const TAB_STORAGE_KEY = 'tt-planner-tab';
+
+function readStoredTab() {
+  try {
+    const t = globalThis.localStorage?.getItem(TAB_STORAGE_KEY);
+    return t === 'nf' ? 'nf' : 'going';
+  } catch {
+    return 'going';
+  }
+}
+
+function normaliseTab(raw) {
+  const t = String(raw || '').trim().toLowerCase();
+  if (t === 'nf' || t === 'next-fastest' || t === 'fastest') return 'nf';
+  if (t === 'going' || t === 'going-to' || t === 'termini') return 'going';
+  return '';
+}
+
+function applyTabUi() {
+  for (const btn of document.querySelectorAll('[data-planner-tab]')) {
+    const on = btn.dataset.plannerTab === plannerState.tab;
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    btn.tabIndex = on ? 0 : -1;
+    const panel = byId(btn.getAttribute('aria-controls'));
+    if (panel) panel.hidden = !on;
+  }
+}
+
+function setPlannerTab(tab, { focus = false } = {}) {
+  const next = normaliseTab(tab);
+  if (!next) return;
+  const changed = next !== plannerState.tab;
+  plannerState.tab = next;
+  try {
+    globalThis.localStorage?.setItem(TAB_STORAGE_KEY, next);
+  } catch {
+    /* storage blocked: tab choice just won't persist */
+  }
+  applyTabUi();
+  if (focus) byId(next === 'nf' ? 'planner-tab-nf' : 'planner-tab-going')?.focus();
+  if (!changed || !plannerState.initialized) return;
+  // Only the visible board fetches; catch up the one that was skipped while hidden.
+  if (next === 'going' && plannerState.stale) renderMultiTerminusPanel();
+  if (next === 'nf' && nfState.stale) renderNextFastestPanel();
+}
+
+function bindTabEvents() {
+  const list = document.querySelector('.planner-tabs[role="tablist"]');
+  if (!list) return;
+  list.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-planner-tab]');
+    if (btn) setPlannerTab(btn.dataset.plannerTab);
+  });
+  list.addEventListener('keydown', (e) => {
+    const i = PLANNER_TABS.indexOf(plannerState.tab);
+    let j = -1;
+    if (e.key === 'ArrowRight') j = (i + 1) % PLANNER_TABS.length;
+    else if (e.key === 'ArrowLeft') j = (i - 1 + PLANNER_TABS.length) % PLANNER_TABS.length;
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = PLANNER_TABS.length - 1;
+    if (j < 0) return;
+    e.preventDefault();
+    setPlannerTab(PLANNER_TABS[j], { focus: true });
+  });
+}
 
 // "Next fastest to" board (station-style: every destination, the train that gets there first)
 const NF_MAX_ORIGINS = 6;
@@ -56,6 +127,7 @@ const nfState = {
   expanded: new Set(),
   fetchSeq: 0,
   lastResult: null,
+  stale: true, // nothing rendered yet
 };
 
 const byId = (id) => document.getElementById(id);
@@ -260,140 +332,6 @@ function syncControlsFromState() {
     const raw = String(plannerState.splitCrs || '').trim().toUpperCase();
     splitHint.textContent = raw.length > 0 && !/^[A-Z]{3}$/.test(raw) ? 'Enter 3-letter CRS (e.g. FPK)' : '';
   }
-}
-
-function londonNowMinutes() {
-  try {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Europe/London',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).formatToParts(new Date());
-    const h = Number(parts.find((x) => x.type === 'hour')?.value) % 24;
-    const m = Number(parts.find((x) => x.type === 'minute')?.value);
-    if (Number.isFinite(h) && Number.isFinite(m)) return h * 60 + m;
-  } catch {
-    // fall through
-  }
-  const d = new Date();
-  return d.getHours() * 60 + d.getMinutes();
-}
-
-const TRAIN_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 1.5h8A2.5 2.5 0 0 1 14.5 4v6.5a2 2 0 0 1-1.6 2l1.3 1.8h-1.6l-1.2-1.7H4.6l-1.2 1.7H1.8l1.3-1.8a2 2 0 0 1-1.6-2V4A2.5 2.5 0 0 1 4 1.5Zm-.5 3V8h9V4.5h-9ZM4.5 10a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>';
-
-function stopNames(list, max) {
-  const names = list.map((s) => s.name);
-  if (names.length <= max) return names.join(', ');
-  return `${names.slice(0, max).join(', ')} +${names.length - max} more`;
-}
-
-/**
- * Expandable "Called at / Calling at" row with a vertical line diagram of the
- * whole service and a marker for where the train is now.
- */
-function routeDiagram(svc, { isLive, alsoBoard = [] } = {}) {
-  const stops = buildServiceRoute(svc);
-  const prev = stops.filter((s) => s.role === 'previous');
-  const destIdx = stops.findIndex((s) => s.role === 'destination');
-  const toDest = stops.filter((s, i) => s.role !== 'previous' && s.role !== 'origin' && (destIdx < 0 || i <= destIdx));
-  if (!prev.length && toDest.length <= 1 && stops.length <= 2) {
-    // Only the destination is known: nothing worth expanding.
-    return null;
-  }
-
-  const position = svc.isCancelled ? { state: 'unknown', index: -1, fraction: 0, label: '' } : locateTrain(stops, londonNowMinutes());
-  const sourceNote = isLive && !svc.isTimetableEstimate ? 'Live Darwin calling points' : 'Timetable estimate (typical stopping pattern)';
-  const finalName = svc.finalDestinationName || stops[stops.length - 1]?.name || '';
-  const startName = svc.originOfService || stops[0]?.name || '';
-
-  const summaryParts = [];
-  if (toDest.length) {
-    summaryParts.push(`<span class="planner-route-key">Calling at</span> ${escapeHtml(stopNames(toDest, 4))}`);
-  }
-  if (prev.length) {
-    summaryParts.push(`<span class="planner-route-key">Called at</span> ${escapeHtml(stopNames(prev.slice(-3).reverse(), 3))}${prev.length > 3 ? ' …' : ''}`);
-  }
-  const posPill = position.label && !['unknown', 'not-started'].includes(position.state)
-    ? `<span class="pill ${position.state === 'finished' ? 'neutral' : 'accent'} planner-route-pos">${escapeHtml(position.label)}</span>`
-    : '';
-
-  const items = stops
-    .map((s, i) => {
-      const passed = position.state !== 'unknown' && position.state !== 'not-started' && i <= position.index && !(position.state === 'at' && i === position.index);
-      const afterDest = destIdx >= 0 && i > destIdx;
-      const classes = [
-        'route-stop',
-        `is-${s.role}`,
-        passed ? 'is-passed' : '',
-        afterDest ? 'is-beyond' : '',
-        s.isCancelled ? 'is-cancelled' : '',
-        alsoBoard.includes(String(s.crs || '').toUpperCase()) ? 'is-alt-board' : '',
-      ].filter(Boolean).join(' ');
-
-      let tag = '';
-      if (s.role === 'origin') tag = 'Board here';
-      else if (alsoBoard.includes(String(s.crs || '').toUpperCase())) tag = 'Or board here';
-      else if (s.role === 'destination') tag = 'Alight';
-      else if (s.role === 'previous') tag = s.hasActual ? 'Called' : '';
-      if (s.isCancelled) tag = 'Cancelled';
-
-      const timeDiff = s.st && s.displayTime && s.displayTime !== s.st
-        ? `<span class="route-time-was">${escapeHtml(s.st)}</span>`
-        : '';
-
-      let marker = '';
-      if (position.index === i && position.state !== 'unknown') {
-        const frac = position.state === 'between' ? position.fraction : 0;
-        const where = position.state === 'between' ? 'is-moving' : 'is-stopped';
-        marker = `<span class="route-train ${where}" style="--route-frac:${frac.toFixed(2)}" title="${escapeHtml(position.label)}">${TRAIN_ICON}</span>`;
-      }
-
-      return `
-        <li class="${classes}">
-          <span class="route-time num">${escapeHtml(s.displayTime || '')}${timeDiff}</span>
-          <span class="route-node" aria-hidden="true"></span>
-          <span class="route-name">${escapeHtml(s.name)}${s.crs ? ` <span class="route-crs">${escapeHtml(s.crs)}</span>` : ''}</span>
-          ${tag ? `<span class="route-tag">${escapeHtml(tag)}</span>` : ''}
-          ${marker}
-        </li>
-      `;
-    })
-    .join('');
-
-  return {
-    summaryHtml: summaryParts.join(' <span class="planner-route-sep">·</span> '),
-    posPill,
-    bodyHtml: `
-      <div class="planner-route-body">
-        <p class="planner-route-meta">
-          ${svc.routeLabel ? `<strong>${escapeHtml(svc.routeLabel)}</strong> · ` : ''}${escapeHtml(startName)} to ${escapeHtml(finalName)} · ${escapeHtml(sourceNote)}
-        </p>
-        <ol class="route-line" aria-label="Stops for the ${escapeHtml(svc.std || '')} from ${escapeHtml(svc.originName || svc.originCrs)}">
-          ${items}
-        </ol>
-      </div>
-    `,
-  };
-}
-
-function renderRouteRow(svc, { isLive, alsoBoard = [], colspan = 7 }) {
-  const diagram = routeDiagram(svc, { isLive, alsoBoard });
-  if (!diagram) return '';
-  const open = plannerState.expandedRoutes.has(svc.serviceId);
-  return `
-    <tr class="planner-route-row${svc.isCancelled ? ' is-cancelled' : ''}">
-      <td colspan="${colspan}">
-        <details class="planner-route" data-route-service="${escapeHtml(svc.serviceId)}"${open ? ' open' : ''}>
-          <summary>
-            <span class="planner-route-summary">${diagram.summaryHtml}</span>
-            ${diagram.posPill}
-          </summary>
-          ${diagram.bodyHtml}
-        </details>
-      </td>
-    </tr>
-  `;
 }
 
 function renderStatusBadge(kind, text) {
@@ -606,7 +544,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
               <td>${fareCellHtml}</td>
               <td>${splitCellHtml}</td>
             </tr>
-            ${renderRouteRow(svc, { isLive, alsoBoard: others.map((o) => o.originCrs) })}
+            ${renderRouteRow(svc, { isLive, alsoBoard: others.map((o) => o.originCrs), expanded: plannerState.expandedRoutes.has(svc.serviceId) })}
           `;
         })
         .join('');
@@ -658,6 +596,11 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
 }
 
 async function renderMultiTerminusPanel() {
+  if (plannerState.tab !== 'going') {
+    plannerState.stale = true;
+    return;
+  }
+  plannerState.stale = false;
   const dest = plannerState.destination;
   const origins = plannerState.selectedOrigins.length
     ? plannerState.selectedOrigins
@@ -864,6 +807,7 @@ function bindEvents() {
   }
 
   bindNextFastestEvents();
+  bindTabEvents();
 }
 
 export function applyPlannerParams(rawParams) {
@@ -893,10 +837,15 @@ export function applyPlannerParams(rawParams) {
   if (/^\d{2}:\d{2}$/.test(time)) plannerState.departTime = time;
   const day = String(get('dayType') || get('day') || '').trim().toLowerCase();
   if (day === 'weekday' || day === 'weekend') plannerState.dayType = day;
+  // A shared "Going to" link (?to=) opens that tab unless the link names one.
+  const tab = normaliseTab(get('tab')) || (toCrs ? 'going' : '');
+  if (tab) plannerState.tab = tab;
 
   if (plannerState.initialized) {
     syncControlsFromState();
+    applyTabUi();
     renderMultiTerminusPanel();
+    renderNextFastestPanel();
   }
 }
 
@@ -907,6 +856,7 @@ export function initPlannerView() {
   populateDestinationSelect();
   syncControlsFromState();
   bindEvents();
+  applyTabUi();
   plannerState.initialized = true;
 }
 
@@ -1005,6 +955,11 @@ function renderNextFastestBoardHtml(result, { isLive }) {
 
 async function renderNextFastestPanel() {
   if (!byId('nf-board')) return;
+  if (plannerState.tab !== 'nf') {
+    nfState.stale = true;
+    return;
+  }
+  nfState.stale = false;
   renderNextFastestControls();
   const seq = ++nfState.fetchSeq;
   const badge = byId('nf-status-badge');

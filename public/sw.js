@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ticket-tapper-v15';
+const CACHE_NAME = 'ticket-tapper-v18';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -21,8 +21,10 @@ const PRECACHE_ASSETS = [
   '/js/tfl-zones.js',
   '/js/anomalies-data.js',
   '/js/anomalies.js',
+  '/js/mined-anomalies-data.js',
+  '/js/mined-anomalies.js',
   '/js/rdm-stations.js',
-  '/js/rdm-restrictions.js',
+  '/js/planner-fares.js',
   '/js/journey-planner.js',
   '/js/line-patterns.js',
   '/js/london-graph.js',
@@ -33,6 +35,7 @@ const PRECACHE_ASSETS = [
   '/js/view-calculator.js',
   '/js/view-secondary.js',
   '/js/view-planner.js',
+  '/js/planner-route.js',
   '/js/view-cross-london.js',
 ];
 

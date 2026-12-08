@@ -27,6 +27,8 @@ import { cleanTflName } from './view-calculator.js?v=2';
 let zonesControlsPopulated = false;
 let anomaliesData = null;
 let buildAnomaliesHtml = null;
+let minedData = null;
+let minedView = null;
 
 export function populateSecondaryControls() {
   const faresRcSync = $('fares-rc-sync');
@@ -247,6 +249,15 @@ export function renderStations(state) {
         ? 'Mon–Sun Contactless weekly cap for TfL Zones 1–6'
         : `Mon–Sun Contactless weekly cap along ${filter}`;
 
+  const outsideStations = rows.filter((s) => !s.contactlessValid || s.paygWeeklyCap == null);
+  const chartMeta = $('stations-chart-meta');
+  if (chartMeta) {
+    chartMeta.textContent =
+      outsideStations.length === 0
+        ? 'All stations in this view accept TfL Contactless.'
+        : `Stations without bars are outside TfL Contactless (${outsideStations.map((s) => s.name).join(', ')})`;
+  }
+
   const chartStations = rows.filter((s) => s.paygWeeklyCap != null);
   const stage = $('stations-cap-chart');
   if (chartStations.length > 0 && state.view === 'stations') {
@@ -397,7 +408,11 @@ export async function loadAndRenderZonesView(state) {
 }
 
 // ---------- Fare anomalies (precomputed by scripts/build-anomalies.mjs, loaded on demand) ----------
-export async function renderAnomalies() {
+export function renderAnomalies() {
+  return Promise.all([renderTopAnomalies(), renderMinedAnomalies()]);
+}
+
+async function renderTopAnomalies() {
   const tbody = $('anomalies-tbody');
   if (!anomaliesData || !buildAnomaliesHtml) {
     try {
@@ -408,7 +423,13 @@ export async function renderAnomalies() {
       anomaliesData = dMod.FARE_ANOMALIES;
       buildAnomaliesHtml = vMod.buildAnomaliesTablesHtml;
     } catch {
-      tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">Could not load fare anomalies. Please try again.</div></td></tr>';
+      const errRow = (cols, msg) =>
+        `<tr><td colspan="${cols}"><div class="empty-state">${msg}</div></td></tr>`;
+      if (tbody) tbody.innerHTML = errRow(6, 'Could not load fare anomalies. Please try again.');
+      const zonalBody = $('zonal-payg-tbody');
+      if (zonalBody) zonalBody.innerHTML = errRow(6, 'Could not load Zones 1-2 comparisons. Please try again.');
+      const gapsBody = $('route-gaps-tbody');
+      if (gapsBody) gapsBody.innerHTML = errRow(5, 'Could not load route comparisons. Please try again.');
       return;
     }
   }
@@ -417,6 +438,48 @@ export async function renderAnomalies() {
   tbody.innerHTML = anomaliesHtml;
   $('zonal-payg-tbody').innerHTML = zonalHtml;
   $('route-gaps-tbody').innerHTML = gapsHtml;
+}
+
+// Mined sections (generated from the fares and timetable feeds). Loaded separately, so a failure here leaves the tables above working.
+async function renderMinedAnomalies() {
+  if (!minedData || !minedView) {
+    try {
+      const [dMod, vMod] = await Promise.all([
+        import('./mined-anomalies-data.js?v=1'),
+        import('./mined-anomalies.js?v=1'),
+      ]);
+      minedData = dMod.MINED_ANOMALIES;
+      minedView = vMod;
+    } catch {
+      document.querySelectorAll('#view-anomalies .mined-message .empty-state').forEach((el) => {
+        el.textContent = 'Could not load this list. Please try again.';
+      });
+      return;
+    }
+  }
+  const day = minedView.formatTimetableDay(minedData.meta?.generatedFor);
+  if (day) $('mined-day').textContent = day;
+  for (const section of minedView.MINED_SECTIONS) {
+    const { html, extra } = minedView.buildMinedSectionHtml(section, minedData, { escapeHtml, formatGBP });
+    $(`${section.id}-tbody`).innerHTML = html;
+    $(`${section.id}-more-row`).hidden = extra === 0;
+    const more = $(`${section.id}-more`);
+    more.textContent = minedView.minedMoreLabel(extra, false);
+    more.setAttribute('aria-expanded', 'false');
+  }
+}
+
+function toggleMinedRows(btn) {
+  const rows = [...$(btn.getAttribute('aria-controls')).querySelectorAll('tr[data-mined-extra]')];
+  const expanded = btn.getAttribute('aria-expanded') !== 'true';
+  rows.forEach((row) => {
+    row.hidden = !expanded;
+  });
+  btn.setAttribute('aria-expanded', String(expanded));
+  btn.textContent = minedView.minedMoreLabel(rows.length, expanded);
+  // Carry on from the first new row, or keep the button in view once the rows above it have gone
+  if (expanded) rows[0]?.querySelector('summary, button')?.focus({ preventScroll: true });
+  else btn.scrollIntoView({ block: 'nearest' });
 }
 
 export function bindSecondaryEvents({ state, onOpenInCalculator }) {
@@ -560,6 +623,18 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
     const z = btn && anomaliesData?.zonalBeatsPayg?.[Number(btn.dataset.zonalIdx)];
     if (!z) return;
     onOpenInCalculator({ ...state.input, ...z.input, fromTflName: null, toTflName: null });
+  });
+
+  $('view-anomalies').addEventListener('click', (e) => {
+    const more = e.target.closest('.zones-more-row button[aria-controls]');
+    if (more) {
+      toggleMinedRows(more);
+      return;
+    }
+    const btn = e.target.closest('button[data-mined-key]');
+    const row = btn && minedData?.[btn.dataset.minedKey]?.[Number(btn.dataset.minedIdx)];
+    if (!row) return;
+    onOpenInCalculator({ ...state.input, ...row.input, fromTflName: null, toTflName: null });
   });
 
   $('zones-tbody').addEventListener('click', (e) => {
