@@ -399,12 +399,12 @@ export const HUB_PAYG_BY_PAIR = new Map(
 
 const RAW_FARES = [
   // WCML Off-Peak / Super Off-Peak
-  ['WCML', 'Milton Keynes Central', 'London Euston', 'LNR Super Off-Peak Return (OPR - MK/KM)', 'LNR Only', 18.9, 'Super Off-Peak', false, true, true, true, true, 'Arrive Euston from 13:00; depart after 10:30, not 16:00-19:00; weekends unrestricted', 'km'],
+  ['WCML', 'Milton Keynes Central', 'London Euston', 'LNR Super Off-Peak Return (OPR - MK/KM)', 'LNR Only', 19.7, 'Super Off-Peak', false, true, true, true, true, 'Arrive Euston from 13:00; depart after 10:30, not 16:00-19:00; weekends unrestricted', 'km'],
   ['WCML', 'Milton Keynes Central', 'London Euston', 'LNR Super Off-Peak Day Travelcard (SUP - MK)', 'LNR Only', 25.5, 'Super Off-Peak', true, true, true, true, true, 'Includes Zones 1-6; arrive Euston from 13:00; not 16:00-19:00', 'mk'],
-  ['WCML', 'Milton Keynes Central', 'London Euston', 'LNR Off-Peak Day Return', 'LNR Only', 25.4, 'Off-Peak', false, true, true, true, true, 'Arrive Euston after 10:00; depart after 09:15 (no evening peak bar)', 'lw'],
+  ['WCML', 'Milton Keynes Central', 'London Euston', 'LNR Off-Peak Day Return', 'LNR Only', 25.8, 'Off-Peak', false, true, true, true, true, 'Arrive Euston after 10:00; depart after 09:15 (no evening peak bar)', 'lw'],
   ['WCML', 'Milton Keynes Central', 'London Euston', 'Avanti Super Off-Peak Return (OPR - KM/MK)', 'Fast TOC Only', 18.9, 'Super Off-Peak', false, true, true, true, true, 'Avanti West Coast only; does not stop at intermediate stations like Hemel', 'km'],
   ['WCML', 'Hemel Hempstead', 'London Euston', 'Off-Peak Day Return', 'LNR Only', 20.0, 'Off-Peak', false, true, true, true, true, 'Core baseline; unrestricted break of journey on LNR', 'pz'],
-  ['WCML', 'Hemel Hempstead', 'London Euston', 'Off-Peak Day Travelcard (Zones 1-6)', 'LNR Only', 24.4, 'Off-Peak', true, true, true, true, true, 'Includes Zones 1-6', 'b1'],
+  ['WCML', 'Hemel Hempstead', 'London Euston', 'Off-Peak Day Travelcard (Zones 1-6)', 'LNR Only', 26.4, 'Off-Peak', true, true, true, true, true, 'Includes Zones 1-6', 'lw'],
   ['WCML', 'Hemel Hempstead', 'London Euston', 'Contactless PAYG Off-Peak Return', 'PAYG', 20.0, 'Off-Peak', false, false, false, false, false, 'Tap & Go; no Railcard discounts', ''],
   ['WCML', 'Watford Junction', 'London Euston', 'Off-Peak Day Return (Paper)', 'LNR Only', 15.2, 'Off-Peak', false, true, true, true, true, 'Outer boundary of TfL Zone 9', 'b1'],
   ['WCML', 'Watford Junction', 'London Euston', 'Oyster / Contactless PAYG Off-Peak', 'PAYG', 14.4, 'Off-Peak', false, false, false, false, true, '16-25 Railcard can be loaded onto Oyster at station; Network RC not linkable', ''],
@@ -418,22 +418,22 @@ const RAW_FARES = [
   ['WCML', 'Cheddington', 'London Euston', 'Off-Peak Day Return', 'LNR Only', 22.6, 'Off-Peak', false, true, true, true, true, 'Verified via LNR / BRFares', 'pz'],
 
   // ECML Off-Peak / Weekend Super Off-Peak
-  ['ECML', 'Potters Bar', "London King's Cross", 'Off-Peak Day Return (B1)', 'TL & GN', 14.7, 'Off-Peak', false, true, true, true, true, 'Valid after 09:29 Mon-Fri; covers KGX, STP (Thameslink) & Moorgate', 'b1'],
-  ['ECML', 'Potters Bar', "London King's Cross", 'Super Off-Peak Day Return (FB - Weekend)', 'TL & GN', 11.9, 'Weekend Super Off-Peak', false, true, true, true, true, 'Valid Sat, Sun & Bank Holidays only; verified via BRFares', 'fb'],
+  ['ECML', 'Potters Bar', "London King's Cross", 'Off-Peak Day Return (B1)', 'TL & GN', 12.7, 'Off-Peak', false, true, true, true, true, 'Valid after 09:29 Mon-Fri; covers KGX, STP (Thameslink) & Moorgate', 'b1'],
+  ['ECML', 'Potters Bar', "London King's Cross", 'Super Off-Peak Day Return (FB - Weekend)', 'TL & GN', 9.9, 'Weekend Super Off-Peak', false, true, true, true, true, 'Valid Sat, Sun & Bank Holidays only; official fares file (Dec 2026)', 'fb'],
   ['ECML', 'Hatfield', "London King's Cross", 'Off-Peak Day Return', 'TL & GN', 16.7, 'Off-Peak', false, true, true, true, true, 'Same fare as WGC; covers KGX, STP & Moorgate', 'pz'],
-  ['ECML', 'Hatfield', "London King's Cross", 'Super Off-Peak Day Return (FB - Weekend)', 'TL & GN', 14.8, 'Weekend Super Off-Peak', false, true, true, true, true, 'Valid Sat, Sun & Bank Holidays only; verified via BRFares', 'fb'],
+  ['ECML', 'Hatfield', "London King's Cross", 'Super Off-Peak Day Return (FB - Weekend)', 'TL & GN', 12.8, 'Weekend Super Off-Peak', false, true, true, true, true, 'Valid Sat, Sun & Bank Holidays only; official fares file (Dec 2026)', 'fb'],
   ['ECML', 'Hatfield', "London King's Cross", 'Contactless PAYG Off-Peak Return', 'PAYG', 16.8, 'Off-Peak', false, false, false, false, false, '£8.40 each way off-peak; no Railcard discounts', ''],
   ['ECML', 'Hatfield', "London King's Cross", 'Off-Peak Day Travelcard (Zones 1-6)', 'TL & GN', 24.2, 'Off-Peak', true, true, true, true, true, 'Includes Zones 1-6; verified via BRFares', 'b1'],
   ['ECML', 'Welwyn Garden City', "London King's Cross", 'Off-Peak Day Return', 'TL & GN', 16.7, 'Off-Peak', false, true, true, true, true, 'Core WGC baseline; covers KGX, STP & Moorgate (no cheaper ECML short-start north of WGC)', 'pz'],
-  ['ECML', 'Welwyn Garden City', "London King's Cross", 'Super Off-Peak Day Return (FB - Weekend)', 'TL & GN', 14.8, 'Weekend Super Off-Peak', false, true, true, true, true, 'Valid Sat, Sun & Bank Holidays only; saves £1.90 vs Off-Peak; verified via BRFares', 'fb'],
+  ['ECML', 'Welwyn Garden City', "London King's Cross", 'Super Off-Peak Day Return (FB - Weekend)', 'TL & GN', 12.8, 'Weekend Super Off-Peak', false, true, true, true, true, 'Valid Sat, Sun & Bank Holidays only; saves £3.90 vs Off-Peak; official fares file (Dec 2026)', 'fb'],
   ['ECML', 'Welwyn Garden City', "London King's Cross", 'Contactless PAYG Off-Peak Return', 'PAYG', 16.8, 'Off-Peak', false, false, false, false, false, '£8.40 each way off-peak; 10p dearer than paper & no Railcard discount', ''],
   ['ECML', 'Welwyn Garden City', "London King's Cross", 'Off-Peak Day Travelcard (Zones 1-6)', 'TL & GN', 24.2, 'Off-Peak', true, true, true, true, true, 'Includes Zones 1-6; valid after 09:29 Mon-Fri', 'b1'],
   ['ECML', 'Welwyn Garden City', "London King's Cross", 'Super Off-Peak Day Travelcard (WRE - Weekend)', 'TL & GN', 21.0, 'Weekend Super Off-Peak', true, true, true, true, true, 'Valid Sat, Sun & Bank Holidays only; Zones 1-6; verified via BRFares', 'fb'],
   ['ECML', 'Welwyn North', "London King's Cross", 'Off-Peak Day Travelcard (Zones 1-6)', 'TL & GN', 24.2, 'Off-Peak', true, true, true, true, true, 'Same £24.20 Travelcard price as WGC; verified via BRFares', 'b1'],
-  ['ECML', 'Stevenage', "London King's Cross", 'Off-Peak Day Return', 'TL & GN', 22.0, 'Off-Peak', false, true, true, true, true, 'Not valid 04:30-09:30 or dep London 16:00-19:00; verified via BRFares', 'pz'],
-  ['ECML', 'Hitchin', "London King's Cross", 'Off-Peak Day Return', 'TL & GN', 24.6, 'Off-Peak', false, true, true, true, true, 'Not valid 04:30-09:30 or dep London 16:00-19:00; verified via BRFares', 'pz'],
-  ['ECML', 'Peterborough', "London King's Cross", 'Off-Peak Day Return (TL & GN Only)', 'TL & GN', 40.3, 'Off-Peak', false, true, true, true, true, 'Valid after 09:29 Mon-Fri; TL & GN only (not LNER); verified via BRFares', 'b1'],
-  ['ECML', 'Peterborough', "London King's Cross", 'Super Off-Peak Day Return (CBA - Weekend)', 'TL & GN', 30.2, 'Weekend Super Off-Peak', false, true, true, true, true, 'Valid Sat, Sun & Bank Holidays only; TL & GN only; verified via BRFares', 'fb'],
+  ['ECML', 'Stevenage', "London King's Cross", 'Off-Peak Day Return', 'TL & GN', 20.0, 'Off-Peak', false, true, true, true, true, 'Not valid 04:30-09:30 or dep London 16:00-19:00; official fares file (Dec 2026)', 'pz'],
+  ['ECML', 'Hitchin', "London King's Cross", 'Off-Peak Day Return', 'TL & GN', 22.6, 'Off-Peak', false, true, true, true, true, 'Not valid 04:30-09:30 or dep London 16:00-19:00; official fares file (Dec 2026)', 'pz'],
+  ['ECML', 'Peterborough', "London King's Cross", 'Off-Peak Day Return (TL & GN Only)', 'TL & GN', 38.3, 'Off-Peak', false, true, true, true, true, 'Valid after 08:44 Mon-Fri; TL & GN only (not LNER); official fares file (Dec 2026)', 'b4'],
+  ['ECML', 'Peterborough', "London King's Cross", 'Super Off-Peak Day Return (CBA - Weekend)', 'TL & GN', 28.2, 'Weekend Super Off-Peak', false, true, true, true, true, 'Valid Sat, Sun & Bank Holidays only; TL & GN only; official fares file (Dec 2026)', 'fb'],
   ['ECML', 'Peterborough', "London King's Cross", 'Super Off-Peak Day Travelcard (TN - Weekday)', 'TL & GN', 48.6, 'Super Off-Peak', true, true, true, true, true, 'Weekday Super Off-Peak Travelcard (arrive after 10:56, not dep 16:30-19:01)', 'tn'],
   ['ECML', 'Peterborough', "London King's Cross", 'Super Off-Peak Day Travelcard (FB - Weekend)', 'TL & GN', 39.5, 'Weekend Super Off-Peak', true, true, true, true, true, 'Valid Sat, Sun & Bank Holidays only; Zones 1-6; verified via BRFares', 'fb'],
 
@@ -445,7 +445,7 @@ const RAW_FARES = [
   ['WCML', 'Hemel Hempstead', 'London Euston', 'Anytime Day Return (SDR)', 'LNR Only', 28.0, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; verified via BRFares (Nov 2026)', ''],
   ['WCML', 'Berkhamsted', 'London Euston', 'Anytime Day Return (2x SDS)', 'LNR Only', 29.8, 'Anytime', false, true, true, false, true, '2 x £14.90 Anytime Day Single; verified via LNR', ''],
   ['WCML', 'Tring', 'London Euston', 'Anytime Day Return (2x SDS)', 'LNR Only', 32.2, 'Anytime', false, true, true, false, true, '2 x £16.10 Anytime Day Single; verified via LNR', ''],
-  ['WCML', 'Cheddington', 'London Euston', 'Anytime Day Return (2x SDS)', 'LNR Only', 32.4, 'Anytime', false, true, true, false, true, '2 x £16.20 Anytime Day Single; verified via LNR', ''],
+  ['WCML', 'Cheddington', 'London Euston', 'Anytime Day Return (2x SDS)', 'LNR Only', 33.2, 'Anytime', false, true, true, false, true, '2 x £16.60 Anytime Day Single; official fares file (Dec 2026)', ''],
   ['WCML', 'Leighton Buzzard', 'London Euston', 'Anytime Day Return (SDR)', 'LNR Only', 41.8, 'Anytime', false, true, true, false, true, '2 x £20.90 Anytime Day Single; verified Aug 2026', ''],
   ['WCML', 'Milton Keynes Central', 'London Euston', 'Anytime Day Return (LNR Only)', 'LNR Only', 51.8, 'Anytime', false, true, true, false, true, 'Derived from LNR Commuter Guide (4x SDR vs £170.90 weekly)', ''],
 
@@ -478,23 +478,23 @@ const RAW_FARES = [
   ['ECML', 'TfL Zone 2/3', 'Welwyn Garden City', 'Contactless PAYG Peak (TfL Zone 2/3 - WGC)', 'PAYG', 30.4, 'Anytime', false, false, false, false, false, 'Est. £15.20 single / £30.40 return; no Railcard discount', ''],
 
   // Backfilled WCML & ECML Direct Rail fares (appended after IDs 1–69 to preserve VERIFIED_SINGLE_FARES & MKC IDs)
-  ['WCML', 'Harrow & Wealdstone', 'London Euston', 'Off-Peak Day Return', 'LNR Only', 10.2, 'Off-Peak', false, true, true, true, true, 'TfL Zone 5 boundary; verified 2026 BRFares rate', 'b1'],
-  ['WCML', 'Bushey', 'London Euston', 'Off-Peak Day Return', 'LNR Only', 13.4, 'Off-Peak', false, true, true, true, true, 'TfL Zone 8; verified 2026 BRFares rate', 'b1'],
-  ['WCML', 'Bushey', 'London Euston', 'Anytime Day Return (SDR)', 'LNR Only', 19.6, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; verified 2026 BRFares rate', ''],
-  ['WCML', 'Kings Langley', 'London Euston', 'Anytime Day Return (2x SDS)', 'LNR Only', 24.8, 'Anytime', false, true, true, false, true, '2 x £12.40 Anytime Day Single (Project Oval single-leg pricing); verified 2026 BRFares rate', ''],
-  ['WCML', 'Bletchley', 'London Euston', 'Anytime Day Return (SDR)', 'LNR Only', 46.4, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; last Contactless stop; verified 2026 BRFares rate', ''],
-  ['ECML', 'Finsbury Park', "London King's Cross", 'Off-Peak Day Return (B1)', 'TL & GN', 8.8, 'Off-Peak', false, true, true, true, true, 'TfL Zone 2; covers KGX, STP & Moorgate; verified 2026 BRFares rate', 'b1'],
-  ['ECML', 'Finsbury Park', "London King's Cross", 'Anytime Day Return (SDR)', 'TL & GN', 10.4, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; covers KGX, STP & Moorgate; verified 2026 BRFares rate', ''],
-  ['ECML', 'Brookmans Park', "London King's Cross", 'Off-Peak Day Return (B1)', 'TL & GN', 15.5, 'Off-Peak', false, true, true, true, true, 'Valid after 09:29 Mon-Fri; covers KGX, STP & Moorgate; verified 2026 BRFares rate', 'b1'],
-  ['ECML', 'Brookmans Park', "London King's Cross", 'Anytime Day Return (SDR)', 'TL & GN', 20.4, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; covers KGX, STP & Moorgate; verified 2026 BRFares rate', ''],
-  ['ECML', 'Welham Green', "London King's Cross", 'Off-Peak Day Return (B1)', 'TL & GN', 16.1, 'Off-Peak', false, true, true, true, true, 'Valid after 09:29 Mon-Fri; covers KGX, STP & Moorgate; verified 2026 BRFares rate', 'b1'],
-  ['ECML', 'Welham Green', "London King's Cross", 'Anytime Day Return (SDR)', 'TL & GN', 21.4, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; covers KGX, STP & Moorgate; verified 2026 BRFares rate', ''],
-  ['ECML', 'Welwyn North', "London King's Cross", 'Off-Peak Day Return', 'TL & GN', 18.6, 'Off-Peak', false, true, true, true, true, 'Covers KGX, STP & Moorgate; verified 2026 BRFares rate', 'pz'],
-  ['ECML', 'Welwyn North', "London King's Cross", 'Anytime Day Return (SDR)', 'TL & GN', 25.0, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; covers KGX, STP & Moorgate; verified 2026 BRFares rate', ''],
-  ['ECML', 'Knebworth', "London King's Cross", 'Off-Peak Day Return', 'TL & GN', 20.4, 'Off-Peak', false, true, true, true, true, 'Covers KGX, STP & Moorgate; verified 2026 BRFares rate', 'pz'],
-  ['ECML', 'Knebworth', "London King's Cross", 'Anytime Day Return (SDR)', 'TL & GN', 27.0, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; covers KGX, STP & Moorgate; verified 2026 BRFares rate', ''],
-  ['ECML', 'Hitchin', "London King's Cross", 'Anytime Day Return (SDR)', 'TL & GN', 31.8, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; covers KGX, STP & Moorgate; verified 2026 BRFares rate', ''],
-  ['ECML', 'Peterborough', "London King's Cross", 'Anytime Day Return (TL & GN Only)', 'TL & GN', 59.0, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; TL & GN only (not LNER); verified 2026 BRFares rate', ''],
+  ['WCML', 'Harrow & Wealdstone', 'London Euston', 'Anytime Day Return (SDR)', 'LNR Only', 14.0, 'Off-Peak', false, true, true, false, true, 'TfL Zone 5 boundary; no off-peak ticket is sold; official fares file (Dec 2026)', ''],
+  ['WCML', 'Bushey', 'London Euston', 'Anytime Day Return (SDR)', 'LNR Only', 19.8, 'Off-Peak', false, true, true, false, true, 'TfL Zone 8; no off-peak ticket is sold; official fares file (Dec 2026)', ''],
+  ['WCML', 'Bushey', 'London Euston', 'Anytime Day Return (SDR)', 'LNR Only', 19.8, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; official fares file (Dec 2026)', ''],
+  ['WCML', 'Kings Langley', 'London Euston', 'Anytime Day Return (2x SDS)', 'LNR Only', 24.6, 'Anytime', false, true, true, false, true, '2 x £12.30 Anytime Day Single (Project Oval single-leg pricing); official fares file (Dec 2026)', ''],
+  ['WCML', 'Bletchley', 'London Euston', 'Anytime Day Return (SDR)', 'LNR Only', 51.0, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; last Contactless stop; official fares file (Dec 2026)', ''],
+  ['ECML', 'Finsbury Park', "London King's Cross", 'Anytime Day Return (SDR)', 'TL & GN', 14.0, 'Off-Peak', false, true, true, false, true, 'TfL Zone 2; no off-peak ticket is sold; covers KGX, STP & Moorgate; official fares file (Dec 2026)', ''],
+  ['ECML', 'Finsbury Park', "London King's Cross", 'Anytime Day Return (SDR)', 'TL & GN', 14.0, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; covers KGX, STP & Moorgate; official fares file (Dec 2026)', ''],
+  ['ECML', 'Brookmans Park', "London King's Cross", 'Off-Peak Day Return (B1)', 'TL & GN', 12.7, 'Off-Peak', false, true, true, true, true, 'Valid after 09:29 Mon-Fri; covers KGX, STP & Moorgate; official fares file (Dec 2026)', 'b1'],
+  ['ECML', 'Brookmans Park', "London King's Cross", 'Anytime Day Return (SDR)', 'TL & GN', 19.1, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; covers KGX, STP & Moorgate; official fares file (Dec 2026)', ''],
+  ['ECML', 'Welham Green', "London King's Cross", 'Off-Peak Day Return (B1)', 'TL & GN', 12.7, 'Off-Peak', false, true, true, true, true, 'Valid after 09:29 Mon-Fri; covers KGX, STP & Moorgate; official fares file (Dec 2026)', 'b1'],
+  ['ECML', 'Welham Green', "London King's Cross", 'Anytime Day Return (SDR)', 'TL & GN', 19.1, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; covers KGX, STP & Moorgate; official fares file (Dec 2026)', ''],
+  ['ECML', 'Welwyn North', "London King's Cross", 'Off-Peak Day Return', 'TL & GN', 15.4, 'Off-Peak', false, true, true, true, true, 'Covers KGX, STP & Moorgate; official fares file (Dec 2026)', 'pz'],
+  ['ECML', 'Welwyn North', "London King's Cross", 'Anytime Day Return (SDR)', 'TL & GN', 24.8, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; covers KGX, STP & Moorgate; official fares file (Dec 2026)', ''],
+  ['ECML', 'Knebworth', "London King's Cross", 'Off-Peak Day Return', 'TL & GN', 16.6, 'Off-Peak', false, true, true, true, true, 'Covers KGX, STP & Moorgate; official fares file (Dec 2026)', 'pz'],
+  ['ECML', 'Knebworth', "London King's Cross", 'Anytime Day Return (SDR)', 'TL & GN', 24.8, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; covers KGX, STP & Moorgate; official fares file (Dec 2026)', ''],
+  ['ECML', 'Hitchin', "London King's Cross", 'Anytime Day Return (SDR)', 'TL & GN', 33.6, 'Anytime', false, true, true, false, true, 'Valid any train Mon-Fri; covers KGX, STP & Moorgate; official fares file (Dec 2026)', ''],
+  ['ECML', 'Peterborough', "London King's Cross", 'Anytime Return (SOR, TL & GN Only)', 'TL & GN', 78.1, 'Anytime', false, true, true, false, true, 'Valid any train; no Anytime Day Return is sold; TL & GN only (not LNER); official fares file (Dec 2026)', ''],
   // MML (Thameslink / EMR) to London St Pancras: BRFares Dec 2026 (appended; IDs 87+)
   ['MML', 'Mill Hill Broadway', 'London St Pancras', 'Anytime Day Return (SDR)', 'Any Permitted', 11.8, 'Anytime', false, true, true, false, true, 'BRFares Dec 2026 (SDR); valid to St Pancras, Farringdon, City Thameslink, Blackfriars & London Bridge', '', 7.0],
   ['MML', 'Mill Hill Broadway', 'London St Pancras', 'Off-Peak Day Travelcard (Zones 1-6)', 'Any Permitted', 16.6, 'Off-Peak', true, true, true, true, true, 'BRFares Dec 2026 (ODT, B1); valid to St Pancras, Farringdon, City Thameslink, Blackfriars & London Bridge', 'b1'],
@@ -815,13 +815,13 @@ const RAW_FARES = [
 // Verified explicit one-way single fares for classic National Rail flows (where single is NOT 50% of return)
 // Keyed by 1-based FARES_DB id
 export const VERIFIED_SINGLE_FARES = new Map([
-  [1, 15.5], // MKC-EUS LNR Super Off-Peak Single (vs £18.90 return)
-  [3, 19.9], // MKC-EUS LNR Off-Peak Single (vs £25.40 return)
-  [4, 15.5], // MKC-EUS Avanti Super Off-Peak Single (vs £18.90 return)
-  [32, 36.4], // PBO-KGX Off-Peak Day Single TL & GN (vs £40.30 return)
-  [33, 26.8], // PBO-KGX Super Off-Peak Day Single Weekend TL & GN (vs £30.20 return)
-  [45, 31.6], // MKC-EUS Anytime Day Single LNR Only (vs £51.80 return)
-  [86, 46.8], // PBO-KGX Anytime Day Single TL & GN (vs £59.00 return)
+  [1, 19.2], // MKC-EUS Super Off-Peak Day Single, Any Permitted (vs £19.70 LNR return)
+  [3, 24.2], // MKC-EUS Off-Peak Day Single (vs £25.80 return)
+  [4, 17.9], // MKC-EUS Avanti Super Off-Peak Day Single (vs £18.90 return)
+  [32, 38.2], // PBO-KGX Off-Peak Day Single TL & GN (vs £38.30 return)
+  [33, 28.1], // PBO-KGX Super Off-Peak Day Single Weekend TL & GN (vs £28.20 return)
+  [45, 25.9], // MKC-EUS Anytime Day Single (vs £51.80 return)
+  [86, 43.1], // PBO-KGX Anytime Day Single TL & GN (vs £78.10 return)
 ]);
 
 export const FARES_DB = RAW_FARES.map((row, idx) => {
@@ -891,41 +891,21 @@ export const FARES_DB = RAW_FARES.map((row, idx) => {
   };
 });
 
-// Verified 2026 Period / Open Return (1-month return validity) reference fares for key long-distance & commuter flows.
+// Period / Open Returns (1-month return validity) on sale, from the official fares file (Dec 2026). Other stations have none
+// or are estimated as two singles.
 // Stored separately from FARES_DB so same-day fare counts and positional IDs stay unchanged.
-// Ticket codes: SSR = Super Off-Peak Return, SVR = Off-Peak Return, SOR = Anytime Return (return valid 1 calendar month).
+// Ticket codes: OPR = Super Off-Peak Return, SVR = Off-Peak Return, SOR = Anytime Return (return valid 1 calendar month).
 const RAW_OPEN_RETURN_FARES = [
-  // WCML
-  ['WCML', 'Milton Keynes Central', 'London Euston', 'LNR Super Off-Peak Open Return (SSR · 1 Month)', 'SSR', 'LNR Only', 29.9, 'Super Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; LNR Only; Restriction KM/MK; BoJ permitted return', 'km'],
-  ['WCML', 'Milton Keynes Central', 'London Euston', 'LNR Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'LNR Only', 35.6, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; LNR Only; Restriction LW; BoJ permitted return', 'lw'],
-  ['WCML', 'Milton Keynes Central', 'London Euston', 'LNR Anytime Open Return (SOR · 1 Month)', 'SOR', 'LNR Only', 63.2, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; LNR Only; valid any train', ''],
-  ['WCML', 'Hemel Hempstead', 'London Euston', 'LNR Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'LNR Only', 25.6, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; LNR Only; BoJ permitted return', 'pz'],
-  ['WCML', 'Hemel Hempstead', 'London Euston', 'LNR Anytime Open Return (SOR · 1 Month)', 'SOR', 'LNR Only', 34.8, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; LNR Only; valid any train', ''],
-  // ECML
-  ['ECML', 'Peterborough', "London King's Cross", 'Super Off-Peak Open Return (SSR · 1 Month)', 'SSR', 'TL & GN', 46.5, 'Super Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; TL & GN Only; Restriction TN', 'tn'],
-  ['ECML', 'Peterborough', "London King's Cross", 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'TL & GN', 56.4, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; TL & GN Only; Restriction B1', 'b1'],
-  ['ECML', 'Peterborough', "London King's Cross", 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'TL & GN', 93.6, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; TL & GN Only; valid any train', ''],
-  ['ECML', 'Stevenage', "London King's Cross", 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'TL & GN', 27.4, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; covers KGX, STP & Moorgate', 'pz'],
-  ['ECML', 'Stevenage', "London King's Cross", 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'TL & GN', 36.4, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; covers KGX, STP & Moorgate', ''],
-  // MML
-  ['MML', 'Bedford', 'London St Pancras', 'Super Off-Peak Open Return (SSR · 1 Month)', 'SSR', 'Any Permitted', 43.8, 'Super Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; London Thameslink stations; Restriction LS', 'ls'],
-  ['MML', 'Bedford', 'London St Pancras', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 51.2, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; London Thameslink stations; Restriction C4', 'c4'],
-  ['MML', 'Bedford', 'London St Pancras', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Any Permitted', 69.6, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; London Thameslink stations', ''],
-  ['MML', 'St Albans City', 'London St Pancras', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 25.8, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; London Thameslink stations; Restriction C4', 'c4'],
-  ['MML', 'St Albans City', 'London St Pancras', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Any Permitted', 31.8, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; London Thameslink stations', ''],
-  // BML
-  ['BML', 'Brighton', 'London Victoria', 'Super Off-Peak Open Return (SSR · 1 Month)', 'SSR', 'Any Permitted', 36.5, 'Super Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; valid to London Victoria; Restriction PB', 'pb'],
-  ['BML', 'Brighton', 'London Victoria', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 46.8, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; valid to London Victoria; Restriction C0', 'c0'],
-  ['BML', 'Brighton', 'London Victoria', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Any Permitted', 70.0, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; valid to London Victoria', ''],
-  ['BML', 'Brighton', 'London Bridge', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Thameslink Only', 34.2, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; Thameslink Only; Restriction C0', 'c0'],
-  ['BML', 'Brighton', 'London Bridge', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Thameslink Only', 63.6, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; Thameslink Only', ''],
-  // SWML & WRL
-  ['SWML', 'Woking', 'London Waterloo', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 29.8, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; SWR to London Waterloo; Restriction US', 'us'],
-  ['SWML', 'Woking', 'London Waterloo', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Any Permitted', 30.4, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; SWR to London Waterloo', ''],
-  ['WRL', 'Reading', 'London Waterloo', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Via Staines', 31.6, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; via Staines (SWR); Restriction US', 'us'],
-  ['WRL', 'Reading', 'London Waterloo', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Via Staines', 46.2, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; via Staines (SWR)', ''],
-  ['WRL', 'Reading', 'London Waterloo', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 42.4, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; Any Permitted (incl. GWR / Elizabeth line); Restriction O9', 'o9'],
-  ['WRL', 'Reading', 'London Waterloo', 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'Any Permitted', 70.2, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; Any Permitted (incl. GWR / Elizabeth line)', ''],
+  ['WCML', 'Milton Keynes Central', 'London Euston', 'LNR Super Off-Peak Return (OPR · 1 Month)', 'OPR', 'LNR Only', 19.7, 'Super Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; LNR Only; Restriction KM/MK', 'km'],
+  ['WCML', 'Milton Keynes Central', 'London Euston', 'Avanti Super Off-Peak Return (OPR · 1 Month)', 'OPR', 'Fast TOC Only', 18.9, 'Super Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; Avanti West Coast only; Restriction KM/MK', 'km'],
+  ['WCML', 'Milton Keynes Central', 'London Euston', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 40.2, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; Restriction LW', 'lw'],
+  ['ECML', 'Peterborough', "London King's Cross", 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'TL & GN', 55.8, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; TL & GN only; Restriction 5J', '5j'],
+  ['ECML', 'Peterborough', "London King's Cross", 'Anytime Open Return (SOR · 1 Month)', 'SOR', 'TL & GN', 78.1, 'Anytime', true, true, false, true, 'Outward valid 5 days, return within 1 month; TL & GN only', ''],
+  ['MML', 'Bedford', 'London St Pancras', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 47.5, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; Restriction 5J', '5j'],
+  ['BML', 'Brighton', 'London Victoria', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 46.4, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; Restriction B1', 'b1'],
+  ['BML', 'Brighton', 'London Bridge', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Thameslink Only', 43.4, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; Thameslink trains only; Restriction B1', 'b1'],
+  ['WRL', 'Reading', 'London Waterloo', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Via Staines', 36.3, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; via Staines (SWR); Restriction US', 'us'],
+  ['WRL', 'Reading', 'London Waterloo', 'Off-Peak Open Return (SVR · 1 Month)', 'SVR', 'Any Permitted', 37.0, 'Off-Peak', true, true, true, true, 'Outward on date shown, return within 1 month; Any Permitted (incl. GWR / Elizabeth line); Restriction FP', 'fp'],
 ];
 
 export const OPEN_RETURN_FARES = RAW_OPEN_RETURN_FARES.map((row, idx) => {
@@ -1086,9 +1066,9 @@ export const MKC_BASELINES = [
   {
     fareId: 6,
     flow: 'Hemel Hempstead - London Euston: Off-Peak Day Travelcard (Zones 1-6)',
-    adult: 24.4,
-    networkRc: 16.25,
-    y1625Rc: 16.25,
+    adult: 26.4,
+    networkRc: 17.55,
+    y1625Rc: 17.55,
     contactless: null,
     contactlessNote: 'Daily Cap applies',
     oyster: null,
@@ -1145,10 +1125,10 @@ export const MKC_COMPARISONS = [
     northbound: 'Depart Euston after 10:30, not 16:00-19:00',
     boj: 'Permitted both legs (NRCoT 16.2: starting/finishing short allowed unless barred; neither OPR nor KM/MK bars it; NRCoT 16.1: unlimited breaks within validity)',
     bojStatus: 'allowed',
-    savingNoRc: '+£1.10 (£18.90 vs £20.00)',
-    savingNetwork: '+£0.75 weekends (£12.55) / +£0.30 Mon-Fri (£13.00 min fare)',
-    saving1625: '+£0.75 (£12.55 vs £13.30; no min fare after 10am)',
-    maxSaving: '+£1.10 (No Railcard)',
+    savingNoRc: '+£0.30 (£19.70 vs £20.00)',
+    savingNetwork: '+£0.20 (£13.10 vs £13.30)',
+    saving1625: '+£0.20 (£13.10 vs £13.30; no min fare after 10am)',
+    maxSaving: '+£0.30 (No Railcard)',
     sentiment: 'positive',
   },
   {
@@ -1161,11 +1141,11 @@ export const MKC_COMPARISONS = [
     northbound: 'Depart Euston after 10:30, not 16:00-19:00',
     boj: 'Permitted (both legs), plus Zones 1-6',
     bojStatus: 'allowed',
-    savingNoRc: '-£1.10 (£25.50 vs £24.40)',
-    savingNetwork: '-£0.70 (£16.95 vs £16.25)',
-    saving1625: '-£0.70 (£16.95 vs £16.25)',
-    maxSaving: '-£0.70 (Either Railcard)',
-    sentiment: 'negative',
+    savingNoRc: '+£0.90 (£25.50 vs £26.40)',
+    savingNetwork: '+£0.60 (£16.95 vs £17.55)',
+    saving1625: '+£0.60 (£16.95 vs £17.55)',
+    maxSaving: '+£0.90 (No Railcard)',
+    sentiment: 'positive',
   },
   {
     fareId: 3,
@@ -1177,10 +1157,10 @@ export const MKC_COMPARISONS = [
     northbound: 'Depart Euston after 09:15 (no evening peak bar)',
     boj: 'Permitted (both legs)',
     bojStatus: 'allowed',
-    savingNoRc: '-£5.40 (£25.40 vs £20.00)',
-    savingNetwork: '-£3.60 (£16.90 vs £13.30)',
-    saving1625: '-£3.60 (£16.90 vs £13.30)',
-    maxSaving: '-£3.60 (Either Railcard)',
+    savingNoRc: '-£5.80 (£25.80 vs £20.00)',
+    savingNetwork: '-£3.85 (£17.15 vs £13.30)',
+    saving1625: '-£3.85 (£17.15 vs £13.30)',
+    maxSaving: '-£3.85 (Either Railcard)',
     sentiment: 'negative',
   },
   {
@@ -1192,9 +1172,9 @@ export const MKC_COMPARISONS = [
     northbound: 'No evening restrictions',
     boj: 'Permitted (both legs), plus Zones 1-6',
     bojStatus: 'allowed',
-    savingNoRc: 'Negative (dearer than £24.40)',
-    savingNetwork: 'Negative (dearer than £16.25)',
-    saving1625: 'Negative (dearer than £16.25)',
+    savingNoRc: 'Negative (dearer than £26.40)',
+    savingNetwork: 'Negative (dearer than £17.55)',
+    saving1625: 'Negative (dearer than £17.55)',
     maxSaving: 'Negative (Either Railcard)',
     sentiment: 'negative',
   },
@@ -1438,7 +1418,7 @@ export const MKC_PRACTICAL_NOTES = [
   },
   {
     title: "Young Person's (16–25) Railcard",
-    body: 'Buying an MKC LNR Super Off-Peak Return with 16–25 Railcard (£12.55) saves £7.45 compared to tapping Contactless at Hemel (£20.00).',
+    body: 'Buying an MKC LNR Super Off-Peak Return with 16–25 Railcard (£13.10) saves £6.90 compared to tapping Contactless at Hemel (£20.00).',
   },
   {
     title: 'Contactless vs Railcard Gap',

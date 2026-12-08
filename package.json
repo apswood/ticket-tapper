@@ -13,7 +13,7 @@
     "build:anomalies": "node scripts/build-anomalies.mjs",
     "build:mined-anomalies": "node scripts/mine-fare-anomalies.mjs",
     "sync:rdm:stations": "node scripts/sync-rdm-knowledgebase.mjs",
-    "sync:rdm:fares": "node scripts/sync-rdm-fares.mjs",
+    "build:planner-fares": "node scripts/build-planner-fares.mjs",
     "dev": "npm run build && npx --yes wrangler@4.171.1 dev",
     "dev:public": "npx --yes wrangler@4.171.1 dev --assets ./public",
     "deploy:dry-run": "npm run build && npx --yes wrangler@4.171.1 deploy --dry-run",

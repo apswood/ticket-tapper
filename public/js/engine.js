@@ -540,7 +540,7 @@ export function evaluateJourney(input, opts = {}) {
 
   const formatRailNote = (fare) =>
     isOpenReturn && fare.isEstimatedOpenReturn
-      ? `Estimated Open Return (2x single; return valid within 1 month — verify SVR/SOR/SSR on BR Fares) • ${formatNote(fare)}`
+      ? `Estimated Open Return (2x single; return valid within 1 month — verify on BR Fares) • ${formatNote(fare)}`
       : formatNote(fare);
 
   // ---------- Option 1: Direct Rail ----------
@@ -1273,7 +1273,7 @@ export function evaluateJourney(input, opts = {}) {
     rules.push({
       code: 'Open Return',
       title: '1-month Period Return validity & PAYG comparison',
-      body: 'Off-Peak / Super Off-Peak Open Returns (SVR/SSR) are valid outward on the date shown and return within 1 calendar month; Anytime Open Returns (SOR) allow outward travel within 5 days and return within 1 month. Break of Journey is permitted on the return leg (NRCoT 16.1/16.2). Day Travelcards are same-day only, while Contactless/Oyster PAYG is priced as two separate single-leg days.',
+      body: 'Off-Peak / Super Off-Peak Open Returns (SVR/OPR) are valid outward on the date shown and return within 1 calendar month; Anytime Open Returns (SOR) allow outward travel within 5 days and return within 1 month. Break of Journey is permitted on the return leg (NRCoT 16.1/16.2). Day Travelcards are same-day only, while Contactless/Oyster PAYG is priced as two separate single-leg days.',
     });
   }
   if (stepFree) {

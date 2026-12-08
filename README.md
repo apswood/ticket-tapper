@@ -39,7 +39,9 @@ It needs three Rail Data Marketplace downloads, unzipped into these folders (ign
 - `data/timetable_full`: Timetable (CIF)
 - `data/routeing_guide`: Routeing Guide (RSPS5047)
 
-Re-run it after a new download or any change in `scripts/miner/`. The travel date is `MINE_DATE` in `scripts/miner/app-context.mjs`. Break of journey rules by restriction code are in `scripts/miner/boj-restrictions.json`; a code not listed there counts as not allowed. See `scripts/miner/CONTRACT.md` for how the parts fit together.
+The planner's ticket prices and barred times come from the same files: `npm run build:planner-fares` writes `public/js/planner-fares.js`.
+
+Re-run both after a new download or any change in `scripts/miner/`. The travel date is `MINE_DATE` in `scripts/miner/app-context.mjs`. Break of journey rules by restriction code are in `scripts/miner/boj-restrictions.json`; a code not listed there counts as not allowed. See `scripts/miner/CONTRACT.md` for how the parts fit together.
 
 ## Deployment
 
