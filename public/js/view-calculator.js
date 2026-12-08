@@ -25,13 +25,10 @@ import {
   announceStatus,
   syncSegmentedThumb,
 } from './ui-utils.js';
-import { MULTI_TERMINUS_GROUPS } from './journey-planner.js';
-import { LONDON_NODES } from './london-graph.js';
-import { RDM_STATIONS } from './rdm-stations.js';
-import { findSameNlcOsis, findOsiBetween } from './osi-data.js';
 import { renderCorridor } from './corridor-svg.js';
 import { renderSeasonCallout } from './season-callout.js';
-export { renderCorridor };
+import { buildContextualLinksData, renderContextualLinks } from './calc-context-links.js';
+export { renderCorridor, buildContextualLinksData };
 
 export const isTflZone = (v) =>
   typeof v === 'string' && (v.startsWith('TfL Zone ') || STATION_BY_NAME.get(v)?.route === 'CROSS');
@@ -191,6 +188,25 @@ export function setCalculatorSearched(state, val) {
   if (titleActions) titleActions.hidden = !state.hasSearched;
   const resultsRegion = $('search-results-region');
   if (resultsRegion) resultsRegion.hidden = !state.hasSearched;
+  const quickPicks = $('calc-quick-picks');
+  if (quickPicks) quickPicks.hidden = state.hasSearched;
+}
+
+function setStrategyExpanded(id, open) {
+  const key = String(id);
+  if (open) openStrategies.add(key);
+  else openStrategies.delete(key);
+  const panel = $('strategies-panel');
+  if (!panel) return;
+  panel.querySelectorAll('[data-strategy]').forEach((row) => {
+    if (row.dataset.strategy !== key) return;
+    row.classList.toggle('is-open', open);
+    const btn = row.querySelector('.strategy-toggle');
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(open));
+      btn.title = open ? 'Hide details' : 'Show details';
+    }
+  });
 }
 
 // ---------- Render Calculator Charts ----------
@@ -262,6 +278,21 @@ export function renderCalcChart(result, chartMode) {
       xAt: labels.map((_, i) => i),
       annotations,
       reference: ref,
+      onSelect: (_datum, idx) => {
+        const opt = valid[idx];
+        if (!opt) return;
+        const id = String(opt.id);
+        const panel = $('strategies-panel');
+        if (panel) panel.open = true;
+        if (opt.notes) setStrategyExpanded(id, true);
+        const rows = [...(panel?.querySelectorAll('[data-strategy]') || [])].filter((el) => el.dataset.strategy === id);
+        const target = rows.find((el) => el.getBoundingClientRect().height > 0) || rows[0] || panel;
+        if (target) {
+          const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+          target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+        }
+        announceStatus(`${opt.label}: ${gbpFmt(opt.weekly)}.${opt.notes ? ' Strategy details expanded.' : ''}`);
+      },
     });
 
     noteEl.textContent =
@@ -503,11 +534,13 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
     escapeHtml(label).replace(/\(Z[^)]*\)/g, (m) => `<span class="strategy-nowrap">${m}</span>`);
 
   const isOpen = (opt) => openStrategies.has(String(opt.id));
-  const expandAttrs = (opt, role) =>
-    opt.notes
-      ? `data-strategy="${escapeHtml(opt.id)}" tabindex="0"${role ? ` role="${role}"` : ''} aria-expanded="${isOpen(opt)}" title="${isOpen(opt) ? 'Hide' : 'Show'} details"`
-      : '';
+  const rowAttr = (opt) => (opt.notes ? `data-strategy="${escapeHtml(opt.id)}"` : '');
   const chevron = (opt) => (opt.notes ? '<span class="strategy-chevron" aria-hidden="true"></span>' : '');
+  const toggleTitle = (opt, noteId) => {
+    const labelHtml = `<span>${strategyLabel(opt.label)}</span>`;
+    if (!opt.notes) return labelHtml;
+    return `<button type="button" class="strategy-toggle" aria-expanded="${isOpen(opt)}" aria-controls="${noteId}" title="${isOpen(opt) ? 'Hide' : 'Show'} details">${labelHtml}${chevron(opt)}</button>`;
+  };
   const rowClass = (opt, isWin) =>
     [isWin ? 'is-winner' : '', opt.notes ? 'is-expandable' : '', isOpen(opt) ? 'is-open' : ''].join(' ').trim();
 
@@ -535,8 +568,9 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
             : '';
 
       const fulfilPill = fulfilPillHtml(opt);
+      const noteId = `strategy-note-desk-${escapeHtml(opt.id)}`;
 
-      return `<tr class="${rowClass(opt, isWin)}" ${expandAttrs(opt)}><td><div class="strategy-name"><span>${strategyLabel(opt.label)}</span>${chevron(opt)}</div>${isWin || fulfilPill ? `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;">${isWin ? '<span class="pill pos">Cheapest</span>' : ''}${fulfilPill}</div>` : ''}</td><td><div class="${available ? 'strategy-ticket' : 'strategy-na'}">${escapeHtml(opt.ticket)}</div>${opt.route ? `<div class="strategy-route">${escapeHtml(opt.route)}</div>` : ''}${opt.notes ? `<div class="strategy-note">${escapeHtml(opt.notes)}</div>` : ''}</td><td class="strategy-operator">${opt.operator ? escapeHtml(opt.operator) : '—'}</td><td class="n num">${available ? formatGBP(opt.daily) : '<span class="strategy-na">—</span>'}</td><td class="n num ${available ? 'money' : 'strategy-na'}">${available ? formatGBP(opt.weekly) : '—'}${!isWin && pillHtml ? `<div>${pillHtml}</div>` : ''}</td></tr>`;
+      return `<tr class="${rowClass(opt, isWin)}" ${rowAttr(opt)}><td><div class="strategy-name">${toggleTitle(opt, noteId)}</div>${isWin || fulfilPill ? `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;">${isWin ? '<span class="pill pos">Cheapest</span>' : ''}${fulfilPill}</div>` : ''}</td><td><div class="${available ? 'strategy-ticket' : 'strategy-na'}">${escapeHtml(opt.ticket)}</div>${opt.route ? `<div class="strategy-route">${escapeHtml(opt.route)}</div>` : ''}${opt.notes ? `<div class="strategy-note" id="${noteId}">${escapeHtml(opt.notes)}</div>` : ''}</td><td class="strategy-operator">${opt.operator ? escapeHtml(opt.operator) : '—'}</td><td class="n num">${available ? formatGBP(opt.daily) : '<span class="strategy-na">—</span>'}</td><td class="n num ${available ? 'money' : 'strategy-na'}">${available ? formatGBP(opt.weekly) : '—'}${!isWin && pillHtml ? `<div>${pillHtml}</div>` : ''}</td></tr>`;
     })
     .join('');
 
@@ -546,7 +580,8 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
       const available = opt.weekly != null;
       const diffVsWin = available && res.winner && !isWin ? opt.weekly - res.winner.weekly : 0;
       const fulfilPill = fulfilPillHtml(opt);
-      return `<div class="strategy-card ${rowClass(opt, isWin)}" ${expandAttrs(opt, 'button')}><div class="strategy-card-top"><div class="strategy-name"><span>${strategyLabel(opt.label)}</span>${chevron(opt)}${isWin ? '<span class="pill pos">Cheapest</span>' : ''}${fulfilPill}</div><div class="strategy-card-price"><span class="wk">${available ? formatGBP(opt.weekly) : '—'}</span>${available && res.days > 1 ? `<span class="day">${formatGBP(opt.daily)}/day</span>` : ''}${!isWin && diffVsWin > 0 ? `<span class="strategy-delta">+${formatGBP(diffVsWin)}</span>` : ''}</div></div><div class="${available ? 'strategy-ticket' : 'strategy-na'}" style="margin-top:4px;">${escapeHtml(opt.ticket)}</div>${opt.route ? `<div class="strategy-route">${escapeHtml(opt.route)} · ${escapeHtml(opt.operator)}</div>` : ''}${opt.notes ? `<div class="strategy-note">${escapeHtml(opt.notes)}</div>` : ''}</div>`;
+      const noteId = `strategy-note-mob-${escapeHtml(opt.id)}`;
+      return `<div class="strategy-card ${rowClass(opt, isWin)}" ${rowAttr(opt)}><div class="strategy-card-top"><div class="strategy-name">${toggleTitle(opt, noteId)}${isWin ? '<span class="pill pos">Cheapest</span>' : ''}${fulfilPill}</div><div class="strategy-card-price"><span class="wk">${available ? formatGBP(opt.weekly) : '—'}</span>${available && res.days > 1 ? `<span class="day">${formatGBP(opt.daily)}/day</span>` : ''}${!isWin && diffVsWin > 0 ? `<span class="strategy-delta">+${formatGBP(diffVsWin)}</span>` : ''}</div></div><div class="${available ? 'strategy-ticket' : 'strategy-na'}" style="margin-top:4px;">${escapeHtml(opt.ticket)}</div>${opt.route ? `<div class="strategy-route">${escapeHtml(opt.route)} · ${escapeHtml(opt.operator)}</div>` : ''}${opt.notes ? `<div class="strategy-note" id="${noteId}">${escapeHtml(opt.notes)}</div>` : ''}</div>`;
     })
     .join('');
 
@@ -655,123 +690,6 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
   });
 }
 
-function normStationKey(str) {
-  return String(str || '')
-    .toLowerCase()
-    .replace(/^nr:/, '')
-    .replace(/\b(london|international|intl|rail station|underground station)\b/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-function resolveLondonNodeId(station, tflName) {
-  const candidates = [tflName, station?.crs, station?.name].filter(Boolean);
-  for (const c of candidates) {
-    const upper = String(c).trim().toUpperCase();
-    if (LONDON_NODES[upper]) return upper;
-    if (upper === 'STP') return 'KGX';
-    const key = normStationKey(c);
-    if (!key) continue;
-    if (key.includes('st pancras') || key.includes('kings cross') || key.includes("king's cross")) return 'KGX';
-    if (key.includes('highbury') && key.includes('islington')) return 'HHY';
-    if (key.includes('shepherd') && key.includes('bush')) return 'SPB';
-    if (key.includes('earls court') || key.includes("earl's court")) return 'ECT';
-    if (key === 'east putney') return 'EPU';
-    for (const node of Object.values(LONDON_NODES)) {
-      if (normStationKey(node.name) === key) return node.id;
-    }
-  }
-  return null;
-}
-
-function resolveRdmDestCrs(station, tflName) {
-  const crs = String(station?.crs || '').toUpperCase();
-  if (crs && (MULTI_TERMINUS_GROUPS[crs] || RDM_STATIONS[crs])) return crs;
-  const key = normStationKey(tflName || station?.name);
-  if (!key) return null;
-  for (const rdm of Object.values(RDM_STATIONS)) {
-    if (normStationKey(rdm.name) === key) return rdm.crs;
-  }
-  return null;
-}
-
-function mapPathfinderRailcard(rc) {
-  const s = String(rc || '').replace(/\s*Railcard$/i, '').trim();
-  return ['16-25', '26-30', 'Senior', 'Disabled Persons'].includes(s) ? s : 'None';
-}
-
-function renderContextualLinks(res) {
-  const slot = $('calc-context-links');
-  if (!slot) return;
-  if (!res || res.sameStation || res.walkingEgg) {
-    slot.hidden = true;
-    slot.innerHTML = '';
-    return;
-  }
-
-  const links = [];
-  const fromCrs = resolveRdmDestCrs(res.fromStn, res.input.fromTflName);
-  const toCrs = resolveRdmDestCrs(res.toStn, res.input.toTflName);
-  const plannerDest =
-    [res.outerStation?.crs, toCrs, fromCrs].find((c) => c && MULTI_TERMINUS_GROUPS[c]) ||
-    [res.outerStation?.crs, toCrs, fromCrs].find((c) => c && RDM_STATIONS[c]);
-
-  if (plannerDest) {
-    const destLabel = MULTI_TERMINUS_GROUPS[plannerDest]?.label || RDM_STATIONS[plannerDest]?.name || plannerDest;
-    const qs = new URLSearchParams({ to: plannerDest }).toString();
-    links.push(
-      `<a class="btn compact calc-context-link" href="#planner?${qs}">Next trains to ${escapeHtml(destLabel)} (${escapeHtml(plannerDest)})</a>`
-    );
-  }
-
-  const nFrom = resolveLondonNodeId(res.fromStn, res.input.fromTflName);
-  const nTo = resolveLondonNodeId(res.toStn, res.input.toTflName);
-  const crossRelevant = (nFrom && nTo && nFrom !== nTo) || res.isCrossLondon || res.isPureTube || res.input.londonZones !== 'None';
-  if (crossRelevant) {
-    let crossFrom = nFrom || (nTo === 'PUT' ? 'EUS' : 'PUT');
-    let crossTo = nTo || (crossFrom === 'EUS' ? 'PUT' : 'EUS');
-    if (crossFrom === crossTo) {
-      crossFrom = 'PUT';
-      crossTo = 'EUS';
-    }
-    const win = /peak/i.test(res.input.travelWindow) && !/off-peak/i.test(res.input.travelWindow) ? 'peak' : 'offpeak';
-    const rc = mapPathfinderRailcard(res.input.railcard);
-    const qs = new URLSearchParams({ from: crossFrom, to: crossTo, window: win, rc }).toString();
-    const fromName = LONDON_NODES[crossFrom]?.name || crossFrom;
-    const toName = LONDON_NODES[crossTo]?.name || crossTo;
-    links.push(
-      `<a class="btn compact calc-context-link" href="#cross-london?${qs}">Cross-London routes (${escapeHtml(fromName)} to ${escapeHtml(toName)})</a>`
-    );
-  }
-
-  if (links.length === 0) {
-    slot.hidden = true;
-    slot.innerHTML = '';
-    return;
-  }
-
-  const osiHints = [];
-  const pairOsi = (fromCrs || nFrom) && (toCrs || nTo) ? findOsiBetween(nFrom || fromCrs, nTo || toCrs) : null;
-  if (pairOsi) {
-    osiHints.push(`${pairOsi.nameA} <-> ${pairOsi.nameB} (${pairOsi.mins} min ${pairOsi.type})`);
-  } else {
-    const checkKeys = [...new Set([plannerDest, nFrom, nTo, res.input.fromTflName, res.input.toTflName].filter(Boolean))];
-    for (const k of checkKeys) {
-      const same = findSameNlcOsis(k);
-      if (same.length > 0) {
-        osiHints.push(`Same-station OSI at ${same[0].nameA} (${same[0].minsAB} min ${same[0].type})`);
-        break;
-      }
-    }
-  }
-  const osiBadgeHtml = osiHints.length
-    ? `<span class="pill osi" title="TfL Out-of-Station Interchange window">OSI</span><span class="calc-context-osi">${escapeHtml(osiHints[0])}</span>`
-    : '';
-
-  slot.hidden = false;
-  slot.innerHTML = `<span class="calc-context-label">Live &amp; routing tools</span>${links.join('')}${osiBadgeHtml}`;
-}
-
 // ---------- Inline Station Search Combobox & Corridor Interactions ----------
 function renderStationSearchResults(which) {
   const searchEl = $(`search-${which}`);
@@ -814,6 +732,10 @@ export async function setStationSearchMode(which, open, returnFocus = false) {
   const boxEl = $(`results-box-${which}`);
   const icoSearch = toggleBtn.querySelector('.ico-search');
   const icoClose = toggleBtn.querySelector('.ico-close');
+
+  const fieldEl = selectEl.closest('.field');
+  const labelEl = fieldEl?.querySelector('label');
+  if (labelEl) labelEl.setAttribute('for', open ? `search-${which}` : `in-${which}`);
 
   selectEl.hidden = open;
   searchEl.hidden = !open;
@@ -859,29 +781,19 @@ export function bindCalculatorInteractions({ state, onInputChange, onOpenBenchma
   if (strategiesPanel) {
     const toggleStrategy = (el) => {
       const id = el.dataset.strategy;
-      const open = !openStrategies.has(id);
-      if (open) openStrategies.add(id);
-      else openStrategies.delete(id);
-      strategiesPanel.querySelectorAll('[data-strategy]').forEach((row) => {
-        if (row.dataset.strategy !== id) return;
-        row.classList.toggle('is-open', open);
-        row.setAttribute('aria-expanded', String(open));
-        row.title = open ? 'Hide details' : 'Show details';
-      });
+      setStrategyExpanded(id, !openStrategies.has(id));
     };
 
     strategiesPanel.addEventListener('click', (e) => {
+      const toggleBtn = e.target.closest('button.strategy-toggle');
+      if (toggleBtn) {
+        const row = toggleBtn.closest('[data-strategy]');
+        if (row) toggleStrategy(row);
+        return;
+      }
       const row = e.target.closest('[data-strategy]');
       if (!row || e.target.closest('a, button, input, select, textarea')) return;
       if (String(window.getSelection?.() || '').length) return;
-      toggleStrategy(row);
-    });
-
-    strategiesPanel.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      const row = e.target.closest('[data-strategy]');
-      if (!row || row !== e.target) return;
-      e.preventDefault();
       toggleStrategy(row);
     });
   }
@@ -946,10 +858,12 @@ export function bindCalculatorInteractions({ state, onInputChange, onOpenBenchma
         items[next].scrollIntoView({ block: 'nearest' });
         return;
       }
-      if (e.key === 'Enter' && items.length > 0) {
+      if (e.key === 'Enter') {
         e.preventDefault();
-        const active = items.find((el) => el.classList.contains('is-active')) || items[0];
-        applyStationSearchPick(which, active.dataset.pickStation, active.dataset.pickTflName || null);
+        if (items.length > 0) {
+          const active = items.find((el) => el.classList.contains('is-active')) || items[0];
+          applyStationSearchPick(which, active.dataset.pickStation, active.dataset.pickTflName || null);
+        }
       }
     });
 

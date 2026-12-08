@@ -408,17 +408,18 @@ export async function loadAndRenderZonesView(state) {
 }
 
 // ---------- Fare anomalies (precomputed by scripts/build-anomalies.mjs, loaded on demand) ----------
-export function renderAnomalies() {
-  return Promise.all([renderTopAnomalies(), renderMinedAnomalies()]);
+export function renderAnomalies(state = null) {
+  const corridor = state?.anomaliesCorridor || 'ALL';
+  return Promise.all([renderTopAnomalies(corridor), renderMinedAnomalies(corridor)]);
 }
 
-async function renderTopAnomalies() {
+async function renderTopAnomalies(corridor = 'ALL') {
   const tbody = $('anomalies-tbody');
   if (!anomaliesData || !buildAnomaliesHtml) {
     try {
       const [dMod, vMod] = await Promise.all([
         import('./anomalies-data.js?v=3'),
-        import('./anomalies.js?v=3'),
+        import('./anomalies.js?v=4'),
       ]);
       anomaliesData = dMod.FARE_ANOMALIES;
       buildAnomaliesHtml = vMod.buildAnomaliesTablesHtml;
@@ -429,11 +430,15 @@ async function renderTopAnomalies() {
       const zonalBody = $('zonal-payg-tbody');
       if (zonalBody) zonalBody.innerHTML = errRow(6, 'Could not load Zones 1-2 comparisons. Please try again.');
       const gapsBody = $('route-gaps-tbody');
-      if (gapsBody) gapsBody.innerHTML = errRow(5, 'Could not load route comparisons. Please try again.');
+      if (gapsBody) gapsBody.innerHTML = errRow(6, 'Could not load route comparisons. Please try again.');
       return;
     }
   }
-  const { metaText, anomaliesHtml, zonalHtml, gapsHtml } = buildAnomaliesHtml(anomaliesData, { escapeHtml, formatGBP });
+  const { metaText, anomaliesHtml, zonalHtml, gapsHtml } = buildAnomaliesHtml(anomaliesData, {
+    escapeHtml,
+    formatGBP,
+    corridor,
+  });
   $('anomalies-meta').textContent = metaText;
   tbody.innerHTML = anomaliesHtml;
   $('zonal-payg-tbody').innerHTML = zonalHtml;
@@ -441,7 +446,7 @@ async function renderTopAnomalies() {
 }
 
 // Mined sections (generated from the fares and timetable feeds). Loaded separately, so a failure here leaves the tables above working.
-async function renderMinedAnomalies() {
+async function renderMinedAnomalies(corridor = 'ALL') {
   if (!minedData || !minedView) {
     try {
       const [dMod, vMod] = await Promise.all([
@@ -459,9 +464,50 @@ async function renderMinedAnomalies() {
   }
   const day = minedView.formatTimetableDay(minedData.meta?.generatedFor);
   if (day) $('mined-day').textContent = day;
+  const matchesCorridor = (row) =>
+    corridor === 'ALL' ||
+    row?.route === corridor ||
+    (corridor === 'TL' && (row?.route === 'TL' || row?.routeLabel === 'Thameslink'));
   for (const section of minedView.MINED_SECTIONS) {
-    const { html, extra } = minedView.buildMinedSectionHtml(section, minedData, { escapeHtml, formatGBP });
-    $(`${section.id}-tbody`).innerHTML = html;
+    const tbody = $(`${section.id}-tbody`);
+    const built = minedView.buildMinedSectionHtml(section, minedData, { escapeHtml, formatGBP });
+    tbody.innerHTML = built.html;
+    let extra = built.extra;
+    if (corridor !== 'ALL') {
+      const kept = [];
+      tbody.querySelectorAll('tr').forEach((tr) => {
+        const btn = tr.querySelector('button[data-mined-idx]');
+        if (!btn) {
+          tr.remove();
+          return;
+        }
+        const row = minedData[section.key]?.[Number(btn.dataset.minedIdx)];
+        if (!matchesCorridor(row)) {
+          tr.remove();
+          return;
+        }
+        kept.push(tr);
+      });
+      if (kept.length === 0) {
+        tbody.innerHTML = minedView.buildMinedMessageHtml('No anomalies on this corridor.', { escapeHtml });
+        extra = 0;
+      } else {
+        const visibleLimit = minedView.MINED_VISIBLE_ROWS || 5;
+        kept.forEach((tr, i) => {
+          const rankEl = tr.querySelector('.anomaly-rank');
+          if (rankEl) rankEl.textContent = String(i + 1);
+          const isExtra = i >= visibleLimit;
+          if (isExtra) {
+            tr.setAttribute('data-mined-extra', '');
+            tr.hidden = true;
+          } else {
+            tr.removeAttribute('data-mined-extra');
+            tr.hidden = false;
+          }
+        });
+        extra = Math.max(0, kept.length - visibleLimit);
+      }
+    }
     $(`${section.id}-more-row`).hidden = extra === 0;
     const more = $(`${section.id}-more`);
     more.textContent = minedView.minedMoreLabel(extra, false);
@@ -611,6 +657,25 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
     renderZonesLookup(state);
   });
 
+  const anomaliesCorridorFilter = $('anomalies-corridor-filter');
+  if (anomaliesCorridorFilter) {
+    anomaliesCorridorFilter.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-corridor]');
+      if (!btn) return;
+      state.anomaliesCorridor = btn.dataset.corridor;
+      anomaliesCorridorFilter
+        .querySelectorAll('button')
+        .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.corridor === state.anomaliesCorridor)));
+      renderAnomalies(state);
+      announceStatus(
+        state.anomaliesCorridor === 'ALL'
+          ? 'Showing fare anomalies for all corridors.'
+          : `Filtered fare anomalies to ${btn.textContent.trim()}.`
+      );
+    });
+    initSegmentedKeyboard(anomaliesCorridorFilter);
+  }
+
   $('anomalies-tbody').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-anomaly-idx]');
     const a = btn && anomaliesData?.anomalies[Number(btn.dataset.anomalyIdx)];
@@ -623,6 +688,30 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
     const z = btn && anomaliesData?.zonalBeatsPayg?.[Number(btn.dataset.zonalIdx)];
     if (!z) return;
     onOpenInCalculator({ ...state.input, ...z.input, fromTflName: null, toTflName: null });
+  });
+
+  $('route-gaps-tbody').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-route-gap-idx]');
+    const g = btn && anomaliesData?.routeGaps?.[Number(btn.dataset.routeGapIdx)];
+    if (!g) return;
+    const winMap = {
+      Anytime: 'Weekday Peak',
+      'Off-Peak': 'Weekday Off-Peak',
+      'Super Off-Peak': 'Weekday Super Off-Peak',
+      'Weekend Super Off-Peak': 'Weekend',
+    };
+    onOpenInCalculator({
+      ...state.input,
+      from: g.station,
+      to: g.cheap?.destination || g.dear?.destination || 'London Waterloo',
+      railcard: 'None',
+      travelWindow: winMap[g.travelWindow] || 'Weekday Peak',
+      journeyType: String(g.ticketType || '').includes('Single') ? 'Single (One-Way)' : 'Return (Same Day)',
+      londonZones: 'None (Terminus only)',
+      daysLabel: '1 day',
+      fromTflName: null,
+      toTflName: null,
+    });
   });
 
   $('view-anomalies').addEventListener('click', (e) => {
