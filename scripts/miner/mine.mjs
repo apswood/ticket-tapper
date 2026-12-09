@@ -607,6 +607,12 @@ export function mineAnomalies(ctx) {
       if (bojByRestriction[f.restriction] === undefined) unknownBoj.set(f.restriction, (unknownBoj.get(f.restriction) || 0) + 1);
       return bojByRestriction[f.restriction] === true;
     });
+  // Feed Railcard codes valid on every fare of a ticket, when the fare book knows them (TICK-P09-08)
+  const railcardsFor = (fareBook, fares) => {
+    const codes = fareBook.railcards;
+    if (!codes?.length || !fareBook.railcardDiscount) return {};
+    return { railcards: codes.filter((code) => fares.every((f) => fareBook.railcardDiscount(f, code) != null)) };
+  };
   const ticketText = (fares) =>
     fares.length === 2 && fares[0].name !== fares[1].name
       ? `${fares[0].name} + ${fares[1].name}`
@@ -690,11 +696,13 @@ export function mineAnomalies(ctx) {
     const railLeg = (from, to, c) => ({
       from,
       to,
+      ...railcardsFor(ds.book, c.fares),
       ticket: ticketText(c.fares),
       price: pounds(c.pence),
       kind: 'rail',
       restriction: [...new Set(c.fares.map((f) => f.restriction).filter(Boolean))].join(' / '),
       routeName: [...new Set(c.fares.map((f) => routeText(ds.validity.routeInfo(f.route).name)))].join(' / '),
+      routeCode: [...new Set(c.fares.map((f) => f.route))].join(' / '),
     });
     const splitLegsFrom = (startCrs, rawLegs) => {
       let prevTo = startCrs;
@@ -812,7 +820,12 @@ export function mineAnomalies(ctx) {
               // 2. Splits at stations trains call at (symmetric or independent outward/return)
               const indexKey = `${o.crs}-${d.crs}|${win.id}|${journeyType}`;
               if (!(index.get(indexKey)?.through <= direct.pence)) {
-                index.set(indexKey, { ...index.get(indexKey), through: direct.pence, throughTicket: ticketText(direct.fares) });
+                index.set(indexKey, {
+                  ...index.get(indexKey),
+                  through: direct.pence,
+                  throughTicket: ticketText(direct.fares),
+                  throughRailcards: railcardsFor(ds.book, direct.fares).railcards ?? null,
+                });
               }
               const split = bestSplit(pricer, out, back, i, j, journeyType);
               if (split && direct.pence - split.pence >= MIN_SAVING) {

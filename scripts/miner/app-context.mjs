@@ -8,6 +8,11 @@ import { findOsiBetween } from '../../public/js/osi-data.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 export const MINE_DATE = '2027-01-12';
+/** Calculator Railcard -> its code in the fares feed (RLC), for per-ticket Railcard validity (TICK-P09-08). */
+export const RAILCARD_FEED_CODES = {
+  'Network Railcard': 'NEW', '16-25 Railcard': 'YNG', '26-30 Railcard': 'TST', 'Two Together Railcard': '2TR',
+  'Senior Railcard': 'SRN', 'Disabled Persons Railcard': 'DIS', '16-17 Saver': 'TSU',
+};
 
 export const appStations = STATIONS.filter((s) => /^[A-Z]{3}$/.test(s.crs || '') && s.order >= 1).map((s) => ({
   name: s.name,
