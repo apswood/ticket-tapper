@@ -594,7 +594,7 @@ export function mineAnomalies(ctx) {
   const { book, validity, trains, stations, nameOf, bojByRestriction, calculatorBest, paygPrice, tfl, routeLabels, limit = 25 } = ctx;
   const app = new Map(stations.map((s) => [s.crs, s]));
   const anchor = new Set(app.keys());
-  const found = { shortStarts: new Map(), splits: new Map(), operatorGaps: new Map(), superSplits: new Map() };
+  const found = { shortStarts: new Map(), splits: new Map(), operatorGaps: new Map(), superSplits: new Map(), openReturns: new Map() };
   const pairs = new Set();
   const index = new Map(); // "OOO-DDD|window|type" -> cheapest through ticket and cheapest split on any train checked
   const unknownBoj = new Map();
@@ -661,7 +661,16 @@ export function mineAnomalies(ctx) {
   };
   const keep = (bucket, key, found0) => {
     // An operator gap compares two tickets, so contactless only rules it out; it never becomes the dearer side
-    const row = againstPayg(found0) && (bucket === 'operatorGaps' ? found0 : againstPayg(found0));
+    let row;
+    if (bucket === 'openReturns') {
+      // Commuter trips to and from London; elsewhere a single often costs nearly as much as a return, and the calculator
+      // still suggests an open return for any pair
+      if (app.get(found0.fromCrs)?.order !== 1 && app.get(found0.toCrs)?.order !== 1) return;
+      // Against contactless both ways: one pay as you go single each day
+      const payg = paygPriceFor({ ...found0.input, journeyType: SINGLE, daysLabel: '1 day' });
+      if (payg === undefined || (payg !== null && 2 * payg - Math.round(found0.best.price * 100) < MIN_SAVING)) return;
+      row = found0;
+    } else row = againstPayg(found0) && (bucket === 'operatorGaps' ? found0 : againstPayg(found0));
     if (!row) return;
     const prev = found[bucket].get(key);
     if (!prev || row.saving > prev.saving || (row.saving === prev.saving && row.best.price < prev.best.price)) {
@@ -774,6 +783,27 @@ export function mineAnomalies(ctx) {
                 },
               });
               const key = (extra) => `${o.crs}|${d.crs}|${win.id}|${journeyType}|${extra}`;
+
+              // 0. Out on one day and back on another (TICK-P09-10): one open return against a single each way.
+              // Checked on these two trains as if on different days; day returns cannot be used.
+              if (back) {
+                const open = pricer.cheapestReturnOnly(i, j, bi, bj, { accept: (f) => !f.dayOnly });
+                const outSingle = pricer.cheapestOn(out, i, j, { lenient: true });
+                const backSingle = pricer.cheapestOn(back, bi, bj, { lenient: true });
+                if (open && outSingle && backSingle && outSingle.pence + backSingle.pence - open.pence >= MIN_SAVING) {
+                  const twoSingles = outSingle.pence + backSingle.pence;
+                  const row = base(
+                    d.name, twoSingles, `${ticketText(outSingle.fares)} + ${ticketText(backSingle.fares)} on another day`,
+                    [{ ...railLeg(o.name, d.name, open), ticket: `${ticketText(open.fares)}, back on another day` }],
+                    [
+                      'An open return lets you come back on another day within its validity (usually 1 month).',
+                      'Only cheaper if you really do come back by train; if you only need one way, buy the single.',
+                    ],
+                    open.pence
+                  );
+                  keep('openReturns', key('open'), { ...row, journeyType: 'Open Return (1 Month)', input: { ...row.input, journeyType: 'Open Return (1 Month)' } });
+                }
+              }
 
               // 1. Short-start / finish-short: same train, ticket printed from further out or to further on
               const shorts = [];

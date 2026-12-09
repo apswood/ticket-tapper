@@ -7,9 +7,12 @@ import { escapeHtml } from './ui-utils.js';
 export function renderSeasonCallout(seasonEl, res) {
   if (!seasonEl) return;
   const sc = res?.seasonComparison;
+  const openHtml = openReturnTipHtml(res?.openReturnTip, res);
   if (!sc) {
-    seasonEl.hidden = true;
-    seasonEl.innerHTML = '';
+    seasonEl.hidden = !openHtml;
+    seasonEl.innerHTML = openHtml
+      ? `<div class="season-callout-head"><div class="season-callout-title"><span class="pill accent">Also consider</span> An open return across two days</div><span class="pill pos">Could save ${formatGBP(res.openReturnTip.saving)}</span></div>${openHtml}`
+      : '';
     return;
   }
 
@@ -78,5 +81,20 @@ export function renderSeasonCallout(seasonEl, res) {
           </div>${monthlyHtml}${annualHtml}
         </div>
         <p class="season-callout-note">${escapeHtml(sc.notes)}${escapeHtml(zoneAddonText)}${escapeHtml(goldCardNote)}</p>
+        ${openHtml}
       `;
+}
+
+/**
+ * Gentle suggestion (TICK-P09-10): singles on two days can cost more than one open return, which also works if the
+ * person goes out one day and comes back another. It saves nothing if they really travel the same way both days.
+ */
+export function openReturnTipHtml(tip, res) {
+  if (!tip) return '';
+  const rc = res?.input?.railcard && res.input.railcard !== 'None' ? ` with your ${escapeHtml(res.input.railcard)}` : '';
+  return `<div class="season-option open-return-tip">
+          <div class="season-option-label">Out one day, back another?</div>
+          <div class="season-option-price num">${formatGBP(tip.price)} <small>open return</small></div>
+          <div class="season-option-meta">${escapeHtml(tip.ticket)}${rc} costs ${formatGBP(tip.price)}, against ${formatGBP(tip.twoSingles)} for a single each way. The return half is valid on another day, usually within a month. It only saves money if you come back by train; if you travel the same way both days, keep the singles.</div>
+        </div>`;
 }

@@ -1756,8 +1756,43 @@ export function evaluateJourney(requestedInput, opts = {}) {
     }
   }
 
+  // ---------- Open return across two days (TICK-P09-10) ----------
+  // Singles on two or more days: if the trip is out one day and back another, one open return can cover both
+  let openReturnTip = null;
+  if (
+    !opts.skipOpenReturnTip &&
+    input.journeyType === 'Single (One-Way)' &&
+    days >= 2 &&
+    winner?.daily != null &&
+    !sameStation &&
+    !walkingEgg &&
+    route !== 'MISMATCH'
+  ) {
+    try {
+      const open = evaluateJourney(
+        { ...input, journeyType: 'Open Return (1 Month)', daysLabel: '1 day' },
+        { skipNearbyTip: true, skipBreakeven: true, skipOpenReturnTip: true, month: effectiveMonth }
+      );
+      const best = open.winner;
+      const twoSingles = round2(winner.daily * 2);
+      // A return estimated as two singles never saves anything, so only real open return fares count
+      if (best?.daily != null && !best.fare?.isEstimatedOpenReturn && twoSingles - best.daily >= 0.1) {
+        openReturnTip = {
+          price: best.daily,
+          twoSingles,
+          saving: round2(twoSingles - best.daily),
+          ticket: best.fare?.ticketType || best.shortLabel || 'Open return',
+          operator: best.fare?.operator || null,
+        };
+      }
+    } catch {
+      openReturnTip = null;
+    }
+  }
+
   return {
     input: requestedInput,
+    openReturnTip,
     pricedAs: input.travelWindow !== requestedInput.travelWindow ? input.travelWindow : null,
     month: effectiveMonth,
     fromStn,

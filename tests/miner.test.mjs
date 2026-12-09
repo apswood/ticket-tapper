@@ -126,6 +126,9 @@ test('Mined data holds the known cases', () => {
   assert.ok(mined.shortStarts.some((r) => r.to === 'TfL Zone 2'), 'Zones 1-2 short-start');
   const mk = mined.operatorGaps.find((r) => [r.fromCrs, r.toCrs].sort().join() === 'EUS,MKC');
   assert.deepEqual([mk.operatorsCheap, mk.operatorsDear], [['Avanti West Coast'], ['Lumo', 'London Northwestern']]);
+  // TICK-P09-10: out one day and back another, one open return beats a single each way
+  const open = mined.openReturns.find((r) => [r.fromCrs, r.toCrs].sort().join() === 'EUS,MKC');
+  assert.ok(open && open.best.price < open.direct.price, 'Milton Keynes open return');
 });
 
 test('Mined combinations beat the calculator on every published journey', () => {
