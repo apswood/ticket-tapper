@@ -168,43 +168,50 @@ function buildCalls(body, category, tiplocCrs, unmapped) {
 }
 
 /**
- * Public passenger trains that start on `date` and call at two or more of `appCrs`.
- * @param {{ dir: string, date: string, appCrs: Iterable<string> }} options
+ * Public passenger trains that start on each date in `dates` and call at two or more of `appCrs`,
+ * streaming the MCA file once across all requested dates.
+ * @param {{ dir: string, dates: string[], appCrs: Iterable<string> }} options
  */
-export async function loadTrains({ dir, date, appCrs }) {
-  const day = new Date(`${date}T00:00:00Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(day.getTime())) throw new Error(`Bad date: ${date}`);
-  const ymd = date.slice(2).replaceAll('-', '');
-  const dayCol = 21 + ((day.getUTCDay() + 6) % 7); // the mask starts on Monday
-  const holiday = bankHolidayMondays(day.getUTCFullYear()).includes(date);
+export async function loadTrainsByDate({ dir, dates, appCrs }) {
+  const contexts = dates.map((date) => {
+    const day = new Date(`${date}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(day.getTime())) throw new Error(`Bad date: ${date}`);
+    return {
+      date,
+      ymd: date.slice(2).replaceAll('-', ''),
+      dayCol: 21 + ((day.getUTCDay() + 6) % 7), // the mask starts on Monday
+      holiday: bankHolidayMondays(day.getUTCFullYear()).includes(date),
+      byUid: new Map(), // uid -> { rank, train|null }
+      schedulesOnDate: 0,
+      duplicates: 0,
+      current: null,
+    };
+  });
   const app = new Set([...appCrs].map((c) => CRS_ALIAS[c] ?? c));
 
   const mca = await findFile(dir, 'MCA');
   const msn = await findFile(dir, 'MSN');
   const tiplocCrs = parseMsn(await readFile(msn.path, 'latin1'));
-
-  const byUid = new Map(); // uid -> { rank, train|null }
   const unmapped = new Map();
-  const meta = {
-    date, sequence: mca.sequence, schedulesOnDate: 0, cancelled: 0, duplicates: 0, trains: 0, unmappedTiplocs: {},
-  };
-  let current = null;
 
-  const finish = () => {
-    const { uid, rank, bs, toc, body } = current;
-    current = null;
-    meta.schedulesOnDate++;
-    const prev = byUid.get(uid);
+  const finishCtx = (ctx) => {
+    const { uid, rank, bs, toc, body } = ctx.current;
+    ctx.current = null;
+    ctx.schedulesOnDate++;
+    const prev = ctx.byUid.get(uid);
     if (prev && prev.rank < rank) return;
-    if (prev && prev.rank === rank) meta.duplicates++;
+    if (prev && prev.rank === rank) ctx.duplicates++;
     let train = null;
-    if (rank > 0 && PUBLIC_STATUS.has(bs[29]) && !(holiday && bs[28] === 'X')) {
+    if (rank > 0 && PUBLIC_STATUS.has(bs[29]) && !(ctx.holiday && bs[28] === 'X')) {
       const calls = buildCalls(body, bs.slice(30, 32), tiplocCrs, unmapped);
       const hits = new Set();
       for (const c of calls) if (app.has(c.crs)) hits.add(c.crs);
       if (hits.size >= 2) train = { uid, headcode: bs.slice(32, 36).trim(), toc, calls, path: buildPath(body, tiplocCrs) };
     }
-    byUid.set(uid, { rank, train });
+    ctx.byUid.set(uid, { rank, train });
+  };
+  const finishAll = () => {
+    for (const ctx of contexts) if (ctx.current) finishCtx(ctx);
   };
 
   for await (const text of lineBlocks(mca.path)) {
@@ -214,36 +221,73 @@ export async function loadTrains({ dir, date, appCrs }) {
       const c0 = text.charCodeAt(pos);
       const c1 = text.charCodeAt(pos + 1);
       if (c0 === 66 && c1 === 83) { // BS: a new schedule, checked on dates and days before anything is copied
-        if (current) finish();
+        finishAll();
         const from = text.slice(pos + 9, pos + 15);
         const to = text.slice(pos + 15, pos + 21);
-        if (from <= ymd && ymd <= to && text[pos + dayCol] === '1' && text[pos + 2] !== 'D') {
-          const bs = text.slice(pos, nl).replace('\r', '').padEnd(80);
-          const rank = STP_RANK[bs[79]];
-          if (rank === undefined) throw new Error(`Unknown STP indicator in: ${bs}`);
-          current = { uid: bs.slice(3, 9), rank, bs, toc: '', body: [] };
+        if (text[pos + 2] !== 'D') {
+          let bs = null;
+          let rank;
+          for (const ctx of contexts) {
+            if (from <= ctx.ymd && ctx.ymd <= to && text[pos + ctx.dayCol] === '1') {
+              if (bs === null) {
+                bs = text.slice(pos, nl).replace('\r', '').padEnd(80);
+                rank = STP_RANK[bs[79]];
+                if (rank === undefined) throw new Error(`Unknown STP indicator in: ${bs}`);
+              }
+              ctx.current = { uid: bs.slice(3, 9), rank, bs, toc: '', body: [] };
+            }
+          }
         }
-      } else if (current) {
-        if (c0 === 66 && c1 === 88) current.toc = text.slice(pos + 11, pos + 13).trim(); // BX
-        else if (c0 === 76 || (c0 === 67 && c1 === 82)) current.body.push(text.slice(pos, nl)); // LO LI LT CR
-        else finish();
-      } else if (c0 === 84 && c1 === 73) { // TI: fallback CRS for TIPLOCs that are missing from MSN
-        const tiploc = text.slice(pos + 2, pos + 9).trim();
-        const crs = text.slice(pos + 53, pos + 56);
-        if (!tiplocCrs.has(tiploc) && /^[A-Z]{3}$/.test(crs)) tiplocCrs.set(tiploc, CRS_ALIAS[crs] ?? crs);
+      } else if (c0 === 66 && c1 === 88) { // BX
+        const toc = text.slice(pos + 11, pos + 13).trim();
+        for (const ctx of contexts) if (ctx.current) ctx.current.toc = toc;
+      } else if (c0 === 76 || (c0 === 67 && c1 === 82)) { // LO LI LT CR
+        const line = text.slice(pos, nl);
+        for (const ctx of contexts) if (ctx.current) ctx.current.body.push(line);
+      } else {
+        finishAll();
+        if (c0 === 84 && c1 === 73) { // TI: fallback CRS for TIPLOCs that are missing from MSN
+          const tiploc = text.slice(pos + 2, pos + 9).trim();
+          const crs = text.slice(pos + 53, pos + 56);
+          if (!tiplocCrs.has(tiploc) && /^[A-Z]{3}$/.test(crs)) tiplocCrs.set(tiploc, CRS_ALIAS[crs] ?? crs);
+        }
       }
       pos = nl + 1;
     }
   }
-  if (current) finish();
+  finishAll();
 
-  const trains = [];
-  for (const { rank, train } of byUid.values()) {
-    if (rank === 0) meta.cancelled++;
-    if (train) trains.push(train);
+  const unmappedTiplocs = Object.fromEntries([...unmapped].sort(([a], [b]) => (a < b ? -1 : 1)));
+  const out = {};
+  for (const ctx of contexts) {
+    const trains = [];
+    let cancelled = 0;
+    for (const { rank, train } of ctx.byUid.values()) {
+      if (rank === 0) cancelled++;
+      if (train) trains.push(train);
+    }
+    trains.sort((a, b) => (a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0));
+    out[ctx.date] = {
+      trains,
+      meta: {
+        date: ctx.date,
+        sequence: mca.sequence,
+        schedulesOnDate: ctx.schedulesOnDate,
+        cancelled,
+        duplicates: ctx.duplicates,
+        trains: trains.length,
+        unmappedTiplocs,
+      },
+    };
   }
-  trains.sort((a, b) => (a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0));
-  meta.trains = trains.length;
-  meta.unmappedTiplocs = Object.fromEntries([...unmapped].sort(([a], [b]) => (a < b ? -1 : 1)));
-  return { trains, meta };
+  return out;
+}
+
+/**
+ * Public passenger trains that start on `date` and call at two or more of `appCrs`.
+ * @param {{ dir: string, date: string, appCrs: Iterable<string> }} options
+ */
+export async function loadTrains({ dir, date, appCrs }) {
+  const res = await loadTrainsByDate({ dir, dates: [date], appCrs });
+  return res[date];
 }
