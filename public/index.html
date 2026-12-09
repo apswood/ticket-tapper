@@ -257,6 +257,7 @@
               <div class="field search-filter-item">
                 <label for="in-window">Travel window</label>
                 <select id="in-window" class="input"></select>
+                <span class="hint" id="window-hint"></span>
               </div>
 
               <div class="field search-filter-item">
@@ -991,6 +992,7 @@
           <button type="button" role="tab" class="anomaly-tab" id="anomaly-tab-splits" aria-controls="anomaly-panel-splits" aria-selected="false" tabindex="-1">Split tickets</button>
           <button type="button" role="tab" class="anomaly-tab" id="anomaly-tab-operator" aria-controls="anomaly-panel-operator" aria-selected="false" tabindex="-1">Operator-only</button>
           <button type="button" role="tab" class="anomaly-tab" id="anomaly-tab-combination" aria-controls="anomaly-panel-combination" aria-selected="false" tabindex="-1">Cheapest combination</button>
+          <button type="button" role="tab" class="anomaly-tab" id="anomaly-tab-open-return" aria-controls="anomaly-panel-open-return" aria-selected="false" tabindex="-1">Open return</button>
         </div>
 
         <section class="panel" id="anomaly-panel-savings" role="tabpanel" aria-labelledby="anomaly-tab-savings">
@@ -1165,6 +1167,33 @@
           </div>
           <div class="zones-more-row" id="mined-super-splits-more-row" hidden>
             <button type="button" class="btn" id="mined-super-splits-more" aria-controls="mined-super-splits-tbody" aria-describedby="mined-super-splits-heading" aria-expanded="false">Show more</button>
+          </div>
+        </section>
+
+        <section class="panel" id="anomaly-panel-open-return" role="tabpanel" aria-labelledby="anomaly-tab-open-return" data-mined hidden>
+          <header>
+            <h2 id="mined-open-returns-heading">Open return across two days</h2>
+            <span class="meta">One open return instead of a single each way, for trips out one day and back another</span>
+          </header>
+          <div class="table-wrap mined-wrap">
+            <table class="anomalies-table mined-table" role="table" aria-labelledby="mined-open-returns-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" class="n">#</th>
+                  <th role="columnheader">Journey and when</th>
+                  <th role="columnheader">Direct price</th>
+                  <th role="columnheader">Cheaper option</th>
+                  <th role="columnheader" class="n">Saving</th>
+                  <th role="columnheader"><span class="sr-only">Calculator</span></th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup" id="mined-open-returns-tbody">
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="zones-more-row" id="mined-open-returns-more-row" hidden>
+            <button type="button" class="btn" id="mined-open-returns-more" aria-controls="mined-open-returns-tbody" aria-describedby="mined-open-returns-heading" aria-expanded="false">Show more</button>
           </div>
         </section>
 

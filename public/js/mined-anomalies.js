@@ -9,6 +9,7 @@ export const MINED_SECTIONS = [
   { key: 'splits', id: 'mined-splits', empty: 'No cheaper split tickets were found for this timetable day.' },
   { key: 'operatorGaps', id: 'mined-operator-gaps', empty: 'No cheaper operator-only tickets were found for this timetable day.' },
   { key: 'superSplits', id: 'mined-super-splits', empty: 'No cheaper combinations were found for this timetable day.' },
+  { key: 'openReturns', id: 'mined-open-returns', empty: 'No open returns cheaper than two singles were found for this timetable day.' },
 ];
 
 const LEG_KIND_LABELS = { payg: 'Pay as you go', osi: 'Change of station', travelcard: 'Travelcard' };
@@ -39,6 +40,10 @@ function trainText(row) {
   const t = row.exampleTrain;
   if (!t) return '';
   const name = (crs) => (crs === row.fromCrs ? row.from : crs === row.toCrs ? row.to : crs);
+  if (t.change) {
+    const at = row.best?.legs?.[0]?.to || t.change.at;
+    return `Example journey: ${t.dep} ${name(t.from)}, change at ${at} (${t.change.arr} to ${t.change.dep}), on to ${name(t.to)}`;
+  }
   return `Example train: ${t.dep} ${name(t.from)} to ${name(t.to)}${t.returnDep ? `, back at ${t.returnDep}` : ''}`;
 }
 
@@ -54,6 +59,7 @@ function shortStartNote(row) {
 
 function rowNotes(key, row) {
   if (key === 'shortStarts') return [shortStartNote(row)];
+  if (key === 'openReturns') return ['For a trip out one day and back another. If you only need one way, the single is cheaper.'];
   if (key === 'operatorGaps') {
     const notes = [];
     if (row.operatorsCheap?.length) notes.push(`Cheaper ticket valid only on: ${row.operatorsCheap.join(', ')}`);

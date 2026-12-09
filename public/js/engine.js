@@ -13,6 +13,7 @@ import {
   stationRoutes,
   TFL_PAYG_ZONAL_FARES,
   TFL_WEEKLY_CAPS_EXCL_ZONE1,
+  pricingWindow,
 } from './data.js?v=7';
 import { resolveStation, mapZoneToCalcZone, getTflStationByName, tflZoneCandidates } from './tfl-lookup.js?v=5';
 
@@ -56,7 +57,7 @@ export function journeyMultiplier(journeyType) {
 }
 
 export function windowMatches(fareWindow, selectedWindow) {
-  switch (selectedWindow) {
+  switch (pricingWindow(selectedWindow)) {
     case 'Weekday Peak':
       return fareWindow === 'Anytime';
     case 'Weekday Off-Peak':
@@ -75,7 +76,8 @@ export function windowMatches(fareWindow, selectedWindow) {
   }
 }
 
-export function calcEffectiveFare(fare, { railcard, travelWindow, journeyType, month, travelDate }) {
+export function calcEffectiveFare(fare, { railcard, travelWindow: rawWindow, journeyType, month, travelDate }) {
+  const travelWindow = pricingWindow(rawWindow);
   const isSingle = journeyType === 'Single (One-Way)';
   const isOpenReturn = journeyType === 'Open Return (1 Month)';
   const isEstimatedOpenReturn = isOpenReturn && !fare.isOpenReturn;
@@ -227,7 +229,8 @@ export function calcEffectiveFare(fare, { railcard, travelWindow, journeyType, m
  *   cap on short outer flows such as Watford Junction), whereas `Heavy` assumes 3+ multi-zone trips that hit
  *   the outer station's full all-in `dailyCap` and compete directly with Option 3 (Zones 1–6 Day Travelcard).
  */
-export function calcLondonAddon({ londonZones, lowOrder, railcard, travelWindow }) {
+export function calcLondonAddon({ londonZones, lowOrder, railcard, travelWindow: rawWindow }) {
+  const travelWindow = pricingWindow(rawWindow);
   if (londonZones === 'None (Terminus only)' || lowOrder === 0) return 0;
   const isOysterOffPeak = isOysterDiscountRailcard(railcard) && travelWindow !== 'Weekday Peak';
   if (londonZones === 'Light (1-2 Tube/Bus trips)') {
@@ -275,7 +278,8 @@ export function tflZonalFare(lo, hi) {
  * so e.g. East Putney (2/3) -> Earl's Court (1/2) is a Zone 2 -> Zone 2 journey. Returns the cheapest zone pair
  * for the travel window (ties go to the narrower range, i.e. the lower cap), or null if either end is unknown.
  */
-export function cheapestTflZonePair(fromZones, toZones, travelWindow) {
+export function cheapestTflZonePair(fromZones, toZones, rawWindow) {
+  const travelWindow = pricingWindow(rawWindow);
   const key = travelWindow === 'Weekday Peak' ? 'peak' : 'offPeak';
   let best = null;
   for (const f of fromZones) {
@@ -331,7 +335,8 @@ export function zonalTubeStation(fromStn, toStn, input) {
   };
 }
 
-export function calcZonePayg(crossStation, { railcard, travelWindow, journeyType }) {
+export function calcZonePayg(crossStation, { railcard, travelWindow: rawWindow, journeyType }) {
+  const travelWindow = pricingWindow(rawWindow);
   const peak = crossStation?.tubePeakSingle ?? 3.6;
   const offPeak = crossStation?.tubeOffPeakSingle ?? 3.1;
   const youthOffPeak = crossStation?.tubeYouthOffPeakSingle ?? 2.05;
@@ -463,7 +468,9 @@ function describeShortStartTicket(fare, fallbackRoute = '') {
   return `${fare.origin}–${fare.destination} ${fare.ticketType}${code}`;
 }
 
-export function evaluateJourney(input, opts = {}) {
+export function evaluateJourney(requestedInput, opts = {}) {
+  // Mixed-time days are priced with peak tickets; the result keeps the window the person chose
+  const input = { ...requestedInput, travelWindow: pricingWindow(requestedInput.travelWindow) };
   const fromRaw = resolveStation(input.from);
   const toRaw = resolveStation(input.to);
   if (!fromRaw || !toRaw) {
@@ -1749,8 +1756,44 @@ export function evaluateJourney(input, opts = {}) {
     }
   }
 
+  // ---------- Open return across two days (TICK-P09-10) ----------
+  // Singles on two or more days: if the trip is out one day and back another, one open return can cover both
+  let openReturnTip = null;
+  if (
+    !opts.skipOpenReturnTip &&
+    input.journeyType === 'Single (One-Way)' &&
+    days >= 2 &&
+    winner?.daily != null &&
+    !sameStation &&
+    !walkingEgg &&
+    route !== 'MISMATCH'
+  ) {
+    try {
+      const open = evaluateJourney(
+        { ...input, journeyType: 'Open Return (1 Month)', daysLabel: '1 day' },
+        { skipNearbyTip: true, skipBreakeven: true, skipOpenReturnTip: true, month: effectiveMonth }
+      );
+      const best = open.winner;
+      const twoSingles = round2(winner.daily * 2);
+      // A return estimated as two singles never saves anything, so only real open return fares count
+      if (best?.daily != null && !best.fare?.isEstimatedOpenReturn && twoSingles - best.daily >= 0.1) {
+        openReturnTip = {
+          price: best.daily,
+          twoSingles,
+          saving: round2(twoSingles - best.daily),
+          ticket: best.fare?.ticketType || best.shortLabel || 'Open return',
+          operator: best.fare?.operator || null,
+        };
+      }
+    } catch {
+      openReturnTip = null;
+    }
+  }
+
   return {
-    input,
+    input: requestedInput,
+    openReturnTip,
+    pricedAs: input.travelWindow !== requestedInput.travelWindow ? input.travelWindow : null,
     month: effectiveMonth,
     fromStn,
     toStn,

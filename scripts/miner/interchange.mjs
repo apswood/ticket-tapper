@@ -211,6 +211,13 @@ export function findOneChangeItineraries({
         const transferMinutes = c2.dep2 - arr1;
         if (transferMinutes > maxTransferMinutes) break;
         if (c2.train === t1 || (t1.uid && c2.train.uid === t1.uid)) continue;
+        // No doubling back: leg 2 must not call where leg 1 already called (riding past the change and back)
+        let doubles = false;
+        for (let k = c2.h2 + 1; k <= c2.j2 && !doubles; k++) {
+          const crs = c2.train.calls[k].crs;
+          for (let m = i1; m < h1; m++) if (t1.calls[m].crs === crs) { doubles = true; break; }
+        }
+        if (doubles) continue;
 
         const info = {
           fromCrs,
@@ -260,4 +267,40 @@ export function findOneChangeItineraries({
       byText(a.leg2.uid || '', b.leg2.uid || '')
   );
   return results;
+}
+
+/** The two trains of a 1-change itinerary joined into one journey, origin to destination, for whole-route checks. */
+export function joinedJourney({ leg1, leg2 }, toc = leg1.train.toc) {
+  const calls = [
+    ...leg1.train.calls.slice(leg1.fromIdx, leg1.toIdx + 1),
+    ...leg2.train.calls.slice(leg2.fromIdx + 1, leg2.toIdx + 1),
+  ];
+  const ridden = (leg) => {
+    const p = leg.train.path;
+    if (!p) return null;
+    const a = p.indexOf(leg.fromCrs);
+    const b = a < 0 ? -1 : p.indexOf(leg.toCrs, a + 1);
+    return b > a ? p.slice(a, b + 1) : null;
+  };
+  const p1 = ridden(leg1);
+  const p2 = ridden(leg2);
+  const path = p1 && p2 ? [...p1, ...p2.slice(1)] : undefined;
+  return { uid: `${leg1.train.uid || ''}+${leg2.train.uid || ''}`, toc, calls, path };
+}
+
+/**
+ * Is a through ticket on `route` valid for the whole journey, change included? Checks the joined origin-to-destination
+ * journey against the routeing rules (not each leg alone), once per operator, so an "X only" route needs both trains to
+ * be X. Returns { ok, unsure?, reason }; unsure when the data cannot say.
+ */
+export function journeyRouteValid(validity, route, itin) {
+  const tocs = [...new Set([itin.leg1.train.toc, itin.leg2.train.toc])];
+  let unsure = null;
+  for (const toc of tocs) {
+    const train = joinedJourney(itin, toc);
+    const v = validity.routeValid({ route, train, fromIdx: 0, toIdx: train.calls.length - 1 });
+    if (!v?.ok && !v?.unsure) return v || { ok: false, reason: 'no answer' };
+    if (!v.ok) unsure = v;
+  }
+  return unsure || { ok: true, reason: 'whole journey on a permitted route' };
 }

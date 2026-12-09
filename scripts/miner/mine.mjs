@@ -1,3 +1,5 @@
+import { findOneChangeItineraries, journeyRouteValid } from './interchange.mjs';
+
 // Core of the split-ticket / short-start miner (TICK-P07-01). Pure: takes a fare book, trains and validity rules and
 // returns ranked rows, so tests can run it on small fakes. Every option is priced on ONE concrete train each way and
 // compared with the cheapest ordinary ticket valid on those same trains, so nothing relies on a different departure.
@@ -15,8 +17,8 @@ export const WEEKEND_WINDOWS = [
   { id: 'Weekend', out: [540, 719], ret: [870, 1139], outBy: 1439, retBy: 1439 },
 ];
 export const WINDOWS = [...WEEKDAY_WINDOWS, ...WEEKEND_WINDOWS];
-// The calculator has no mixed-time days yet, so their rows open as Weekday Peak: a day with a peak leg needs a peak ticket
-export const CALCULATOR_WINDOW = { 'Peak Out, Evening Back': 'Weekday Peak', 'Off-Peak Out, Peak Back': 'Weekday Peak' };
+// Rows open in the calculator with their own window (the calculator has the mixed-time days since TICK-P09-07)
+export const CALCULATOR_WINDOW = {};
 export const RETURN = 'Return (Same Day)';
 export const SINGLE = 'Single (One-Way)';
 const U12 = '0790';
@@ -594,7 +596,7 @@ export function mineAnomalies(ctx) {
   const { book, validity, trains, stations, nameOf, bojByRestriction, calculatorBest, paygPrice, tfl, routeLabels, limit = 25 } = ctx;
   const app = new Map(stations.map((s) => [s.crs, s]));
   const anchor = new Set(app.keys());
-  const found = { shortStarts: new Map(), splits: new Map(), operatorGaps: new Map(), superSplits: new Map() };
+  const found = { shortStarts: new Map(), splits: new Map(), operatorGaps: new Map(), superSplits: new Map(), openReturns: new Map() };
   const pairs = new Set();
   const index = new Map(); // "OOO-DDD|window|type" -> cheapest through ticket and cheapest split on any train checked
   const unknownBoj = new Map();
@@ -607,6 +609,12 @@ export function mineAnomalies(ctx) {
       if (bojByRestriction[f.restriction] === undefined) unknownBoj.set(f.restriction, (unknownBoj.get(f.restriction) || 0) + 1);
       return bojByRestriction[f.restriction] === true;
     });
+  // Feed Railcard codes valid on every fare of a ticket, when the fare book knows them (TICK-P09-08)
+  const railcardsFor = (fareBook, fares) => {
+    const codes = fareBook.railcards;
+    if (!codes?.length || !fareBook.railcardDiscount) return {};
+    return { railcards: codes.filter((code) => fares.every((f) => fareBook.railcardDiscount(f, code) != null)) };
+  };
   const ticketText = (fares) =>
     fares.length === 2 && fares[0].name !== fares[1].name
       ? `${fares[0].name} + ${fares[1].name}`
@@ -655,7 +663,16 @@ export function mineAnomalies(ctx) {
   };
   const keep = (bucket, key, found0) => {
     // An operator gap compares two tickets, so contactless only rules it out; it never becomes the dearer side
-    const row = againstPayg(found0) && (bucket === 'operatorGaps' ? found0 : againstPayg(found0));
+    let row;
+    if (bucket === 'openReturns') {
+      // Commuter trips to and from London; elsewhere a single often costs nearly as much as a return, and the calculator
+      // still suggests an open return for any pair
+      if (app.get(found0.fromCrs)?.order !== 1 && app.get(found0.toCrs)?.order !== 1) return;
+      // Against contactless both ways: one pay as you go single each day
+      const payg = paygPriceFor({ ...found0.input, journeyType: SINGLE, daysLabel: '1 day' });
+      if (payg === undefined || (payg !== null && 2 * payg - Math.round(found0.best.price * 100) < MIN_SAVING)) return;
+      row = found0;
+    } else row = againstPayg(found0) && (bucket === 'operatorGaps' ? found0 : againstPayg(found0));
     if (!row) return;
     const prev = found[bucket].get(key);
     if (!prev || row.saving > prev.saving || (row.saving === prev.saving && row.best.price < prev.best.price)) {
@@ -690,11 +707,13 @@ export function mineAnomalies(ctx) {
     const railLeg = (from, to, c) => ({
       from,
       to,
+      ...railcardsFor(ds.book, c.fares),
       ticket: ticketText(c.fares),
       price: pounds(c.pence),
       kind: 'rail',
       restriction: [...new Set(c.fares.map((f) => f.restriction).filter(Boolean))].join(' / '),
       routeName: [...new Set(c.fares.map((f) => routeText(ds.validity.routeInfo(f.route).name)))].join(' / '),
+      routeCode: [...new Set(c.fares.map((f) => f.route))].join(' / '),
     });
     const splitLegsFrom = (startCrs, rawLegs) => {
       let prevTo = startCrs;
@@ -705,6 +724,27 @@ export function mineAnomalies(ctx) {
         return leg;
       });
     };
+
+    // Pairs no single train runs between (TICK-P09-09), with the trains that could start or finish such a journey
+    const changePairs = [];
+    if (ctx.oneChange !== false) {
+      const boarding = new Map();
+      const alighting = new Map();
+      for (const t of ds.trains) {
+        for (const c of t.calls) {
+          if (!anchor.has(c.crs)) continue;
+          if (c.pickUp) (boarding.get(c.crs) || boarding.set(c.crs, new Set()).get(c.crs)).add(t);
+          if (c.setDown) (alighting.get(c.crs) || alighting.set(c.crs, new Set()).get(c.crs)).add(t);
+        }
+      }
+      for (const o of stations) {
+        for (const d of stations) {
+          if (o.crs === d.crs || (o.order === 1 && d.order === 1) || runs.has(`${o.crs}|${d.crs}`)) continue;
+          if (!boarding.has(o.crs) || !alighting.has(d.crs)) continue;
+          changePairs.push([o, d, [...new Set([...boarding.get(o.crs), ...alighting.get(d.crs)])]]);
+        }
+      }
+    }
 
     for (const win of ds.windows) {
       const retPool = ds.trains.filter((t) =>
@@ -767,6 +807,27 @@ export function mineAnomalies(ctx) {
               });
               const key = (extra) => `${o.crs}|${d.crs}|${win.id}|${journeyType}|${extra}`;
 
+              // 0. Out on one day and back on another (TICK-P09-10): one open return against a single each way.
+              // Checked on these two trains as if on different days; day returns cannot be used.
+              if (back) {
+                const open = pricer.cheapestReturnOnly(i, j, bi, bj, { accept: (f) => !f.dayOnly });
+                const outSingle = pricer.cheapestOn(out, i, j, { lenient: true });
+                const backSingle = pricer.cheapestOn(back, bi, bj, { lenient: true });
+                if (open && outSingle && backSingle && outSingle.pence + backSingle.pence - open.pence >= MIN_SAVING) {
+                  const twoSingles = outSingle.pence + backSingle.pence;
+                  const row = base(
+                    d.name, twoSingles, `${ticketText(outSingle.fares)} + ${ticketText(backSingle.fares)} on another day`,
+                    [{ ...railLeg(o.name, d.name, open), ticket: `${ticketText(open.fares)}, back on another day` }],
+                    [
+                      'An open return lets you come back on another day within its validity (usually 1 month).',
+                      'Only cheaper if you really do come back by train; if you only need one way, buy the single.',
+                    ],
+                    open.pence
+                  );
+                  keep('openReturns', key('open'), { ...row, journeyType: 'Open Return (1 Month)', input: { ...row.input, journeyType: 'Open Return (1 Month)' } });
+                }
+              }
+
               // 1. Short-start / finish-short: same train, ticket printed from further out or to further on
               const shorts = [];
               const consider = (a, b, dest, ref, shortKind, toName) => {
@@ -812,7 +873,12 @@ export function mineAnomalies(ctx) {
               // 2. Splits at stations trains call at (symmetric or independent outward/return)
               const indexKey = `${o.crs}-${d.crs}|${win.id}|${journeyType}`;
               if (!(index.get(indexKey)?.through <= direct.pence)) {
-                index.set(indexKey, { ...index.get(indexKey), through: direct.pence, throughTicket: ticketText(direct.fares) });
+                index.set(indexKey, {
+                  ...index.get(indexKey),
+                  through: direct.pence,
+                  throughTicket: ticketText(direct.fares),
+                  throughRailcards: railcardsFor(ds.book, direct.fares).railcards ?? null,
+                });
               }
               const split = bestSplit(pricer, out, back, i, j, journeyType);
               if (split && direct.pence - split.pence >= MIN_SAVING) {
@@ -933,6 +999,76 @@ export function mineAnomalies(ctx) {
                 }
               }
             }
+          }
+        }
+      }
+
+      // 5. Journeys with one change (TICK-P09-09). No train runs the whole way, so the through ticket covers two trains:
+      // its routeing is checked on the joined journey (not each train alone) and its time rules on each train. The split is
+      // one ticket per train, to and from the change station, where the passenger changes anyway.
+      if (!win.returnOnly) {
+        const lenientOk = (v) => v.ok || !!v.unsure;
+        for (const [o, d, cands] of changePairs) {
+          const itins = findOneChangeItineraries({
+            trains: cands,
+            fromCrs: o.crs,
+            toCrs: d.crs,
+            minTransferMinutes: ctx.connectionTimes,
+            maxTransferMinutes: 45,
+            windowCheck: (x) => x.dep >= win.out[0] && x.dep <= win.out[1],
+          });
+          const hubs = new Set();
+          for (const it of itins) {
+            if (hubs.has(it.hubCrs) || hubs.size >= 4) continue;
+            hubs.add(it.hubCrs);
+            const { leg1, leg2 } = it;
+            const first = createPricer({ book: ds.book, validity: ds.validity, out: leg1.train, memo })
+              .cheapestOn(leg1.train, leg1.fromIdx, leg1.toIdx);
+            const second = createPricer({ book: ds.book, validity: ds.validity, out: leg2.train, memo })
+              .cheapestOn(leg2.train, leg2.fromIdx, leg2.toIdx);
+            if (!first || !second) continue;
+            const through = ds.book.fares(o.crs, d.crs).filter((f) => {
+              if (f.type !== 'S') return false;
+              const onLeg = (leg) => ds.validity.ticketValid({
+                restriction: f.restriction, ticket: f.ticket, route: f.route, direction: 'O',
+                train: leg.train, fromIdx: leg.fromIdx, toIdx: leg.toIdx,
+              });
+              return lenientOk(onLeg(leg1)) && lenientOk(onLeg(leg2)) && lenientOk(journeyRouteValid(ds.validity, f.route, it));
+            }).reduce((m, f) => (!m || f.pence < m.pence || (f.pence === m.pence && f.ticket < m.ticket) ? f : m), null);
+            if (!through) continue;
+            pairs.add(`${o.crs}|${d.crs}`);
+            const splitPence = first.pence + second.pence;
+            if (through.pence - splitPence < MIN_SAVING) continue;
+            const hub = nameOf(it.hubCrs);
+            const route = corridor(o, d);
+            const operators = [...new Set([leg1.toc, leg2.toc])].map((t) => tfl.tocName(t));
+            keep('splits', `${o.crs}|${d.crs}|${win.id}|${SINGLE}|change`, {
+              from: o.name,
+              to: d.name,
+              fromCrs: o.crs,
+              toCrs: d.crs,
+              routeLabel: routeLabels[route] || route,
+              window: win.id,
+              journeyType: SINGLE,
+              operator: operators.join(' / '),
+              exampleTrain: {
+                dep: hhmm(it.dep), from: o.crs, to: d.crs, returnDep: null,
+                change: { at: it.hubCrs, arr: hhmm(leg1.arr), dep: hhmm(leg2.dep) },
+              },
+              direct: { ticket: ticketText([through]), price: pounds(through.pence) },
+              best: { price: pounds(splitPence), legs: [railLeg(o.name, hub, first), railLeg(hub, d.name, second)] },
+              saving: pounds(through.pence - splitPence),
+              pct: Math.round(((through.pence - splitPence) / through.pence) * 10000) / 100,
+              rules: [
+                `Change trains at ${hub} (arrive ${hhmm(leg1.arr)}, leave ${hhmm(leg2.dep)}). One ticket covers each train.`,
+                'Carry both tickets and check each one is valid on its train.',
+              ],
+              input: {
+                from: o.name, to: d.name, railcard: 'None', travelWindow: CALCULATOR_WINDOW[win.id] || win.id,
+                journeyType: SINGLE, londonZones: 'None (Terminus only)', daysLabel: '1 day',
+              },
+              change: it.hubCrs,
+            });
           }
         }
       }
