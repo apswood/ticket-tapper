@@ -5,6 +5,7 @@ import { STATIONS } from '../public/js/data.js';
 import { evaluateJourney, round2 } from '../public/js/engine.js';
 import { RAIL_SPLITS } from '../public/js/rail-splits-data.js';
 import { findRailSplit, compareRailSplit } from '../public/js/rail-splits.js';
+import { priceSplitWithRailcard } from '../public/js/railcard-splits.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const FIXTURE_PATH = path.join(ROOT, 'tests', 'fixtures', 'split-benchmark.json');
@@ -36,6 +37,12 @@ function scoreRow(row, { railSplits, evaluateJourney: evalFn, stationByCrs }) {
 
   const fromStn = stationByCrs.get(row.fromCrs);
   const toStn = stationByCrs.get(row.toCrs);
+  // Mined-only journey ends (scripts/miner/extra-stations.mjs): no calculator to compare with, so take the mined split
+  const minedOnly =
+    (!fromStn || !toStn) && railcard === 'None'
+      ? findRailSplit(railSplits, { fromCrs: row.fromCrs, toCrs: row.toCrs, travelWindow, journeyType })
+      : null;
+  if (minedOnly) return classify(row, minedOnly, minedOnly.price);
   if (!fromStn || !toStn) {
     return {
       id: row.id,
@@ -53,23 +60,6 @@ function scoreRow(row, { railSplits, evaluateJourney: evalFn, stationByCrs }) {
     };
   }
 
-  if (railcard !== 'None') {
-    return {
-      id: row.id,
-      corridor: row.corridor,
-      route: `${row.fromCrs}-${row.toCrs}`,
-      travelWindow,
-      journeyType,
-      railcard,
-      status: 'missed',
-      reason: 'railcard-not-priced',
-      ourPrice: null,
-      refPrice,
-      diff: null,
-      splitAt: [],
-    };
-  }
-
   const split = findRailSplit(railSplits, {
     fromCrs: row.fromCrs,
     toCrs: row.toCrs,
@@ -79,8 +69,8 @@ function scoreRow(row, { railSplits, evaluateJourney: evalFn, stationByCrs }) {
 
   if (!split) {
     let reason = 'no-split-found';
-    if (MIXED_WINDOWS.has(travelWindow)) reason = 'mixed-day-not-mined';
-    else if (travelWindow === 'Weekend') reason = 'weekend-not-mined';
+    if (MIXED_WINDOWS.has(travelWindow)) reason = 'no-mixed-day-split-found';
+    else if (travelWindow === 'Weekend') reason = 'no-weekend-split-found';
     return {
       id: row.id,
       corridor: row.corridor,
@@ -109,7 +99,8 @@ function scoreRow(row, { railSplits, evaluateJourney: evalFn, stationByCrs }) {
     },
     { month: 6 }
   );
-  const compared = compareRailSplit(res, split);
+  // With a Railcard each leg is priced on its own, with its minimum fare (TICK-P09-04)
+  const compared = railcard === 'None' ? compareRailSplit(res, split) : priceSplitWithRailcard(split, res);
   if (!compared) {
     return {
       id: row.id,
@@ -127,7 +118,14 @@ function scoreRow(row, { railSplits, evaluateJourney: evalFn, stationByCrs }) {
     };
   }
 
-  const ourPrice = round2(compared.split.price);
+  return classify(row, compared.split, round2(compared.split.price));
+}
+
+function classify(row, split, ourPrice) {
+  const refPrice = row.reference?.price;
+  const railcard = row.railcard || 'None';
+  const { travelWindow, journeyType } = row;
+  const compared = { split };
   const diff = round2(ourPrice - refPrice);
   const splitAt = compared.split.legs.slice(0, -1).map((l) => l.to);
 
