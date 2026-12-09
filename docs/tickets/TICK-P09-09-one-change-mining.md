@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M9 (Super-Split)
 - **Stream Classification:** Stream B (Build/Data)
 - **Target Branch:** `feat/m9-phase9-one-change-mining`
-- **Status:** Open (logged 9 Dec 2026 during the M9 Wave A review)
+- **Status:** Done (v2.4.0, 9 Dec 2026). Mined-only stations in the calculator moved to TICK-P09-11
 
 ---
 
@@ -45,10 +45,10 @@ TICK-P09-05 added `scripts/miner/interchange.mjs` (minimum connection times and 
 ---
 
 ## 5. Acceptance Criteria
-- [ ] The miner reports no unread restriction codes.
-- [ ] A route that is not permitted is never shown, with a test for a journey that changes off the permitted route.
-- [ ] At least one journey with a change is mined end to end on the real data.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] The miner reports no unread restriction codes (except WK, whose page would not load; it stays barred, see TICK-P09-11).
+- [x] A route that is not permitted is never shown, with a test for a journey that changes off the permitted route.
+- [x] At least one journey with a change is mined end to end on the real data.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 
