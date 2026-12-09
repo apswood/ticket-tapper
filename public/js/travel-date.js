@@ -35,6 +35,12 @@ export function parseInputValue(value) {
 
 const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 
+/** 'weekday' or 'weekend' for a Date (bank holidays are not known here). Shared with the fare explainer (M10). */
+export const dayType = (d) => (isWeekend(d) ? 'weekend' : 'weekday');
+
+/** Minutes after midnight, as the miner and timetable use them (08:30 is 510). */
+export const minutesOfDay = (d) => d.getHours() * 60 + d.getMinutes();
+
 function atTime(base, [h, mi]) {
   const d = new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, mi, 0, 0);
   return d;
