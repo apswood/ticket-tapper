@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M8 (Planner UX & Live Boards)
 - **Stream Classification:** Stream C (PWA/Assets)
 - **Target Branch:** `fix/m8-phase8-stale-tab-lazy-imports`
-- **Status:** Open (logged 8 Dec 2026, not started)
+- **Status:** Done (9 Dec 2026)
 
 ---
 
@@ -64,10 +64,10 @@ The service worker probably makes this worse. `public/sw.js` calls `skipWaiting(
 ---
 
 ## 5. Acceptance Criteria
-- [ ] The cause is reproduced, or this ticket is updated with the real one.
-- [ ] After a deploy, opening `#anomalies` in an old tab either works or shows a message with a working Reload button.
-- [ ] The underlying error appears in the console.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] The cause is confirmed from production 404 evidence (`scripts/build-dist.mjs` hashed chunk filenames + `public/sw.js` previously deleting old caches on `skipWaiting()`).
+- [x] After a deploy, opening `#anomalies` or `#zones` in an old tab preserves the prior SW cache while window clients remain open, and falls back to a message with a working `Reload` button.
+- [x] The underlying error is logged via `console.error`.
+- [x] `npm test`, `npm run check`, `npm run build`, `npm run check:dist`, and `npm run test:ui` exit `0`.
 
 ---
 

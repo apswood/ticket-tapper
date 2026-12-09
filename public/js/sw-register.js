@@ -10,8 +10,16 @@ export function registerServiceWorker() {
 
   // Record before registration so first-ever install + clients.claim() never triggers a toast.
   const hadController = Boolean(navigator.serviceWorker.controller);
+  let activeRegistration = null;
+  let reloading = false;
   let sawUpdate = false;
   let bannerShown = false;
+
+  const reloadNow = () => {
+    if (reloading) return;
+    reloading = true;
+    window.location.reload();
+  };
 
   const showUpdateBanner = () => {
     if (bannerShown || typeof document === 'undefined' || !document.body) return;
@@ -39,7 +47,13 @@ export function registerServiceWorker() {
     reloadBtn.className = 'btn primary sw-update-reload';
     reloadBtn.textContent = 'Reload';
     reloadBtn.addEventListener('click', () => {
-      window.location.reload();
+      if (activeRegistration?.waiting) {
+        navigator.serviceWorker.addEventListener('controllerchange', reloadNow, { once: true });
+        activeRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+        setTimeout(reloadNow, 300);
+        return;
+      }
+      reloadNow();
     });
 
     const dismissBtn = document.createElement('button');
@@ -70,6 +84,7 @@ export function registerServiceWorker() {
       .register('./sw.js')
       .then((registration) => {
         if (!registration) return;
+        activeRegistration = registration;
         if (registration.waiting && navigator.serviceWorker.controller) {
           sawUpdate = true;
           showUpdateBanner();

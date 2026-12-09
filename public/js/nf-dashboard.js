@@ -11,13 +11,180 @@ import { escapeHtml } from './ui-utils.js';
 export const PAGE_SECONDS = 12;
 export const STALE_AFTER_MS = 3 * 60 * 1000;
 export const BOARD_THEME_KEY = 'nfd-board-theme';
+export const BOARD_FX_KEY = 'nfd-board-fx';
 export const FLAP_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/:&-. ';
 const DEPARTED_FADE_SEC = 60; // row fades one minute after its departure time
 const DEPARTED_GONE_SEC = 120; // and leaves the board a minute later
 
-/** Normalize a board theme value to 'modern' (default) or 'classic'. */
+/**
+ * All six historical UK railway departure board eras, oldest first.
+ */
+export const BOARD_ERAS = Object.freeze([
+  { id: 'slats', label: 'Slats', years: '1830s–1950s', tech: 'Wooden slats & chalkboard' },
+  { id: 'lightboxes', label: 'Lightboxes', years: '1920s–1970s', tech: 'Backlit frosted glass panels' },
+  { id: 'solari', label: 'Solari', years: '1962–1990s', tech: 'Split-flap' },
+  { id: 'crt', label: 'CRT', years: '1980s–2000s', tech: 'NSE CRT & flip-dot clock' },
+  { id: 'dotmatrix', label: 'Dot-Matrix', years: '1990s–2010s', tech: 'Amber LED dot-matrix' },
+  { id: 'modern', label: 'Modern', years: 'Present', tech: 'Full-colour LCD' },
+]);
+
+/** 7-segment bitmasks [a, b, c, d, e, f, g] for digits 0-9 (NSE CRT platform clock). */
+const SEG_BITS = [
+  [1, 1, 1, 1, 1, 1, 0], // 0
+  [0, 1, 1, 0, 0, 0, 0], // 1
+  [1, 1, 0, 1, 1, 0, 1], // 2
+  [1, 1, 1, 1, 0, 0, 1], // 3
+  [0, 1, 1, 0, 0, 1, 1], // 4
+  [1, 0, 1, 1, 0, 1, 1], // 5
+  [1, 0, 1, 1, 1, 1, 1], // 6
+  [1, 1, 1, 0, 0, 0, 0], // 7
+  [1, 1, 1, 1, 1, 1, 1], // 8
+  [1, 1, 1, 1, 0, 1, 1], // 9
+];
+
+const SEG_POLYS = [
+  '6,2 24,2 21,6 9,6',       // a (top)
+  '25,3 28,6 26,24 23,26 21,23 23,7',  // b (top-right)
+  '23,28 26,30 24,48 21,51 19,47 21,31', // c (bottom-right)
+  '7,48 19,48 22,52 4,52',   // d (bottom)
+  '5,28 7,31 5,47 2,51 0,48 2,30', // e (bottom-left)
+  '7,3 9,7 7,23 4,26 1,24 3,6', // f (top-left)
+  '6,25 22,25 24,27 21,29 5,29 3,27', // g (middle)
+];
+
+function sevenSegDigitSvg(ch, x, y, scale, cls) {
+  const n = Number(ch);
+  const bits = Number.isInteger(n) && n >= 0 && n <= 9 ? SEG_BITS[n] : [0, 0, 0, 0, 0, 0, 0];
+  const polys = SEG_POLYS.map(
+    (pts, i) => `<polygon class="nfd-seg${bits[i] ? ' is-on' : ''}" points="${pts}"/>`
+  ).join('');
+  return `<g class="${cls}" transform="translate(${x} ${y}) scale(${scale}) skewX(-5)">${polys}</g>`;
+}
+
+/** Render an 8-position NSE 7-segment LCD/vane clock SVG: yellow HH:MM, dot, red-orange SS. */
+export function renderSevenSegClock(hh, mm, ss, colonDim = false) {
+  const h = String(hh || '--').padStart(2, '0');
+  const m = String(mm || '--').padStart(2, '0');
+  const s = String(ss || '--').padStart(2, '0');
+  const colonCls = `nfd-seg-dot${colonDim ? ' is-dim' : ''}`;
+  return `<svg class="nfd-seg-svg" viewBox="0 0 248 60" role="img" aria-hidden="true">`
+    + sevenSegDigitSvg(h[0], 10, 3, 1, 'is-hm')
+    + sevenSegDigitSvg(h[1], 46, 3, 1, 'is-hm')
+    + `<circle class="${colonCls}" cx="85" cy="19" r="3.4"/><circle class="${colonCls}" cx="83.5" cy="39" r="3.4"/>`
+    + sevenSegDigitSvg(m[0], 98, 3, 1, 'is-hm')
+    + sevenSegDigitSvg(m[1], 134, 3, 1, 'is-hm')
+    + `<circle class="nfd-seg-dot" cx="172" cy="36" r="3.2"/>`
+    + sevenSegDigitSvg(s[0], 183, 17, 0.72, 'is-sec')
+    + sevenSegDigitSvg(s[1], 210, 17, 0.72, 'is-sec')
+    + `</svg>`;
+}
+
+const ROMAN_NUMERALS = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+
+/**
+ * Render an inline SVG analogue station dial clock.
+ * - 'modernist' (Lightboxes): silver rim, clean baton hour/minute ticks, black bar hands, red second hand.
+ * - 'roman' (Slats): mahogany/brass frame, railway minute track, Roman numerals (with IIII), ornate spade hands.
+ */
+export function renderDialClock(hh, mm, ss, variant = 'modernist') {
+  const h = Number(hh) || 0;
+  const m = Number(mm) || 0;
+  const s = Number(ss) || 0;
+  const secDeg = s * 6;
+  const minDeg = m * 6 + s * 0.1;
+  const hourDeg = (h % 12) * 30 + m * 0.5;
+
+  if (variant === 'roman') {
+    const ticks = [];
+    for (let i = 0; i < 60; i++) {
+      const deg = i * 6;
+      const major = i % 5 === 0;
+      ticks.push(
+        major
+          ? `<polygon points="60,11 58.6,15 61.4,15" fill="#1c1917" transform="rotate(${deg} 60 60)"/>`
+          : `<line x1="60" y1="11.5" x2="60" y2="14.5" stroke="#1c1917" stroke-width="0.9" transform="rotate(${deg} 60 60)"/>`
+      );
+    }
+    const numerals = ROMAN_NUMERALS.map((txt, idx) => {
+      const rad = ((idx * 30 - 90) * Math.PI) / 180;
+      const x = (60 + Math.cos(rad) * 36.5).toFixed(1);
+      const y = (60 + Math.sin(rad) * 36.5 + 3.2).toFixed(1);
+      return `<text x="${x}" y="${y}" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="9.5" font-weight="700" fill="#181512">${txt}</text>`;
+    }).join('');
+
+    return `<svg class="nfd-dial-svg is-roman" viewBox="0 0 120 120" role="img" aria-hidden="true">`
+      + `<circle cx="60" cy="60" r="58" fill="#3b2013" stroke="#24120a" stroke-width="2"/>`
+      + `<circle cx="60" cy="60" r="51.5" fill="#f4efe2" stroke="#a6894b" stroke-width="2.4"/>`
+      + `<circle cx="60" cy="60" r="49" fill="none" stroke="#1c1917" stroke-width="0.7"/>`
+      + `<circle cx="60" cy="60" r="45.2" fill="none" stroke="#1c1917" stroke-width="0.6"/>`
+      + ticks.join('')
+      + numerals
+      + `<text x="60" y="47" text-anchor="middle" font-family="'Schibsted Grotesk',sans-serif" font-size="5.5" font-weight="700" letter-spacing="0.8" fill="#292524">LONDON</text>`
+      + `<circle cx="60" cy="73" r="1.8" fill="#292524"/>`
+      // Ornate spade hour hand
+      + `<path d="M58.8 66 L59.2 42 C56 39.5 56 34.5 60 30 C64 34.5 64 39.5 60.8 42 L61.2 66 Z" fill="#141210" transform="rotate(${hourDeg.toFixed(1)} 60 60)"/>`
+      // Tapered minute hand
+      + `<path d="M58.9 68 L59.4 20 L60 15.5 L60.6 20 L61.1 68 Z" fill="#141210" transform="rotate(${minDeg.toFixed(1)} 60 60)"/>`
+      + `<circle cx="60" cy="60" r="3.4" fill="#141210"/>`
+      + `<circle cx="60" cy="60" r="1.4" fill="#a6894b"/>`
+      + `</svg>`;
+  }
+
+  // Modernist British Rail / Gents dial clock (Lightboxes)
+  const ticks = [];
+  for (let i = 0; i < 60; i++) {
+    const deg = i * 6;
+    const major = i % 5 === 0;
+    ticks.push(
+      `<line x1="60" y1="${major ? 8 : 8.5}" x2="60" y2="${major ? 22 : 14}" stroke="#1c1e21" stroke-width="${major ? 2.6 : 0.9}" transform="rotate(${deg} 60 60)"/>`
+    );
+  }
+  return `<svg class="nfd-dial-svg is-modernist" viewBox="0 0 120 120" role="img" aria-hidden="true">`
+    + `<circle cx="60" cy="60" r="57" fill="#f7f4ec" stroke="#8c8982" stroke-width="4"/>`
+    + `<circle cx="60" cy="60" r="54.5" fill="none" stroke="#c8c4bc" stroke-width="1"/>`
+    + ticks.join('')
+    // Hour hand (straight baton)
+    + `<rect x="57.6" y="29" width="4.8" height="39" rx="0.8" fill="#1f2124" transform="rotate(${hourDeg.toFixed(1)} 60 60)"/>`
+    // Minute hand (longer slender baton)
+    + `<rect x="58.2" y="15" width="3.6" height="54" rx="0.6" fill="#1f2124" transform="rotate(${minDeg.toFixed(1)} 60 60)"/>`
+    // Red second hand with counterweight
+    + `<g transform="rotate(${secDeg.toFixed(1)} 60 60)">`
+    + `<line x1="60" y1="74" x2="60" y2="15" stroke="#d62828" stroke-width="1.3"/>`
+    + `<rect x="58.7" y="61" width="2.6" height="15" rx="0.5" fill="#d62828"/>`
+    + `</g>`
+    + `<circle cx="60" cy="60" r="2.8" fill="#525252"/>`
+    + `</svg>`;
+}
+
+/**
+ * Render a Solari-style mechanical flip clock (`HH : MM  SS`).
+ * Cards whose digit changed from `prev` get `.is-flipping` so only changing digits animate.
+ */
+export function renderFlipClock(hh, mm, ss, prev = null) {
+  const h = String(hh || '--').padStart(2, '0');
+  const m = String(mm || '--').padStart(2, '0');
+  const s = String(ss || '--').padStart(2, '0');
+  const ph = prev ? String(prev.hh || '').padStart(2, '0') : '';
+  const pm = prev ? String(prev.mm || '').padStart(2, '0') : '';
+  const ps = prev ? String(prev.ss || '').padStart(2, '0') : '';
+
+  const card = (ch, oldCh, cls = '') => {
+    const flip = prev && oldCh && oldCh !== ch ? ' is-flipping' : '';
+    return `<span class="nfd-flip-card${cls}${flip}"><span class="nfd-flip-val">${escapeHtml(ch)}</span></span>`;
+  };
+
+  return `<span class="nfd-flip-clock" aria-hidden="true">`
+    + `<span class="nfd-flip-group">${card(h[0], ph[0])}${card(h[1], ph[1])}</span>`
+    + `<span class="nfd-flip-sep">:</span>`
+    + `<span class="nfd-flip-group">${card(m[0], pm[0])}${card(m[1], pm[1])}</span>`
+    + `<span class="nfd-flip-group is-sec">${card(s[0], ps[0], ' is-sec')}${card(s[1], ps[1], ' is-sec')}</span>`
+    + `</span>`;
+}
+
+/** Normalize an era id to one of BOARD_ERAS (default 'modern'). Legacy 'classic' maps to 'solari'. */
 export function normalizeBoardTheme(value) {
-  return value === 'classic' ? 'classic' : 'modern';
+  if (value === 'classic') return 'solari';
+  return BOARD_ERAS.some((e) => e.id === value) ? value : 'modern';
 }
 
 /**
@@ -170,9 +337,18 @@ export function statusLabel(row) {
   return etd;
 }
 
-/** 'on-time' | 'late' for styling the status cell. */
+/** 'on-time' | 'late' | 'cancelled' for styling the status cell. */
 export function statusTone(row) {
-  return /^on time$/i.test(String(row?.etd || 'On time').trim()) ? 'on-time' : 'late';
+  const etd = String(row?.etd || 'On time').trim();
+  if (/^cancel/i.test(etd)) return 'cancelled';
+  return /^on time$/i.test(etd) ? 'on-time' : 'late';
+}
+
+/** Destination filter shared with the Next fastest tab: name contains the query, or the CRS matches. */
+export function filterRows(rows, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return rows || [];
+  return (rows || []).filter((r) => String(r.destName || '').toLowerCase().includes(q) || String(r.destCrs || '').toLowerCase() === q);
 }
 
 /** The soonest departure still to go (including one in its departure minute). */
@@ -206,16 +382,83 @@ export function freshnessState({ mode, isLive, lastOkMs, nowMs }) {
   return 'live';
 }
 
-/** Stops the ticker scrolls for the next train: calling points up to its arrival stop. */
-export function callingAtText(row) {
+/** Stops the ticker scrolls: calling points up to the row's arrival stop, or all the way to the train's final stop with toFinal. */
+export function callingAtText(row, { toFinal = false } = {}) {
   const pts = Array.isArray(row?.service?.callingPoints) ? row.service.callingPoints : [];
   const names = [];
   for (const p of pts) {
     if (p?.isCancelled) continue;
     names.push(p.name || p.crs);
-    if (String(p.crs || '').toUpperCase() === String(row.destCrs || '').toUpperCase()) break;
+    if (!toFinal && String(p.crs || '').toUpperCase() === String(row.destCrs || '').toUpperCase()) break;
   }
   return names.length ? names.join(' · ') : row?.destName || '';
+}
+
+/**
+ * Split a "Calling at: ..." string into compact 2-3 line chunks on station boundaries
+ * so Slats (chalkboard) can rub out & rewrite, and Lightboxes (roller blind) can roll
+ * to the next set of stops without cutting anything off.
+ */
+export function paginateCallingAt(text, maxChars = 115) {
+  const s = String(text || '').trim();
+  if (!s || s.length <= maxChars) return [s];
+  const prefixMatch = /^(Calling at:\s*)/i.exec(s);
+  const prefix = prefixMatch ? prefixMatch[1] : '';
+  const body = prefix ? s.slice(prefix.length) : s;
+  const stops = body.split(' · ').filter(Boolean);
+  if (stops.length <= 1) return [s];
+
+  const pages = [];
+  let current = prefix;
+  for (let i = 0; i < stops.length; i++) {
+    const stop = stops[i];
+    const sep = current === prefix || current === '(cont.) ' ? '' : ' · ';
+    const cand = `${current}${sep}${stop}`;
+    if (cand.length > maxChars - 2 && current !== prefix && current !== '(cont.) ') {
+      pages.push(`${current} …`);
+      current = `(cont.) ${stop}`;
+    } else {
+      current = cand;
+    }
+  }
+  if (current) pages.push(current);
+  return pages;
+}
+
+/**
+ * Cap a long "Calling at: ..." list for the static 2-3 line chalkboard in Slats mode,
+ * breaking cleanly on a station boundary and appending "... (cont.)".
+ */
+export function formatChalkCallingAt(text, maxChars = 165) {
+  const s = String(text || '').trim();
+  if (s.length <= maxChars) return s;
+  const suffix = '… (cont.)';
+  const budget = Math.max(24, maxChars - suffix.length);
+  const parts = s.split(' · ');
+  if (parts.length > 1) {
+    let out = parts[0];
+    for (let i = 1; i < parts.length; i++) {
+      const cand = `${out} · ${parts[i]}`;
+      if (cand.length > budget) break;
+      out = cand;
+    }
+    if (out.length <= budget) return `${out} ${suffix}`;
+  }
+  return `${s.slice(0, budget).replace(/\s+\S*$/, '').trim()} ${suffix}`;
+}
+
+/**
+ * The train's final destination. A row's own destName is just the stop it was picked for (the
+ * Next fastest board lists every stop A-Z), so for "Next to go" use the end of the route instead.
+ */
+export function finalDestinationOf(row) {
+  const svc = row?.service || {};
+  if (svc.finalDestinationName) return svc.finalDestinationName;
+  const pts = Array.isArray(svc.callingPoints) ? svc.callingPoints : [];
+  for (let i = pts.length - 1; i >= 0; i--) {
+    if (!pts[i]?.isCancelled && (pts[i].name || pts[i].crs)) return pts[i].name || pts[i].crs;
+  }
+  return svc.destinationName || row?.destName || '';
 }
 
 // ==================== Controller ====================
@@ -224,10 +467,10 @@ export function callingAtText(row) {
  * @param {object} opts
  * @param {HTMLElement} opts.root  the #nf-dashboard overlay
  * @param {() => object} opts.getState  { rows, origins:[name], mode, departTime, isLive, lastOkMs }
- * @param {(src:{mode?:string,time?:string}) => void} opts.onSource  switch Live / Choose time
+ * The dashboard has no source/time controls of its own: it follows the main page's selection via getState().
  * @param {() => void} [opts.onClose]
  */
-export function createNfDashboard({ root, getState, onSource, onClose }) {
+export function createNfDashboard({ root, getState, onClose }) {
   const $q = (sel) => root.querySelector(sel);
   const el = {
     board: $q('#nfd-board'),
@@ -236,12 +479,14 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
     hh: $q('#nfd-hh'),
     mm: $q('#nfd-mm'),
     ss: $q('#nfd-ss'),
+    segClock: $q('#nfd-seg-clock'),
     date: $q('#nfd-date'),
     light: $q('#nfd-light'),
     lightText: $q('#nfd-light-text'),
     dots: $q('#nfd-dots'),
     live: $q('#nfd-announce'),
-    time: $q('#nfd-time'),
+    fx: $q('#nfd-fx'),
+    sound: $q('#nfd-sound'),
     fs: $q('#nfd-fullscreen'),
   };
 
@@ -250,14 +495,23 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
   let multi = false;
   let page = 0;
   let paused = false;
+  let manualPause = false;
+  let crtSignLit = true;
+  let soundOn = false;
+  let audioCtx = null;
+  let noiseBuf = null;
   let tickTimer = null;
   let pageTimer = null;
   let hideTimer = null;
+  let nextCycleTimer = null;
+  let chalkTypeTimer = null;
   let wakeLock = null;
   let lastFocus = null;
   let nextKey = '';
   let lastUpdateStamp = '';
+  let lastFlipClock = null;
   let theme = readSavedTheme();
+  let fxOn = readSavedFx();
   const flapTimers = [];
   const prevCells = new Map();
 
@@ -269,18 +523,211 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
     }
   }
 
+  function readSavedFx() {
+    try {
+      return localStorage.getItem(BOARD_FX_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  }
+
+  function toggleFx() {
+    fxOn = !fxOn;
+    try { localStorage.setItem(BOARD_FX_KEY, fxOn ? '1' : '0'); } catch { /* ignore */ }
+    root.classList.toggle('is-fx', fxOn);
+    syncToolbar(getState());
+  }
+
   function clearFlapTimers() {
     while (flapTimers.length) clearTimeout(flapTimers.pop());
   }
 
+  function clearNextTimers() {
+    clearTimeout(nextCycleTimer);
+    clearTimeout(chalkTypeTimer);
+    nextCycleTimer = null;
+    chalkTypeTimer = null;
+  }
+
+  function startCallingAtCycle(fullText) {
+    clearNextTimers();
+    const span = el.next.querySelector('.nfd-ticker-text');
+    if (!span) return;
+    const pages = paginateCallingAt(fullText, 115);
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let idx = 0;
+
+    if (theme === 'slats') {
+      const writePage = () => {
+        if (!open || theme !== 'slats') return;
+        const text = pages[idx] || '';
+        el.next.classList.remove('is-chalk-erase');
+        if (reduced) {
+          span.textContent = text;
+          if (pages.length > 1) {
+            nextCycleTimer = setTimeout(() => {
+              idx = (idx + 1) % pages.length;
+              writePage();
+            }, 5000);
+          }
+          return;
+        }
+        span.textContent = '';
+        let pos = 0;
+        const stepChar = () => {
+          if (!open || theme !== 'slats') return;
+          pos = Math.min(text.length, pos + 2);
+          span.textContent = text.slice(0, pos);
+          if (pos < text.length) {
+            chalkTypeTimer = setTimeout(stepChar, 32);
+          } else if (pages.length > 1) {
+            nextCycleTimer = setTimeout(() => {
+              if (!open || theme !== 'slats') return;
+              el.next.classList.add('is-chalk-erase');
+              nextCycleTimer = setTimeout(() => {
+                idx = (idx + 1) % pages.length;
+                writePage();
+              }, 550);
+            }, 4200);
+          }
+        };
+        stepChar();
+      };
+      writePage();
+      return;
+    }
+
+    if (theme === 'lightboxes') {
+      const rollPage = () => {
+        if (!open || theme !== 'lightboxes') return;
+        span.textContent = pages[idx] || '';
+        el.next.classList.remove('is-blind-roll');
+        void el.next.offsetWidth;
+        el.next.classList.add('is-blind-roll');
+        if (pages.length > 1) {
+          nextCycleTimer = setTimeout(() => {
+            idx = (idx + 1) % pages.length;
+            rollPage();
+          }, 5200);
+        }
+      };
+      rollPage();
+    }
+  }
+
+  function ensureAudio() {
+    if (audioCtx) return true;
+    const Ctx = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+    if (!Ctx) return false;
+    try {
+      audioCtx = new Ctx();
+      const len = Math.floor(audioCtx.sampleRate * 0.04);
+      noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const ch = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      return true;
+    } catch {
+      audioCtx = null;
+      return false;
+    }
+  }
+
+  function playFlapBurst() {
+    if (!soundOn || !ensureAudio() || !audioCtx || !noiseBuf) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const count = reduced ? 1 : 6;
+    const t = audioCtx.currentTime + 0.01;
+    for (let k = 0; k < count; k++) {
+      const at = t + k * 0.05;
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuf;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2100, at);
+      bp.Q.value = 2.0;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.001, at);
+      g.gain.linearRampToValueAtTime(k === count - 1 ? 0.14 : 0.09, at + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.001, at + 0.016);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(audioCtx.destination);
+      src.start(at);
+      src.stop(at + 0.022);
+    }
+  }
+
+  function playConcourseChime() {
+    if (!soundOn || !ensureAudio() || !audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    const t = audioCtx.currentTime + 0.01;
+    [392.0, 493.88, 587.33].forEach((hz, idx) => {
+      const at = t + idx * 0.145;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(hz, at);
+      g.gain.setValueAtTime(0.001, at);
+      g.gain.linearRampToValueAtTime(0.11, at + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.001, at + 0.48);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(at);
+      osc.stop(at + 0.52);
+    });
+  }
+
+  function toggleSound() {
+    soundOn = !soundOn;
+    if (soundOn) {
+      if (theme === 'solari') playFlapBurst();
+      else playConcourseChime();
+    }
+    syncToolbar(getState());
+  }
+
+  function syncGraphicClock(c, colonDim) {
+    if (!el.segClock) return;
+    if (theme === 'crt') {
+      el.segClock.innerHTML = renderSevenSegClock(c.hh, c.mm, c.ss, colonDim);
+    } else if (theme === 'lightboxes') {
+      el.segClock.innerHTML = renderDialClock(c.hh, c.mm, c.ss, 'modernist');
+    } else if (theme === 'slats') {
+      el.segClock.innerHTML = renderDialClock(c.hh, c.mm, c.ss, 'roman');
+    } else if (theme === 'solari') {
+      el.segClock.innerHTML = renderFlipClock(c.hh, c.mm, c.ss, lastFlipClock);
+      lastFlipClock = { hh: c.hh, mm: c.mm, ss: c.ss };
+    }
+  }
+
+  function toggleCrtSign() {
+    crtSignLit = !crtSignLit;
+    root.classList.toggle('is-crt-unlit', !crtSignLit);
+    root.classList.toggle('is-fx', fxOn);
+    root.classList.remove('is-crt-flicker');
+    if (crtSignLit) {
+      void root.offsetWidth;
+      root.classList.add('is-crt-flicker');
+    }
+  }
+
   function applyThemeClasses() {
     root.dataset.nfdTheme = theme;
-    root.classList.toggle('is-classic', theme === 'classic');
-    root.classList.toggle('is-modern', theme === 'modern');
+    for (const era of BOARD_ERAS) {
+      root.classList.toggle(`is-${era.id}`, theme === era.id);
+    }
+    root.classList.toggle('is-crt-unlit', !crtSignLit);
+    root.classList.toggle('is-fx', fxOn);
+    const head = root.querySelector('.nfd-head');
+    if (head) {
+      if (theme === 'crt') head.title = 'Click to switch the backlit sign on or off';
+      else head.removeAttribute('title');
+    }
   }
 
   function flapVisibleRows({ forceAll = false } = {}) {
-    if (theme !== 'classic') return;
+    if (theme !== 'solari') return;
     const sel = '.nfd-dest, .nfd-time, .nfd-plat, .nfd-status';
     el.board.querySelectorAll('.nfd-row[data-dep]:not([hidden])').forEach((row) => {
       const key = row.dataset.key || '';
@@ -324,15 +771,29 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
   function setTheme(next) {
     const normalized = normalizeBoardTheme(next);
     if (normalized === theme) return;
+    const prevTheme = theme;
     theme = normalized;
     try { localStorage.setItem(BOARD_THEME_KEY, theme); } catch { /* ignore */ }
     applyThemeClasses();
     syncToolbar(getState());
-    if (theme === 'classic') {
+    if (theme !== 'slats' && theme !== 'lightboxes') clearNextTimers();
+    if (prevTheme === 'slats' || theme === 'slats' || prevTheme === 'lightboxes' || theme === 'lightboxes') {
+      nextKey = '';
+      el.next.dataset.filled = '';
+      const st = getState();
+      renderNext(st, refSec(st));
+    }
+    if (theme === 'solari') {
       clearFlapTimers();
       flapVisibleRows({ forceAll: true });
+      playFlapBurst();
     } else {
       restoreAllStaticCells();
+    }
+    if (theme === 'crt' || theme === 'lightboxes' || theme === 'slats' || theme === 'solari') {
+      lastFlipClock = null;
+      const c = formatClock();
+      syncGraphicClock(c, Number(c.ss) % 2 === 1);
     }
   }
 
@@ -361,7 +822,7 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
       </div>`;
     const body = rows
       .map((r) => `
-      <div class="nfd-row" data-dep="${escapeHtml(String(r.depMin))}" data-key="${escapeHtml(rowKey(r))}">
+      <div class="nfd-row${statusTone(r) === 'cancelled' ? ' is-cancelled' : ''}" data-dep="${escapeHtml(String(r.depMin))}" data-key="${escapeHtml(rowKey(r))}">
         <span class="nfd-dest">${escapeHtml(r.destName)}</span>
         <span class="nfd-time num">${escapeHtml(r.departure)}</span>
         ${multi ? `<span class="nfd-from"><span class="crs-tag">${escapeHtml(r.originCrs)}</span></span>` : ''}
@@ -373,7 +834,7 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
       .join('');
     el.board.innerHTML = rows.length
       ? `<div class="nfd-board-inner${multi ? ' is-multi' : ''}">${head}<div class="nfd-rows" id="nfd-rows">${body}</div></div>`
-      : '<div class="nfd-empty">No departures found from these stations in the next two hours.</div>';
+      : `<div class="nfd-empty">${state.filter ? `No destinations match "${escapeHtml(state.filter)}".` : 'No departures found from these stations in the next two hours.'}</div>`;
     el.board.dataset.rowCount = String(rows.length);
   }
 
@@ -384,22 +845,31 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
     nextKey = key;
     el.next.dataset.filled = '1';
     if (!r) {
+      clearNextTimers();
       el.next.innerHTML = '';
       el.next.hidden = true;
       return;
     }
     el.next.hidden = false;
-    const text = `Calling at: ${callingAtText(r)}`;
-    const dur = Math.max(14, Math.round(text.length * 0.22));
+    const fullText = `Calling at: ${callingAtText(r, { toFinal: true })}`;
+    const pages = (theme === 'slats' || theme === 'lightboxes') ? paginateCallingAt(fullText, 115) : [fullText];
+    const displayText = pages[0];
+    const dur = Math.max(14, Math.round(fullText.length * 0.22));
     el.next.innerHTML = `
       <div class="nfd-next-main">
         <span class="nfd-next-label">Next to go</span>
         <span class="nfd-next-time num">${escapeHtml(r.departure)}</span>
-        <span class="nfd-next-dest">${escapeHtml(r.destName)}</span>
+        <span class="nfd-next-dest">${escapeHtml(finalDestinationOf(r))}</span>
         <span class="nfd-next-meta">${escapeHtml(r.originName || r.originCrs)} · Plat ${escapeHtml(r.platform || '-')} · <span class="nfd-status is-${statusTone(r)}">${escapeHtml(statusLabel(r))}</span></span>
         <span class="nfd-next-due num" data-next-due></span>
       </div>
-      <div class="nfd-ticker" aria-label="${escapeHtml(text)}"><span class="nfd-ticker-text" style="--nfd-dur:${dur}s" aria-hidden="true">${escapeHtml(text)}</span></div>`;
+      <div class="nfd-ticker" aria-label="${escapeHtml(fullText)}"><span class="nfd-ticker-text" style="--nfd-dur:${dur}s" aria-hidden="true">${escapeHtml(displayText)}</span></div>`;
+    if (theme === 'slats' || theme === 'lightboxes') {
+      startCallingAtCycle(fullText);
+    } else {
+      clearNextTimers();
+      el.next.classList.remove('is-chalk-wipe', 'is-chalk-erase', 'is-blind-roll');
+    }
   }
 
   // ---- per-second work ----
@@ -457,7 +927,9 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
     el.mm.textContent = c.mm;
     el.ss.textContent = c.ss;
     el.date.textContent = c.dateLabel;
-    root.classList.toggle('is-colon-dim', Number(c.ss) % 2 === 1);
+    const colonDim = Number(c.ss) % 2 === 1;
+    root.classList.toggle('is-colon-dim', colonDim);
+    syncGraphicClock(c, colonDim);
     const ref = refSec(state);
     renderNext(state, ref);
     const changed = applyCountdowns(state, state.mode === 'scheduled' ? ref : londonClockParts().secOfDay);
@@ -488,20 +960,25 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
     return Math.max(4, Math.floor((box.clientHeight - headH) / rowH));
   }
 
-  function applyPage(advance) {
+  function applyPage(advance, dir = 1) {
     const els = visibleRowEls();
     const pages = pageRows(els, perPage());
-    if (advance && !paused) page = (page + 1) % pages.length;
+    const didTurn = Boolean(advance && !paused && !manualPause && pages.length > 1) || (advance === 'force' && pages.length > 1);
+    if (didTurn) page = (page + dir + pages.length) % pages.length;
     if (page >= pages.length) page = 0;
     el.board.querySelectorAll('.nfd-row[data-dep]').forEach((r) => { r.hidden = true; });
     for (const r of pages[page] || []) r.hidden = false;
-    if (theme === 'classic') {
+    if (theme === 'solari') {
       clearFlapTimers();
-      flapVisibleRows({ forceAll: Boolean(advance) });
+      flapVisibleRows({ forceAll: didTurn });
+      if (didTurn) playFlapBurst();
+    } else if (didTurn) {
+      playConcourseChime();
     }
+    const pauseNote = manualPause ? ' · Paused' : '';
     el.dots.innerHTML = pages.length > 1
-      ? pages.map((_, i) => `<span class="nfd-dot${i === page ? ' is-on' : ''}"></span>`).join('') + `<span class="nfd-page-text">Page ${page + 1} of ${pages.length}</span>`
-      : '';
+      ? pages.map((_, i) => `<span class="nfd-dot${i === page ? ' is-on' : ''}"></span>`).join('') + `<span class="nfd-page-text">Page ${page + 1} of ${pages.length}${pauseNote}</span>`
+      : (manualPause ? '<span class="nfd-page-text">Paused</span>' : '');
   }
 
   function schedulePaging() {
@@ -511,22 +988,34 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
 
   // ---- toolbar ----
   function syncToolbar(state) {
-    root.querySelectorAll('[data-nfd-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nfdMode === state.mode)));
-    root.querySelectorAll('[data-nfd-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nfdTheme === theme)));
-    if (el.time) {
-      el.time.hidden = state.mode !== 'scheduled';
-      if (el.time.value !== state.departTime) el.time.value = state.departTime || '09:00';
+    root.querySelectorAll('button[data-nfd-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nfdTheme === theme)));
+    el.origins.textContent = [(state.origins || []).join(' · '), state.filter ? `Filtered: "${state.filter}"` : ''].filter(Boolean).join('  |  ');
+    if (el.fx) {
+      el.fx.setAttribute('aria-pressed', String(fxOn));
+      el.fx.textContent = fxOn ? 'Effects on' : 'Effects off';
     }
-    el.origins.textContent = (state.origins || []).join(' · ');
-    const supportsFs = typeof root.requestFullscreen === 'function';
+    if (el.sound) {
+      el.sound.setAttribute('aria-pressed', String(soundOn));
+      el.sound.textContent = soundOn ? 'Sound on' : 'Sound off';
+    }
+    const supportsFs = typeof (root.requestFullscreen || root.webkitRequestFullscreen) === 'function';
     el.fs.hidden = !supportsFs;
-    el.fs.textContent = document.fullscreenElement === root ? 'Exit full screen' : 'Full screen';
+    el.fs.textContent = fullscreenEl() ? 'Exit full screen' : 'Full screen';
   }
 
   function showControls() {
     root.classList.remove('is-idle');
     clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => root.classList.add('is-idle'), 3000);
+    hideTimer = setTimeout(() => {
+      const toolbar = root.querySelector('#nfd-toolbar');
+      const active = document.activeElement;
+      // Release pointer-clicked toolbar focus back to the dialog root so the toolbar can fade out,
+      // while leaving keyboard (:focus-visible) focus untouched.
+      if (toolbar && active && toolbar.contains(active) && !active.matches?.(':focus-visible')) {
+        root.focus?.({ preventScroll: true });
+      }
+      root.classList.add('is-idle');
+    }, 3000);
   }
 
   // ---- wake lock / fullscreen ----
@@ -553,9 +1042,32 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
     }
   }
 
+  function fullscreenEl() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function exitFs() {
+    const fn = document.exitFullscreen || document.webkitExitFullscreen;
+    if (!fn) return;
+    try {
+      const p = fn.call(document);
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch { /* ignore */ }
+  }
+
+  function requestFs() {
+    const fn = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!fn) return Promise.resolve(false);
+    try {
+      return Promise.resolve(fn.call(root)).then(() => true, () => false);
+    } catch {
+      return Promise.resolve(false);
+    }
+  }
+
   function onFullscreenChange() {
     if (!open) return;
-    if (!document.fullscreenElement && root.dataset.fsRequested === '1') {
+    if (!fullscreenEl() && root.dataset.fsRequested === '1') {
       // The browser's own Esc / swipe exits full screen: leave the dashboard with it.
       close();
       return;
@@ -564,16 +1076,12 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
   }
 
   async function toggleFullscreen() {
-    try {
-      if (document.fullscreenElement === root) {
-        root.dataset.fsRequested = '0';
-        await document.exitFullscreen();
-      } else if (typeof root.requestFullscreen === 'function') {
-        await root.requestFullscreen();
-        root.dataset.fsRequested = '1';
-      }
-    } catch {
-      /* refused: the in-page overlay still works */
+    if (fullscreenEl()) {
+      root.dataset.fsRequested = '0';
+      exitFs();
+    } else {
+      const ok = await requestFs();
+      if (ok) root.dataset.fsRequested = '1';
     }
     syncToolbar(getState());
   }
@@ -591,6 +1099,30 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
       close();
       return;
     }
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      applyPage('force', 1);
+      return;
+    }
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      applyPage('force', -1);
+      return;
+    }
+    if (e.key === ' ' && e.target === root) {
+      e.preventDefault();
+      manualPause = !manualPause;
+      applyPage(false);
+      return;
+    }
+    if (/^[1-6]$/.test(e.key) && !['input', 'select', 'textarea'].includes(String(e.target?.tagName || '').toLowerCase())) {
+      const targetEra = BOARD_ERAS[Number(e.key) - 1];
+      if (targetEra) {
+        e.preventDefault();
+        setTheme(targetEra.id);
+        return;
+      }
+    }
     if (e.key === 'Tab') {
       const f = focusables();
       if (!f.length) return;
@@ -602,12 +1134,23 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
   }
 
   function onClick(e) {
-    const modeBtn = e.target.closest('[data-nfd-mode]');
-    if (modeBtn) { onSource({ mode: modeBtn.dataset.nfdMode }); return; }
-    const themeBtn = e.target.closest('[data-nfd-theme]');
+    const target = e.target instanceof Element ? e.target : e.target?.parentElement;
+    if (!target) return;
+    if (target.closest('#nfd-close')) {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+      return;
+    }
+    showControls();
+    const themeBtn = target.closest('button[data-nfd-theme]');
     if (themeBtn) { setTheme(themeBtn.dataset.nfdTheme); return; }
-    if (e.target.closest('#nfd-fullscreen')) { toggleFullscreen(); return; }
-    if (e.target.closest('#nfd-close')) close();
+    if (target.closest('#nfd-fx')) { toggleFx(); return; }
+    if (target.closest('#nfd-sound')) { toggleSound(); return; }
+    if (target.closest('#nfd-fullscreen')) { toggleFullscreen(); return; }
+    if (theme === 'crt' && target.closest('.nfd-head')) {
+      toggleCrtSign();
+    }
   }
 
   // ---- public ----
@@ -641,7 +1184,7 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('visibilitychange', onVisibility);
     document.addEventListener('fullscreenchange', onFullscreenChange);
-    if (el.time) el.time.addEventListener('change', onTimeChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
     page = 0;
     prevCells.clear();
     applyThemeClasses();
@@ -649,14 +1192,15 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
     schedulePaging();
     showControls();
     acquireWake();
-    (root.querySelector('#nfd-close') || root).focus();
-    if (fullscreen && typeof root.requestFullscreen === 'function') {
-      root.requestFullscreen().then(() => { root.dataset.fsRequested = '1'; syncToolbar(getState()); }).catch(() => {});
+    root.focus?.({ preventScroll: true });
+    if (fullscreen) {
+      requestFs().then((ok) => {
+        if (ok && open) {
+          root.dataset.fsRequested = '1';
+          syncToolbar(getState());
+        }
+      });
     }
-  }
-
-  function onTimeChange(e) {
-    onSource({ time: e.target.value || '09:00' });
   }
 
   function close() {
@@ -667,6 +1211,7 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
     clearTimeout(hideTimer);
     clearInterval(pageTimer);
     clearFlapTimers();
+    clearNextTimers();
     releaseWake();
     root.removeEventListener('click', onClick);
     root.removeEventListener('pointermove', showControls);
@@ -674,9 +1219,10 @@ export function createNfDashboard({ root, getState, onSource, onClose }) {
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('visibilitychange', onVisibility);
     document.removeEventListener('fullscreenchange', onFullscreenChange);
-    if (el.time) el.time.removeEventListener('change', onTimeChange);
-    if (document.fullscreenElement === root) document.exitFullscreen?.().catch(() => {});
+    document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
+    if (fullscreenEl()) exitFs();
     root.hidden = true;
+    root.classList.remove('is-idle');
     document.body.classList.remove('nfd-open');
     try { lastFocus?.focus?.(); } catch { /* element gone */ }
     onClose?.();
