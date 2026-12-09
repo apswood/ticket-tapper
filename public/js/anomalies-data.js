@@ -4,6 +4,66 @@ export const FARE_ANOMALIES = {
   "routeGaps": [
     {
       "rank": 1,
+      "station": "Birmingham New Street",
+      "route": "WCML",
+      "routeLabel": "WCML",
+      "ticketType": "Anytime Return (SOR)",
+      "travelWindow": "Anytime",
+      "dear": {
+        "operator": "Any Permitted",
+        "destination": "London Euston",
+        "fare": 197
+      },
+      "cheap": {
+        "operator": "LNR Only",
+        "destination": "London Euston",
+        "fare": 99.2
+      },
+      "gap": 97.8,
+      "pct": 49.64
+    },
+    {
+      "rank": 2,
+      "station": "Coventry",
+      "route": "WCML",
+      "routeLabel": "WCML",
+      "ticketType": "Anytime Return (SOR)",
+      "travelWindow": "Anytime",
+      "dear": {
+        "operator": "Any Permitted",
+        "destination": "London Euston",
+        "fare": 178
+      },
+      "cheap": {
+        "operator": "LNR Only",
+        "destination": "London Euston",
+        "fare": 99.2
+      },
+      "gap": 78.8,
+      "pct": 44.27
+    },
+    {
+      "rank": 3,
+      "station": "Rugby",
+      "route": "WCML",
+      "routeLabel": "WCML",
+      "ticketType": "Anytime Return (SOR)",
+      "travelWindow": "Anytime",
+      "dear": {
+        "operator": "Any Permitted",
+        "destination": "London Euston",
+        "fare": 157
+      },
+      "cheap": {
+        "operator": "LNR Only",
+        "destination": "London Euston",
+        "fare": 99.2
+      },
+      "gap": 57.8,
+      "pct": 36.82
+    },
+    {
+      "rank": 4,
       "station": "Ascot",
       "route": "WRL",
       "routeLabel": "WRL",
@@ -23,7 +83,7 @@ export const FARE_ANOMALIES = {
       "pct": 55.22
     },
     {
-      "rank": 2,
+      "rank": 5,
       "station": "Bracknell",
       "route": "WRL",
       "routeLabel": "WRL",
@@ -41,66 +101,6 @@ export const FARE_ANOMALIES = {
       },
       "gap": 33.1,
       "pct": 48.39
-    },
-    {
-      "rank": 3,
-      "station": "Twyford",
-      "route": "GWML",
-      "routeLabel": "GWML",
-      "ticketType": "Anytime Day Return (SDR)",
-      "travelWindow": "Anytime",
-      "dear": {
-        "operator": "Via Reading",
-        "destination": "London Paddington",
-        "fare": 65.4
-      },
-      "cheap": {
-        "operator": "Not via Reading",
-        "destination": "London Paddington",
-        "fare": 36.2
-      },
-      "gap": 29.2,
-      "pct": 44.65
-    },
-    {
-      "rank": 4,
-      "station": "Farnborough (Main)",
-      "route": "SWML",
-      "routeLabel": "SWML",
-      "ticketType": "Anytime Day Return (SDR)",
-      "travelWindow": "Anytime",
-      "dear": {
-        "operator": "Any Permitted",
-        "destination": "London Waterloo",
-        "fare": 69.5
-      },
-      "cheap": {
-        "operator": "Not via Reading",
-        "destination": "London Waterloo",
-        "fare": 42.5
-      },
-      "gap": 27,
-      "pct": 38.85
-    },
-    {
-      "rank": 5,
-      "station": "Gatwick Airport",
-      "route": "BML",
-      "routeLabel": "BML",
-      "ticketType": "Anytime Day Travelcard (Zones 1-6)",
-      "travelWindow": "Anytime",
-      "dear": {
-        "operator": "Any Permitted",
-        "destination": "London Victoria",
-        "fare": 61.6
-      },
-      "cheap": {
-        "operator": "Thameslink Only",
-        "destination": "London Bridge",
-        "fare": 37.1
-      },
-      "gap": 24.5,
-      "pct": 39.77
     }
   ],
   "zonalBeatsPayg": [
@@ -256,19 +256,130 @@ export const FARE_ANOMALIES = {
     }
   ],
   "meta": {
-    "routeGroups": 66,
+    "routeGroups": 72,
     "zonalGroups": 86,
-    "stations": 95,
-    "pairs": 4465,
+    "stations": 100,
+    "pairs": 4950,
     "travelWindows": 4,
     "journeyTypes": 2,
-    "evaluations": 35720,
-    "anomalyGroups": 151,
+    "evaluations": 39600,
+    "anomalyGroups": 160,
     "basis": "Adult, no Railcard, terminus to terminus, one day"
   },
   "anomalies": [
     {
       "rank": 1,
+      "kind": "start-short",
+      "kindLabel": "Cheaper longer journey",
+      "from": "Rugby",
+      "to": "Apsley",
+      "route": "WCML",
+      "routeLabel": "WCML",
+      "travelWindow": "Weekday Peak",
+      "journeyType": "Single (One-Way)",
+      "direct": {
+        "ticket": "Anytime Day Return (SDR)",
+        "operator": "Not Via London",
+        "route": "Rugby - Apsley",
+        "daily": 51.5
+      },
+      "best": {
+        "id": "split",
+        "label": "Start / Finish Short",
+        "ticket": "Anytime Return (SOR)",
+        "operator": "LNR Only",
+        "route": "Rugby - Bushey",
+        "daily": 38.3
+      },
+      "saving": 13.2,
+      "pct": 25.63,
+      "input": {
+        "from": "Rugby",
+        "to": "Apsley",
+        "railcard": "None",
+        "travelWindow": "Weekday Peak",
+        "journeyType": "Single (One-Way)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      },
+      "alsoFrom": []
+    },
+    {
+      "rank": 2,
+      "kind": "start-short",
+      "kindLabel": "Cheaper longer journey",
+      "from": "Long Buckby",
+      "to": "Harrow & Wealdstone",
+      "route": "WCML",
+      "routeLabel": "WCML",
+      "travelWindow": "Weekday Super Off-Peak",
+      "journeyType": "Single (One-Way)",
+      "direct": {
+        "ticket": "Anytime Day Return (SDR)",
+        "operator": "Any Permitted",
+        "route": "Long Buckby - Harrow & Wealdstone",
+        "daily": 32.9
+      },
+      "best": {
+        "id": "split",
+        "label": "Start / Finish Short",
+        "ticket": "Super Off-Peak Day Return (SOL)",
+        "operator": "Any Permitted",
+        "route": "Long Buckby - London Euston",
+        "daily": 20.6
+      },
+      "saving": 12.3,
+      "pct": 37.39,
+      "input": {
+        "from": "Long Buckby",
+        "to": "Harrow & Wealdstone",
+        "railcard": "None",
+        "travelWindow": "Weekday Super Off-Peak",
+        "journeyType": "Single (One-Way)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      },
+      "alsoFrom": []
+    },
+    {
+      "rank": 3,
+      "kind": "start-short",
+      "kindLabel": "Cheaper longer journey",
+      "from": "Northampton",
+      "to": "Harrow & Wealdstone",
+      "route": "WCML",
+      "routeLabel": "WCML",
+      "travelWindow": "Weekday Super Off-Peak",
+      "journeyType": "Single (One-Way)",
+      "direct": {
+        "ticket": "Anytime Day Return (SDR)",
+        "operator": "Any Permitted",
+        "route": "Northampton - Harrow & Wealdstone",
+        "daily": 32.9
+      },
+      "best": {
+        "id": "split",
+        "label": "Start / Finish Short",
+        "ticket": "Super Off-Peak Day Return (SOL)",
+        "operator": "Any Permitted",
+        "route": "Northampton - London Euston",
+        "daily": 20.6
+      },
+      "saving": 12.3,
+      "pct": 37.39,
+      "input": {
+        "from": "Northampton",
+        "to": "Harrow & Wealdstone",
+        "railcard": "None",
+        "travelWindow": "Weekday Super Off-Peak",
+        "journeyType": "Single (One-Way)",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day"
+      },
+      "alsoFrom": []
+    },
+    {
+      "rank": 4,
       "kind": "contactless",
       "kindLabel": "Contactless beats paper",
       "from": "Watford Junction",
@@ -305,7 +416,7 @@ export const FARE_ANOMALIES = {
       "alsoFrom": []
     },
     {
-      "rank": 2,
+      "rank": 5,
       "kind": "contactless",
       "kindLabel": "Contactless beats paper",
       "from": "Gatwick Airport",
@@ -335,126 +446,6 @@ export const FARE_ANOMALIES = {
         "to": "London Waterloo",
         "railcard": "None",
         "travelWindow": "Weekday Off-Peak",
-        "journeyType": "Single (One-Way)",
-        "londonZones": "None (Terminus only)",
-        "daysLabel": "1 day"
-      },
-      "alsoFrom": []
-    },
-    {
-      "rank": 3,
-      "kind": "split-payg",
-      "kindLabel": "Split ticket (PAYG + rail)",
-      "from": "Reading",
-      "to": "London Victoria",
-      "route": "WRL",
-      "routeLabel": "WRL",
-      "travelWindow": "Weekday Off-Peak",
-      "journeyType": "Single (One-Way)",
-      "direct": {
-        "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
-        "operator": "Via Staines",
-        "route": "TfL Zone 1 - Reading",
-        "daily": 26.6
-      },
-      "best": {
-        "id": "split",
-        "label": "Split PAYG + Rail",
-        "ticket": "TfL Zone 1 PAYG (£3.00) + Off-Peak Day Return (CDR)",
-        "operator": "TfL PAYG + Via Staines",
-        "route": "Z1–WAT + Reading - London Waterloo",
-        "daily": 15.55
-      },
-      "saving": 11.05,
-      "pct": 41.54,
-      "input": {
-        "from": "Reading",
-        "to": "London Victoria",
-        "railcard": "None",
-        "travelWindow": "Weekday Off-Peak",
-        "journeyType": "Single (One-Way)",
-        "londonZones": "None (Terminus only)",
-        "daysLabel": "1 day"
-      },
-      "alsoFrom": []
-    },
-    {
-      "rank": 4,
-      "kind": "start-short",
-      "kindLabel": "Cheaper longer journey",
-      "from": "Luton Airport Parkway",
-      "to": "London Victoria",
-      "route": "MML",
-      "routeLabel": "MML",
-      "travelWindow": "Weekday Off-Peak",
-      "journeyType": "Single (One-Way)",
-      "direct": {
-        "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
-        "operator": "Any Permitted",
-        "route": "TfL Zone 1 - Luton Airport Parkway",
-        "daily": 21.7
-      },
-      "best": {
-        "id": "split",
-        "label": "Start / Finish Short",
-        "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, DDR)",
-        "operator": "Any Permitted",
-        "route": "TfL Zone 1 - Luton",
-        "daily": 11.6
-      },
-      "saving": 10.1,
-      "pct": 46.54,
-      "input": {
-        "from": "Luton Airport Parkway",
-        "to": "London Victoria",
-        "railcard": "None",
-        "travelWindow": "Weekday Off-Peak",
-        "journeyType": "Single (One-Way)",
-        "londonZones": "None (Terminus only)",
-        "daysLabel": "1 day"
-      },
-      "alsoFrom": [
-        {
-          "station": "Harpenden",
-          "saving": 9.2
-        },
-        {
-          "station": "St Albans City",
-          "saving": 6.8
-        }
-      ]
-    },
-    {
-      "rank": 5,
-      "kind": "split-payg",
-      "kindLabel": "Split ticket (PAYG + rail)",
-      "from": "Welwyn Garden City",
-      "to": "London Victoria",
-      "route": "ECML",
-      "routeLabel": "ECML",
-      "travelWindow": "Weekend",
-      "journeyType": "Single (One-Way)",
-      "direct": {
-        "ticket": "Off-Peak Day Return (Zones 1-2 Tube/DLR, CDR)",
-        "operator": "Any Permitted",
-        "route": "TfL Zone 1 - Welwyn Garden City",
-        "daily": 18.7
-      },
-      "best": {
-        "id": "split",
-        "label": "Split PAYG + Rail",
-        "ticket": "TfL Zone 1 PAYG (£3.00) + Super Off-Peak Day Return (FB - Weekend)",
-        "operator": "TfL PAYG + TL & GN",
-        "route": "Z1–KGX + Welwyn Garden City - London King's Cross",
-        "daily": 9.4
-      },
-      "saving": 9.3,
-      "pct": 49.73,
-      "input": {
-        "from": "Welwyn Garden City",
-        "to": "London Victoria",
-        "railcard": "None",
-        "travelWindow": "Weekend",
         "journeyType": "Single (One-Way)",
         "londonZones": "None (Terminus only)",
         "daysLabel": "1 day"
