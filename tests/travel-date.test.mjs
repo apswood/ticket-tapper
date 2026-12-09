@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  dayType,
+  minutesOfDay,
   assumeTravelDate, resolveTravelDate, resolveTravelMonth, parseInputValue, windowMismatchNote, formatTravelDate,
 } from '../public/js/travel-date.js';
 import { calcEffectiveFare } from '../public/js/engine.js';
@@ -40,4 +42,10 @@ test('the 16-25 July/August exemption follows the picked travel date', () => {
   const jan = calcEffectiveFare(fare, { ...base, travelDate: '2027-01-12T08:00' });
   assert.equal(jan.price, 12);
   assert.ok(jul.price < 12);
+});
+
+test('dayType and minutesOfDay (shared with the miner and the fare explainer)', () => {
+  assert.equal(dayType(new Date(2027, 0, 16, 9, 0)), 'weekend');
+  assert.equal(dayType(new Date(2027, 0, 12, 9, 0)), 'weekday');
+  assert.equal(minutesOfDay(new Date(2027, 0, 12, 8, 30)), 510);
 });

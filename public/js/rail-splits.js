@@ -14,8 +14,13 @@ export function findRailSplit(data, { fromCrs, toCrs, travelWindow, journeyType 
   const t = (i) => data.texts[i];
   const row = data.splits[`${fromCrs}-${toCrs}`]?.find((r) => t(r[0]) === travelWindow && t(r[1]) === journeyType);
   if (!row) return null;
-  const legs = row[7].map(([to, pence, ticket, restriction, route]) => ({
+  // Railcards valid on a ticket come as a bitmask over meta.railcardIds (schema 2); undefined = not known
+  const ids = data.meta?.railcardIds;
+  const railcardsOf = (mask) => (ids && mask != null && mask >= 0 ? ids.filter((_, i) => mask & (1 << i)) : undefined);
+  const legs = row[7].map(([to, pence, ticket, restriction, route, mask, routeCode]) => ({
     to: t(to), price: pence / 100, ticket: t(ticket), restriction: t(restriction), routeName: t(route),
+    ...(railcardsOf(mask) ? { railcards: railcardsOf(mask) } : {}),
+    ...(routeCode != null ? { routeCode: t(routeCode) } : {}),
   }));
   return {
     through: row[2] / 100,
@@ -26,6 +31,7 @@ export function findRailSplit(data, { fromCrs, toCrs, travelWindow, journeyType 
     legs,
     price: round2(legs.reduce((sum, l) => sum + l.price, 0)),
     checkContactless: row[8] === 1,
+    ...(railcardsOf(row[9]) ? { throughRailcards: railcardsOf(row[9]) } : {}),
     timeLimited: legs.some((l) => l.restriction),
   };
 }

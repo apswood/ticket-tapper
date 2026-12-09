@@ -1,6 +1,6 @@
 // Railcard-aware pricing and HTML rendering for split tickets.
 // Pure ESM with zero runtime dependencies outside the app's own data, engine, and UI helpers.
-import { STATION_BY_NAME } from './data.js?v=7';
+import { STATION_BY_NAME, pricingWindow } from './data.js?v=7';
 import { calcEffectiveFare, formatGBP, round2 } from './engine.js?v=8';
 import { escapeHtml } from './ui-utils.js';
 import { resolveTravelMonth } from './travel-date.js';
@@ -36,7 +36,7 @@ function legTicketWindow(ticket, travelWindow) {
   if (/anytime/i.test(text)) return 'Anytime';
   if (/super off-peak/i.test(text)) return 'Super Off-Peak';
   if (/off-peak/i.test(text)) return 'Off-Peak';
-  return travelWindow === 'Weekday Peak' ? 'Anytime' : 'Off-Peak';
+  return pricingWindow(travelWindow) === 'Weekday Peak' ? 'Anytime' : 'Off-Peak';
 }
 
 function priceTicketWithRailcard(
@@ -52,6 +52,7 @@ function priceTicketWithRailcard(
     areaOk,
     networkRcEligible,
     y1625RcEligible,
+    railcards,
   }
 ) {
   const adult = round2(adultPrice);
@@ -63,6 +64,16 @@ function priceTicketWithRailcard(
       railcardApplied: false,
       clamped: false,
       reason: 'Standard Adult fare (no Railcard)',
+    };
+  }
+
+  // Per-ticket validity from the fares feed, where the miner knew it (TICK-P09-08)
+  if (Array.isArray(railcards) && !railcards.includes(railcard)) {
+    return {
+      effectivePrice: adult,
+      railcardApplied: false,
+      clamped: false,
+      reason: `${railcard} not valid on this ticket (rail data)`,
     };
   }
 
@@ -166,6 +177,7 @@ export function priceSplitWithRailcard(split, res, opts = {}) {
       areaOk,
       networkRcEligible: leg.networkRcEligible,
       y1625RcEligible: leg.y1625RcEligible,
+      railcards: leg.railcards,
     });
     if (!priced) return null;
 
@@ -211,6 +223,7 @@ export function priceSplitWithRailcard(split, res, opts = {}) {
       areaOk: throughAreaOk,
       networkRcEligible: split.throughNetworkRcEligible,
       y1625RcEligible: split.throughY1625RcEligible,
+      railcards: split.throughRailcards,
     });
     if (pricedThrough) {
       prices.push({

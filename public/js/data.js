@@ -21,7 +21,12 @@ export const TRAVEL_WINDOWS = [
   { id: 'Weekday Off-Peak', label: 'Weekday Off-Peak', short: 'Off-Peak' },
   { id: 'Weekday Super Off-Peak', label: 'Weekday Super Off-Peak', short: 'Super Off-Peak' },
   { id: 'Weekend', label: 'Weekend / Bank Holiday', short: 'Weekend' },
+  // Mixed-time days (TICK-P09-07): a day with a peak leg is priced with peak tickets; mined splits use the real mix
+  { id: 'Peak Out, Evening Back', label: 'Peak out, evening back', short: 'Peak / Evening', mixed: true, pricesAs: 'Weekday Peak' },
+  { id: 'Off-Peak Out, Peak Back', label: 'Off-peak out, peak back', short: 'Off-Peak / Peak', mixed: true, pricesAs: 'Weekday Peak' },
 ];
+/** The window the fare engine prices a travel window with: mixed-time days price as their peak window. */
+export const pricingWindow = (id) => TRAVEL_WINDOWS.find((w) => w.id === id)?.pricesAs || id;
 
 export const LONDON_ZONES_OPTIONS = [
   { id: 'None (Terminus only)', label: 'None (Terminus only)', short: 'None' },
@@ -2090,6 +2095,9 @@ const RAW_FARES = [
   ['XR', 'Twyford', 'Romford', 'Anytime Day Return (SDR)', 'Any Permitted', 44.8, 'Anytime', false, true, true, false, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 28.8],
   ['XR', 'Twyford', 'Shenfield', 'Off-Peak Day Return (DOR)', 'Via London', 40.4, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (DOR, PS); Via London; Not valid 04:30-09:30, 16:00-19:00', 'ps', 20.2],
   ['XR', 'Twyford', 'Shenfield', 'Anytime Day Return (SDR)', 'Via London', 58.0, 'Anytime', false, true, true, false, true, 'RDM fares Dec 2026 (SDR); Via London', '', 29.0],
+  // Lumo walk-up fares (route 01476, Lumo only; RDM fares sequence 972). Lumo's fixed-train fares are quota fares and not in the feed.
+  ['WCML', 'Milton Keynes Central', 'London Euston', 'Lumo Off-Peak Return (LRO - MB)', 'Fast TOC Only', 25.0, 'Off-Peak', false, false, false, true, true, 'RDM fares Dec 2026 (LRO/LSO, route 01476); Lumo trains only; not valid arriving London 04:29-10:00, return any time', 'mb', 17.5],
+  ['WCML', 'Milton Keynes Central', 'London Euston', 'Lumo Anytime Return (LRA)', 'Fast TOC Only', 42.0, 'Anytime', false, false, false, true, true, 'RDM fares Dec 2026 (LRA/LSA, route 01476); Lumo trains only', '', 25.0],
 ];
 
 // Verified explicit one-way single fares for classic National Rail flows (where single is NOT 50% of return)

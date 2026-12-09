@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M9 (Super-Split)
 - **Stream Classification:** Stream A (Core/Engine)
 - **Target Branch:** `feat/m9-phase9-calculator-mixed-days`
-- **Status:** Open (logged 9 Dec 2026 during the M9 Wave A review)
+- **Status:** Done (v2.4.0, 9 Dec 2026)
 
 ---
 
@@ -45,9 +45,9 @@ TICK-P09-03 mines "Peak Out, Evening Back" and "Off-Peak Out, Peak Back", but th
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Milton Keynes to Watford Junction, Peak Out, Evening Back, shows the £37.80 split from the benchmark in the calculator.
-- [ ] The travel window picker and share links accept both new windows.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] Milton Keynes to Watford Junction, Peak Out, Evening Back, shows the £37.80 split from the benchmark in the calculator.
+- [x] The travel window picker and share links accept both new windows.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 

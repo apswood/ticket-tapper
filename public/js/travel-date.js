@@ -11,6 +11,8 @@ export const ASSUMED_TIMES = {
   'Weekday Off-Peak': [10, 30],
   'Weekday Super Off-Peak': [12, 0],
   Weekend: [12, 0],
+  'Peak Out, Evening Back': [8, 0],
+  'Off-Peak Out, Peak Back': [10, 30],
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -32,6 +34,12 @@ export function parseInputValue(value) {
 }
 
 const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
+
+/** 'weekday' or 'weekend' for a Date (bank holidays are not known here). Shared with the fare explainer (M10). */
+export const dayType = (d) => (isWeekend(d) ? 'weekend' : 'weekday');
+
+/** Minutes after midnight, as the miner and timetable use them (08:30 is 510). */
+export const minutesOfDay = (d) => d.getHours() * 60 + d.getMinutes();
 
 function atTime(base, [h, mi]) {
   const d = new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, mi, 0, 0);

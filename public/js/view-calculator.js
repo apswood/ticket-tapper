@@ -136,6 +136,13 @@ export function syncCalculatorInputs(state, { onSyncSidebar } = {}) {
   const faresRcSync = $('fares-rc-sync');
   if (faresRcSync) faresRcSync.value = state.input.railcard;
   $('in-window').value = state.input.travelWindow;
+  const windowHint = $('window-hint');
+  if (windowHint) {
+    const win = TRAVEL_WINDOWS.find((w) => w.id === state.input.travelWindow);
+    windowHint.textContent = win?.mixed
+      ? 'Priced with peak tickets. Split tickets, where we have them, use the real mix of peak and off-peak tickets.'
+      : '';
+  }
   $('in-zones').value = state.input.londonZones;
 
   const setVal = (id, v) => {

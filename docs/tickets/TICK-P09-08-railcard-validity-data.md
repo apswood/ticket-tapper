@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M9 (Super-Split)
 - **Stream Classification:** Stream B (Build/Data)
 - **Target Branch:** `feat/m9-phase9-railcard-validity-data`
-- **Status:** Open (logged 9 Dec 2026 during the M9 Wave A review)
+- **Status:** Done (v2.4.0, 9 Dec 2026)
 
 ---
 
@@ -44,9 +44,9 @@ TICK-P09-04 prices each leg of a split with the Railcard, but it uses the app's 
 ---
 
 ## 5. Acceptance Criteria
-- [ ] A leg on a ticket the Railcard does not cover is priced at the adult fare.
-- [ ] The benchmark's three Railcard rows are scored and their misses explained.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] A leg on a ticket the Railcard does not cover is priced at the adult fare.
+- [x] The benchmark's three Railcard rows are scored and their misses explained.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 

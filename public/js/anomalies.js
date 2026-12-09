@@ -31,7 +31,7 @@ function anomalyKind(res) {
  */
 export function computeFareAnomalies({ limit = 5, alsoLimit = 6 } = {}) {
   const stations = STATIONS;
-  const windows = TRAVEL_WINDOWS.map((w) => w.id);
+  const windows = TRAVEL_WINDOWS.filter((w) => !w.mixed).map((w) => w.id);
   const journeyTypes = ['Return (Same Day)', 'Single (One-Way)'];
   let pairs = 0;
   let evaluations = 0;
@@ -144,7 +144,7 @@ export function computeFareAnomalies({ limit = 5, alsoLimit = 6 } = {}) {
  * or Contactless daily cap), keeps the largest saving per outer station, and ranks by saving.
  */
 export function computeZonalBeatsPayg({ limit = 5 } = {}) {
-  const windows = TRAVEL_WINDOWS.map((w) => w.id);
+  const windows = TRAVEL_WINDOWS.filter((w) => !w.mixed).map((w) => w.id);
   const byStation = new Map();
   let compared = 0;
 
