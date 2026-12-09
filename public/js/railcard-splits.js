@@ -1,6 +1,6 @@
 // Railcard-aware pricing and HTML rendering for split tickets.
 // Pure ESM with zero runtime dependencies outside the app's own data, engine, and UI helpers.
-import { STATION_BY_NAME } from './data.js?v=7';
+import { STATION_BY_NAME, pricingWindow } from './data.js?v=7';
 import { calcEffectiveFare, formatGBP, round2 } from './engine.js?v=8';
 import { escapeHtml } from './ui-utils.js';
 import { resolveTravelMonth } from './travel-date.js';
@@ -36,7 +36,7 @@ function legTicketWindow(ticket, travelWindow) {
   if (/anytime/i.test(text)) return 'Anytime';
   if (/super off-peak/i.test(text)) return 'Super Off-Peak';
   if (/off-peak/i.test(text)) return 'Off-Peak';
-  return travelWindow === 'Weekday Peak' ? 'Anytime' : 'Off-Peak';
+  return pricingWindow(travelWindow) === 'Weekday Peak' ? 'Anytime' : 'Off-Peak';
 }
 
 function priceTicketWithRailcard(
