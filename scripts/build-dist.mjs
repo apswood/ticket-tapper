@@ -131,7 +131,9 @@ function build() {
   let rewrittenJs = new Map();
   let rewrittenCss = new Map();
 
-  for (let pass = 0; pass < 6; pass++) {
+  // Each pass pushes hashes one import level up, so allow as many passes as there are modules
+  let converged = false;
+  for (let pass = 0; pass <= jsFiles.length + cssFiles.length; pass++) {
     let changed = false;
     const nextJsNameMap = new Map();
     const nextCssNameMap = new Map();
@@ -154,8 +156,12 @@ function build() {
 
     jsNameMap = nextJsNameMap;
     cssNameMap = nextCssNameMap;
-    if (!changed) break;
+    if (!changed) {
+      converged = true;
+      break;
+    }
   }
+  if (!converged) throw new Error('Asset hashes did not settle: check for an import cycle');
 
   // Write hashed JS/CSS files and remove unhashed copies in dist/
   const assetMap = new Map(); // "js/app.js" -> "js/app.<hash>.js"
