@@ -8,10 +8,11 @@ import { loadFares } from './miner/fares.mjs';
 import { loadTrainsByDate } from './miner/timetable.mjs';
 import { loadValidity } from './miner/validity.mjs';
 import { mineAnomalies } from './miner/mine.mjs';
+import { loadConnectionTimes } from './miner/interchange.mjs';
 import { MINE_DATE, RAILCARD_FEED_CODES, appStations, calculatorBest, paygPrice, routeLabels, sourceHash, tfl } from './miner/app-context.mjs';
 import { EXTRA_STATIONS } from './miner/extra-stations.mjs';
 
-const WEEKEND_DATE = '2027-01-16';
+const WEEKEND_DATE = process.env.TT_WEEKEND_DATE || '2027-01-16';
 const root = path.resolve(import.meta.dirname, '..');
 const dataFlag = process.argv.indexOf('--data-dir');
 const dataRoot = dataFlag > 0 && process.argv[dataFlag + 1] ? path.resolve(process.argv[dataFlag + 1]) : path.join(root, 'data');
@@ -60,6 +61,7 @@ const { all, totals, pairs, unknownBoj, splitIndex, ...rows } = mineAnomalies({
   paygPrice,
   tfl,
   routeLabels,
+  connectionTimes: (await loadConnectionTimes({ dir: dirs.timetable })).mctByCrs,
 });
 
 // Rows that start or end at a mined-only station cannot be opened in the calculator
