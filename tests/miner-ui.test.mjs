@@ -10,7 +10,7 @@ import {
 } from '../public/js/mined-anomalies.js';
 import { MINED_ANOMALIES } from '../public/js/mined-anomalies-data.js';
 import { RAIL_SPLITS } from '../public/js/rail-splits-data.js';
-import { buildRailcardNoteHtml, buildRailSplitHtml, compareRailSplit, findRailSplit, railSplitHeadline } from '../public/js/rail-splits.js';
+import { buildRailSplitHtml, compareRailSplit, findRailSplit, railSplitHeadline } from '../public/js/rail-splits.js';
 import { evaluateJourney, formatGBP } from '../public/js/engine.js';
 import { escapeHtml } from '../public/js/ui-utils.js';
 
@@ -147,8 +147,6 @@ test('Rail splits: Watford to Milton Keynes splits at Bletchley on a single but 
   assert.equal(railSplitHeadline(found, res), 'Split on some trains: £15.90');
   const estimate = { options: [{ weekly: 12, fare: { singleLegWarning: true } }] };
   assert.equal(railSplitHeadline(found, estimate), 'Estimate. Split tickets: £15.90');
-  const note = buildRailcardNoteHtml(found, 'Network Railcard');
-  for (const text of ['£15.90', 'Bletchley', 'not priced splits with a Network Railcard', 'data-set-railcard="None"']) assert.ok(note.includes(text), text);
   const html = buildRailSplitHtml(found, res, 'Tuesday');
   for (const text of ['£15.90', '£7.60', 'Watford Junction to Bletchley', 'must call at Bletchley', `Works on the ${split.dep}`, 'time limits', 'National Rail']) {
     assert.ok(html.includes(text), text);
