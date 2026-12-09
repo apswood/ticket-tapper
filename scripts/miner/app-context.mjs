@@ -92,7 +92,7 @@ export function paygPrice(input) {
 export function sourceHash() {
   const h = crypto.createHash('sha256');
   for (const rel of [
-    'scripts/mine-fare-anomalies.mjs', 'scripts/miner/app-context.mjs', 'scripts/miner/boj-restrictions.json',
+    'scripts/mine-fare-anomalies.mjs', 'scripts/miner/app-context.mjs', 'scripts/miner/boj-restrictions.json', 'scripts/miner/extra-stations.mjs',
     'scripts/miner/fares.mjs', 'scripts/miner/mine.mjs', 'scripts/miner/timetable.mjs', 'scripts/miner/validity.mjs',
   ]) {
     h.update(rel).update(fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n'));

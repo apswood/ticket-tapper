@@ -135,6 +135,7 @@ function passesWindow(windowCheck, info) {
  * Finds valid 1-change itineraries from `fromCrs` to `toCrs`:
  * - Leg 1 boards at `fromCrs` and alights at `hubCrs`
  * - Leg 2 boards at `hubCrs` at least `MCT` minutes after Leg 1's arrival and alights at `toCrs`
+ * - Waits no longer than `maxTransferMinutes` (default 90) at the hub
  * - Rejects self-connections, direct-past-destination double-backs, and any leg failing `validity.routeValid`
  */
 export function findOneChangeItineraries({
@@ -142,7 +143,7 @@ export function findOneChangeItineraries({
   fromCrs,
   toCrs,
   minTransferMinutes,
-  maxTransferMinutes = Infinity,
+  maxTransferMinutes = 90, // bounds the search; nobody plans a 3-hour change
   route = '00000',
   windowCheck = null,
   validity = null,

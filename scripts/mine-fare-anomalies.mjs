@@ -9,6 +9,7 @@ import { loadTrainsByDate } from './miner/timetable.mjs';
 import { loadValidity } from './miner/validity.mjs';
 import { mineAnomalies } from './miner/mine.mjs';
 import { MINE_DATE, appStations, calculatorBest, paygPrice, routeLabels, sourceHash, tfl } from './miner/app-context.mjs';
+import { EXTRA_STATIONS } from './miner/extra-stations.mjs';
 
 const WEEKEND_DATE = '2027-01-16';
 const root = path.resolve(import.meta.dirname, '..');
@@ -23,7 +24,9 @@ for (const k of Object.keys(dirs)) {
   }
 }
 const sequence = (dir) => fs.readdirSync(dir).map((f) => /^RJ[A-Z]+(\d+)DAT/.exec(f)?.[1]).find(Boolean) || null;
-const appCrs = appStations.map((s) => s.crs);
+// Journey ends beyond the app's own stations (TICK-P09-05): mined, but not shown in the calculator
+const minerStations = [...appStations, ...EXTRA_STATIONS.filter((x) => !appStations.some((s) => s.crs === x.crs))];
+const appCrs = minerStations.map((s) => s.crs);
 
 const byDate = await loadTrainsByDate({ dir: dirs.timetable, dates: [MINE_DATE, WEEKEND_DATE], appCrs });
 const { trains } = byDate[MINE_DATE];
@@ -42,14 +45,14 @@ const [book, validity, wkndBook, wkndValidity] = await Promise.all([
   loadValidity({ dirFares: dirs.fares, dirRouteing: dirs.routeing, date: WEEKEND_DATE }),
 ]);
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s(&-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
-const appName = new Map([['WHP', 'West Hampstead Thameslink'], ...appStations.map((s) => [s.crs, s.name])]);
+const appName = new Map([['WHP', 'West Hampstead Thameslink'], ...minerStations.map((s) => [s.crs, s.name])]);
 const boj = JSON.parse(fs.readFileSync(path.join(root, 'scripts/miner/boj-restrictions.json'), 'utf8'));
 const { all, totals, pairs, unknownBoj, splitIndex, ...rows } = mineAnomalies({
   book,
   validity,
   trains,
   weekend: { book: wkndBook, validity: wkndValidity, trains: wkndTrains },
-  stations: appStations,
+  stations: minerStations,
   nameOf: (crs) => appName.get(crs) || titleCase(book.nameOf(crs) || wkndBook.nameOf(crs) || '') || crs,
   bojByRestriction: boj.codes,
   calculatorBest,
@@ -57,6 +60,12 @@ const { all, totals, pairs, unknownBoj, splitIndex, ...rows } = mineAnomalies({
   tfl,
   routeLabels,
 });
+
+// Rows that start or end at a mined-only station cannot be opened in the calculator
+const extraCrs = new Set(EXTRA_STATIONS.map((s) => s.crs).filter((crs) => !appStations.some((s) => s.crs === crs)));
+for (const list of Object.values(rows)) {
+  for (const r of list) if (extraCrs.has(r.fromCrs) || extraCrs.has(r.toCrs)) r.inCalculator = false;
+}
 
 const meta = {
   generatedFor: MINE_DATE,

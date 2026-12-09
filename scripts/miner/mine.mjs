@@ -15,6 +15,8 @@ export const WEEKEND_WINDOWS = [
   { id: 'Weekend', out: [540, 719], ret: [870, 1139], outBy: 1439, retBy: 1439 },
 ];
 export const WINDOWS = [...WEEKDAY_WINDOWS, ...WEEKEND_WINDOWS];
+// The calculator has no mixed-time days yet, so their rows open as Weekday Peak: a day with a peak leg needs a peak ticket
+export const CALCULATOR_WINDOW = { 'Peak Out, Evening Back': 'Weekday Peak', 'Off-Peak Out, Peak Back': 'Weekday Peak' };
 export const RETURN = 'Return (Same Day)';
 export const SINGLE = 'Single (One-Way)';
 const U12 = '0790';
@@ -757,7 +759,7 @@ export function mineAnomalies(ctx) {
                   from: o.name,
                   to,
                   railcard: 'None',
-                  travelWindow: win.id,
+                  travelWindow: CALCULATOR_WINDOW[win.id] || win.id,
                   journeyType,
                   londonZones: 'None (Terminus only)',
                   daysLabel: '1 day',
