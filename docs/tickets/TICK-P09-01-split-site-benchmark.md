@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M9 (Super-Split)
 - **Stream Classification:** Stream F (QA/Testing)
 - **Target Branch:** `test/m9-phase9-split-benchmark`
-- **Status:** Proposed (8 Dec 2026). Waiting for Andrew's go-ahead.
+- **Status:** Done (9 Dec 2026)
 
 ---
 
@@ -50,10 +50,23 @@ No live comparison with another site has been run yet. The misses in the plan co
 ---
 
 ## 5. Acceptance Criteria
-- [ ] At least 40 rows, with at least 3 per corridor.
-- [ ] Every miss has a reason.
-- [ ] The score is recorded here before TICK-P09-02 starts.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] At least 40 rows, with at least 3 per corridor.
+- [x] Every miss has a reason.
+- [x] The score is recorded here before TICK-P09-02 starts.
+- [x] `npm test` and `npm run check` exit `0`.
+
+---
+
+### Baseline Score (9 Dec 2026)
+- **Fixture:** `tests/fixtures/split-benchmark.json` (45 journeys across all 13 corridors in `ROUTE_META`, >= 3 per corridor)
+- **Command:** `npm run benchmark:splits` (`scripts/benchmark-splits.mjs`)
+- **Score:** `30 / 42` scorable (`71.4%`) — `found=30`, `beaten=0`, `missed=12`, `cannot-match=3` (Advance rows excluded from score)
+- **Miss breakdown:**
+  - `weekend-not-mined`: 4 (targets `TICK-P09-03`)
+  - `railcard-not-priced`: 3 (targets `TICK-P09-04`)
+  - `no-split-found`: 2 (`EUS-BLY` peak return for `TICK-P09-03`, `AFK-STP` HS1 single)
+  - `station-outside-app`: 2 (`NMP-EUS`, `RUG-EUS` for `TICK-P09-05`)
+  - `mixed-day-not-mined`: 1 (`MKC-WFJ` Peak Out, Evening Back for `TICK-P09-03`)
 
 ---
 
