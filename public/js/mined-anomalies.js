@@ -9,6 +9,7 @@ export const MINED_SECTIONS = [
   { key: 'splits', id: 'mined-splits', empty: 'No cheaper split tickets were found for this timetable day.' },
   { key: 'operatorGaps', id: 'mined-operator-gaps', empty: 'No cheaper operator-only tickets were found for this timetable day.' },
   { key: 'superSplits', id: 'mined-super-splits', empty: 'No cheaper combinations were found for this timetable day.' },
+  { key: 'openReturns', id: 'mined-open-returns', empty: 'No open returns cheaper than two singles were found for this timetable day.' },
 ];
 
 const LEG_KIND_LABELS = { payg: 'Pay as you go', osi: 'Change of station', travelcard: 'Travelcard' };
@@ -54,6 +55,7 @@ function shortStartNote(row) {
 
 function rowNotes(key, row) {
   if (key === 'shortStarts') return [shortStartNote(row)];
+  if (key === 'openReturns') return ['For a trip out one day and back another. If you only need one way, the single is cheaper.'];
   if (key === 'operatorGaps') {
     const notes = [];
     if (row.operatorsCheap?.length) notes.push(`Cheaper ticket valid only on: ${row.operatorsCheap.join(', ')}`);
