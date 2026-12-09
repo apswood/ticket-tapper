@@ -3,22 +3,17 @@
 import { STATION_BY_NAME } from './data.js?v=7';
 import { calcEffectiveFare, formatGBP, round2 } from './engine.js?v=8';
 import { escapeHtml } from './ui-utils.js';
+import { resolveTravelMonth } from './travel-date.js';
 
 const MIN_SAVING = 0.1;
 
+// The month decides month-based rules such as the 16-25 Railcard July/August exemption. It comes from the travel date the
+// person picked, or the date we assume for their travel window (travel-date.js), never from guessing at fare notes.
 function resolveMonth(res, opts) {
   if (opts?.month != null) return opts.month;
   if (res?.month != null) return res.month;
   if (res?.input?.month != null) return res.input.month;
-  if (
-    res?.input?.railcard === '16-25 Railcard' &&
-    res?.input?.travelWindow === 'Weekday Peak' &&
-    Array.isArray(res?.pricedFares)
-  ) {
-    if (res.pricedFares.some((f) => f.effectiveNote?.includes('July/August'))) return 7;
-    if (res.pricedFares.some((f) => f.effectiveNote?.includes('£12.00 weekday peak min fare'))) return 6;
-  }
-  return new Date().getMonth() + 1;
+  return resolveTravelMonth(res?.input || {});
 }
 
 function resolveStationRecord(name, overrideStn, res) {
