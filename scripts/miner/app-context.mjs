@@ -7,7 +7,8 @@ import { evaluateJourney, tflZonalFare } from '../../public/js/engine.js';
 import { findOsiBetween } from '../../public/js/osi-data.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
-export const MINE_DATE = '2027-01-12';
+// The weekday the miner prices; TT_MINE_DATE overrides it (for example for the fare explainer, M10)
+export const MINE_DATE = process.env.TT_MINE_DATE || '2027-01-12';
 /** Calculator Railcard -> its code in the fares feed (RLC), for per-ticket Railcard validity (TICK-P09-08). */
 export const RAILCARD_FEED_CODES = {
   'Network Railcard': 'NEW', '16-25 Railcard': 'YNG', '26-30 Railcard': 'TST', 'Two Together Railcard': '2TR',
