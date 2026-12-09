@@ -76,7 +76,7 @@ test('Lazy TfL lookup: safe before ensureTflZonesLoaded() and loads 659 stations
 
 test('Dataset integrity: FARES_META, exact counts, and valid station references', () => {
   assert.equal(STATIONS.length, 95);
-  assert.equal(FARES_DB.length, 1592);
+  assert.equal(FARES_DB.length, 1594);
   assert.equal(FARES_META.lastVerified, 'Dec 2026');
   assert.equal(FARES_META.tariffPeriod, '2026');
   assert.equal(FARES_META.fareCount, FARES_DB.length);
@@ -793,9 +793,10 @@ test('Season Ticket & Flexi Season (8-in-28) comparison on MKC, PBO, and weekly 
   assert.equal(mkc2d.seasonComparison.flexi.weeklyEquiv, 76.0);
   assert.equal(mkc2d.seasonComparison.bestSeason.type, 'flexi');
   assert.equal(mkc2d.seasonComparison.cheaperThanDaily, true);
-  assert.equal(mkc2d.seasonComparison.savingVsCheapestDaily, 27.6);
+  // Cheapest daily is now the Lumo Anytime Return (£42.00 x 2 = £84.00) against the £76.00 Flexi
+  assert.equal(mkc2d.seasonComparison.savingVsCheapestDaily, 8);
 
-  // MKC 5 days Peak: 7-Day (£170.90) beats Flexi (5 * £38 = £190) and beats 5 * £51.80 (£259.00)
+  // MKC 5 days Peak: 7-Day (£170.90) beats Flexi (5 * £38 = £190) and beats 5 * £42.00 Lumo Anytime Return (£210.00)
   const mkc5d = evaluateJourney({
     from: 'Milton Keynes Central',
     to: 'London Euston',
@@ -807,7 +808,7 @@ test('Season Ticket & Flexi Season (8-in-28) comparison on MKC, PBO, and weekly 
   });
   assert.equal(mkc5d.seasonComparison.bestSeason.type, 'sevenDay');
   assert.equal(mkc5d.seasonComparison.cheaperThanDaily, true);
-  assert.equal(mkc5d.seasonComparison.savingVsCheapestDaily, 88.1);
+  assert.equal(mkc5d.seasonComparison.savingVsCheapestDaily, 39.1); // 5 x £42.00 Lumo Anytime Return - £170.90
 
   // Peterborough 3 days Off-Peak: seasonComparison populated with verified PBO fares
   const pbo3d = evaluateJourney({
@@ -1266,7 +1267,7 @@ test('Corridor output includes ordered stations, Oyster/Contactless boundaries, 
 });
 
 test('Single-leg pricing uses explicit singleFare on MKC/PBO and flags warning on unverified classic NR returns', () => {
-  // MKC Super Off-Peak Single = £17.90 (NOT £9.45 = 0.5 * £18.90)
+  // MKC cheapest single = Lumo Off-Peak Single £17.50 (Avanti Super Off-Peak Day Single is £17.90; NOT £9.45 = 0.5 * £18.90)
   const mkcSingle = evaluateJourney({
     from: 'Milton Keynes Central',
     to: 'London Euston',
@@ -1276,9 +1277,9 @@ test('Single-leg pricing uses explicit singleFare on MKC/PBO and flags warning o
     daysLabel: '1 day',
     journeyType: 'Single (One-Way)',
   });
-  assert.equal(mkcSingle.options[0].daily, 17.9);
+  assert.equal(mkcSingle.options[0].daily, 17.5);
   assert.equal(mkcSingle.singleLegWarning, false);
-  assert.match(mkcSingle.singleLegNote, /£17\.90/);
+  assert.match(mkcSingle.singleLegNote, /£17\.50/);
 
   // Peterborough Off-Peak Single = £38.20 (NOT £19.15 = 0.5 * £38.30)
   const pboSingle = evaluateJourney({
@@ -2927,7 +2928,8 @@ test('Station-to-station fares: Kings Langley to Watford Junction prices the dir
 });
 
 test('Station-to-station and through rows all carry a one-way price no dearer than the return', () => {
-  const added = FARES_DB.slice(589);
+  // Rows 590-1592 are the station-to-station and through rows; the Lumo terminus rows follow them
+  const added = FARES_DB.slice(589, 1592);
   assert.equal(added.length, 1003);
   for (const f of added) {
     assert.ok(f.lowOrder >= 2, `Fare #${f.id} touches a London terminus`);
