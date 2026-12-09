@@ -75,8 +75,8 @@ test('Lazy TfL lookup: safe before ensureTflZonesLoaded() and loads 659 stations
 });
 
 test('Dataset integrity: FARES_META, exact counts, and valid station references', () => {
-  assert.equal(STATIONS.length, 95);
-  assert.equal(FARES_DB.length, 1594);
+  assert.equal(STATIONS.length, 100);
+  assert.equal(FARES_DB.length, 1798);
   assert.equal(FARES_META.lastVerified, 'Dec 2026');
   assert.equal(FARES_META.tariffPeriod, '2026');
   assert.equal(FARES_META.fareCount, FARES_DB.length);
@@ -1626,9 +1626,11 @@ test('Fare anomalies: generated top 5 is current and ranked by saving', async ()
     const res = evaluateJourney(a.input, { month: 6 });
     assert.equal(res.winner.daily, a.best.daily);
   }
-  // Top saving: Watford Junction -> London Victoria (Zone 1 fallback) Contactless £20.40 vs U12 SDR £31.60
-  assert.equal(fresh.anomalies[0].from, 'Watford Junction');
-  assert.equal(fresh.anomalies[0].saving, 11.2);
+  // Top saving (TICK-P09-11): Rugby -> Apsley peak single, an LNR-only Rugby -> Bushey ticket (finish short) beats the
+  // not-via-London Anytime Day Single. Watford Junction -> London Victoria (Zone 1 fallback) is still in the top 5.
+  assert.equal(fresh.anomalies[0].from, 'Rugby');
+  assert.equal(fresh.anomalies[0].saving, 13.2);
+  assert.ok(fresh.anomalies.some((a) => a.from === 'Watford Junction' && a.saving === 11.2));
 });
 
 test('MML Zones 1-2 Tube/DLR (NLC 0790): St Albans City beats Contactless PAYG and Luton U12 undercuts Harpenden & LTN', () => {
@@ -1721,11 +1723,11 @@ test('Fare anomalies: same journey, different routes ranks the widest same-ticke
   const { FARE_ANOMALIES } = await import('../public/js/anomalies-data.js');
   const gaps = FARE_ANOMALIES.routeGaps;
   assert.equal(gaps.length, 5);
-  // Ascot Anytime Day Return: £72.80 any permitted vs £32.60 via Staines
-  assert.equal(gaps[0].station, 'Ascot');
-  assert.equal(gaps[0].dear.fare, 72.8);
-  assert.equal(gaps[0].cheap.fare, 32.6);
-  assert.equal(gaps[0].gap, 40.2);
+  // Birmingham New Street Anytime Return: £197.00 any permitted vs £99.20 LNR only (TICK-P09-11)
+  assert.equal(gaps[0].station, 'Birmingham New Street');
+  assert.equal(gaps[0].dear.fare, 197);
+  assert.equal(gaps[0].cheap.fare, 99.2);
+  assert.equal(gaps[0].gap, 97.8);
   assert.equal(new Set(gaps.map((g) => g.station)).size, gaps.length);
   for (let i = 1; i < gaps.length; i++) assert.ok(gaps[i - 1].gap >= gaps[i].gap);
 });
@@ -2956,4 +2958,17 @@ test('XR: Elizabeth line through fares match on exact pairs and stop at the Eliz
 
   // Didcot is not on the Elizabeth line
   assert.equal(evaluateJourney({ ...base, from: 'Didcot Parkway', to: 'Shenfield' }).route, 'MISMATCH');
+});
+
+test('TICK-P09-11: Northampton to Birmingham are in the calculator, priced from the fares feed', () => {
+  const bhm = evaluateJourney({ ...base, from: 'Birmingham New Street', to: 'London Euston' });
+  assert.equal(bhm.route, 'WCML');
+  assert.equal(bhm.options[0].daily, 43.9); // LNR & WMR only Off-Peak Return (SVR)
+  const nmp = evaluateJourney({ ...base, from: 'Northampton', to: 'Milton Keynes Central' });
+  assert.ok(nmp.options[0].daily > 0);
+  // The Network Railcard area ends at Long Buckby
+  const rugNet = evaluateJourney({ ...base, from: 'Rugby', to: 'London Euston', railcard: 'Network Railcard' });
+  assert.equal(rugNet.options[0].daily, 43.9);
+  const nmpNet = evaluateJourney({ ...base, from: 'Northampton', to: 'London Euston', railcard: 'Network Railcard' });
+  assert.ok(nmpNet.options[0].daily < 42.0);
 });
