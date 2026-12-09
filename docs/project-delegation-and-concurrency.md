@@ -237,9 +237,13 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 8.1 — Next fastest expanded view & live dashboard
 
-- [ ] **Stream D (`P3`):** `TICK-P08-01` (Expand the Next fastest board and add a full-screen live departures dashboard with a live clock, paging, Calling-at ticker and wake lock)
-- [ ] **Stream D (`P3`):** `TICK-P08-02` (Calculator "Next trains to" link follows the To station; Cheapest crossover hint spells out the station name)
-- [ ] **Stream C (`P2`):** `TICK-P08-03` (Fix the fare anomalies page failing to load in a stale tab after a deploy)
+- [x] **Stream D (`P3`):** `TICK-P08-01` (Expand the Next fastest board and add a full-screen live departures dashboard with a live clock, paging, Calling-at ticker and wake lock)
+- [x] **Stream D (`P3`):** `TICK-P08-02` (Calculator "Next trains to" link follows the To station; Cheapest crossover hint spells out the station name)
+- [x] **Stream D (`P3`):** `TICK-P08-03` (Fix the fare anomalies page failing to load in a stale tab after a deploy)
+
+#### Wave 8.2 — Dashboard themes and main-page handoff
+
+- [x] **Stream D (`P3`):** `TICK-P08-04` (Dashboard themes: Modern LED and Classic NSE split-flap; dashboard follows the main page selection and filter; Live dashboard button beside Refresh)
 
 ### Queue Batch 9 — Milestone M9: Super-Split (proposed, waiting for go-ahead)
 

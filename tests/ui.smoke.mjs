@@ -818,6 +818,66 @@ async function run() {
       assert.equal(afterThemeReload.pressed, 'true');
     });
 
+    await runScenario('6. Live dashboard Era picker, CRT backlit sign click, Sound & Close buttons', async () => {
+      await cdp.setViewport(1280, 900, false);
+      await cdp.navigate(`${origin}/#planner?tab=nf`);
+      await waitForAppBoot(cdp);
+      await cdp.waitFor(`() => !document.getElementById('view-planner')?.hidden`, { label: 'planner view visible' });
+
+      // Open live dashboard
+      await cdp.evaluate(`() => document.getElementById('nf-dashboard-btn').click()`);
+      await cdp.waitFor(`() => !document.getElementById('nf-dashboard')?.hidden`, { label: 'dashboard open' });
+
+      // Switch to CRT era and click the backlit header sign to toggle it off and on
+      await cdp.evaluate(`() => document.querySelector('#nf-dashboard [data-nfd-theme="crt"]').click()`);
+      const crtState = await cdp.evaluate(`() => {
+        const root = document.getElementById('nf-dashboard');
+        const head = root.querySelector('.nfd-head');
+        const before = root.classList.contains('is-crt-unlit');
+        head.click();
+        const afterOff = root.classList.contains('is-crt-unlit');
+        head.click();
+        const afterOn = root.classList.contains('is-crt-unlit');
+        return { theme: root.dataset.nfdTheme, hasSeg: !!root.querySelector('.nfd-seg-svg'), before, afterOff, afterOn };
+      }`);
+      assert.equal(crtState.theme, 'crt');
+      assert.equal(crtState.hasSeg, true, 'CRT era renders 7-segment clock SVG');
+      assert.equal(crtState.before, false, 'CRT sign starts lit');
+      assert.equal(crtState.afterOff, true, 'Clicking CRT header turns sign off');
+      assert.equal(crtState.afterOn, false, 'Clicking CRT header again turns sign back on');
+
+      // Switch to Solari, Lightboxes, Slats and verify their clocks render
+      const eraClocks = await cdp.evaluate(`() => {
+        const root = document.getElementById('nf-dashboard');
+        root.querySelector('[data-nfd-theme="solari"]').click();
+        const solari = !!root.querySelector('.nfd-flip-clock');
+        root.querySelector('[data-nfd-theme="lightboxes"]').click();
+        const lightboxes = !!root.querySelector('.nfd-dial-svg.is-modernist');
+        root.querySelector('[data-nfd-theme="slats"]').click();
+        const slats = !!root.querySelector('.nfd-dial-svg.is-roman');
+        return { solari, lightboxes, slats };
+      }`);
+      assert.deepEqual(eraClocks, { solari: true, lightboxes: true, slats: true });
+
+      // Toggle Effects, Sound and click Close
+      const closeState = await cdp.evaluate(`() => {
+        const root = document.getElementById('nf-dashboard');
+        const fx = document.getElementById('nfd-fx');
+        const fxBefore = root.classList.contains('is-fx');
+        fx.click();
+        const fxAfter = root.classList.contains('is-fx');
+        const sound = document.getElementById('nfd-sound');
+        sound.click();
+        const soundPressed = sound.getAttribute('aria-pressed');
+        document.getElementById('nfd-close').click();
+        return { fxBefore, fxAfter, soundPressed, hidden: root.hidden };
+      }`);
+      assert.equal(closeState.fxBefore, true, 'Vintage effects start enabled');
+      assert.equal(closeState.fxAfter, false, 'Clicking Effects toggles is-fx off');
+      assert.equal(closeState.soundPressed, 'true');
+      assert.equal(closeState.hidden, true, 'Close button hides the dashboard');
+    });
+
     const totalMs = (performance.now() - suiteStart).toFixed(0);
     console.log(`ALL UI SMOKE SCENARIOS PASSED (${totalMs} ms)`);
   } finally {

@@ -387,18 +387,26 @@ export function renderZonesLookup(state) {
     .join('');
 }
 
-export async function loadAndRenderZonesView(state) {
+export function buildLazyLoadErrorHtml(label) {
+  return `<div class="empty-state">${escapeHtml(label)} A newer version of Ticket Tapper may be available. <button type="button" class="btn compact" data-reload-app>Reload</button></div>`;
+}
+
+export async function loadAndRenderZonesView(
+  state,
+  { loadZones = ensureTflZonesLoaded, logger = console } = {}
+) {
   if (!isTflZonesLoaded()) {
     $('zones-count').textContent = 'Loading stations…';
     $('zones-tbody').innerHTML =
       '<tr><td colspan="5"><div class="empty-state">Loading TfL station zone directory…</div></td></tr>';
     try {
-      await ensureTflZonesLoaded();
-    } catch {
+      await loadZones();
+    } catch (err) {
+      logger.error('Failed to load TfL station directory:', err);
       if (state.view === 'zones') {
         $('zones-count').textContent = 'Unavailable';
         $('zones-tbody').innerHTML =
-          '<tr><td colspan="5"><div class="empty-state">Could not load TfL station directory. Please try again.</div></td></tr>';
+          `<tr><td colspan="5">${buildLazyLoadErrorHtml('Could not load TfL station directory.')}</td></tr>`;
       }
       return;
     }
@@ -408,29 +416,33 @@ export async function loadAndRenderZonesView(state) {
 }
 
 // ---------- Fare anomalies (precomputed by scripts/build-anomalies.mjs, loaded on demand) ----------
-export function renderAnomalies(state = null) {
+export function renderAnomalies(state = null, opts = {}) {
   const corridor = state?.anomaliesCorridor || 'ALL';
-  return Promise.all([renderTopAnomalies(corridor), renderMinedAnomalies(corridor)]);
+  return Promise.all([renderTopAnomalies(corridor, opts), renderMinedAnomalies(corridor, opts)]);
 }
 
-async function renderTopAnomalies(corridor = 'ALL') {
+async function renderTopAnomalies(
+  corridor = 'ALL',
+  {
+    loadTop = () => Promise.all([import('./anomalies-data.js?v=3'), import('./anomalies.js?v=4')]),
+    logger = console,
+  } = {}
+) {
   const tbody = $('anomalies-tbody');
   if (!anomaliesData || !buildAnomaliesHtml) {
     try {
-      const [dMod, vMod] = await Promise.all([
-        import('./anomalies-data.js?v=3'),
-        import('./anomalies.js?v=4'),
-      ]);
+      const [dMod, vMod] = await loadTop();
       anomaliesData = dMod.FARE_ANOMALIES;
       buildAnomaliesHtml = vMod.buildAnomaliesTablesHtml;
-    } catch {
+    } catch (err) {
+      logger.error('Failed to load fare anomalies:', err);
       const errRow = (cols, msg) =>
-        `<tr><td colspan="${cols}"><div class="empty-state">${msg}</div></td></tr>`;
-      if (tbody) tbody.innerHTML = errRow(6, 'Could not load fare anomalies. Please try again.');
+        `<tr><td colspan="${cols}">${buildLazyLoadErrorHtml(msg)}</td></tr>`;
+      if (tbody) tbody.innerHTML = errRow(6, 'Could not load fare anomalies.');
       const zonalBody = $('zonal-payg-tbody');
-      if (zonalBody) zonalBody.innerHTML = errRow(6, 'Could not load Zones 1-2 comparisons. Please try again.');
+      if (zonalBody) zonalBody.innerHTML = errRow(6, 'Could not load Zones 1-2 comparisons.');
       const gapsBody = $('route-gaps-tbody');
-      if (gapsBody) gapsBody.innerHTML = errRow(6, 'Could not load route comparisons. Please try again.');
+      if (gapsBody) gapsBody.innerHTML = errRow(6, 'Could not load route comparisons.');
       return;
     }
   }
@@ -446,18 +458,23 @@ async function renderTopAnomalies(corridor = 'ALL') {
 }
 
 // Mined sections (generated from the fares and timetable feeds). Loaded separately, so a failure here leaves the tables above working.
-async function renderMinedAnomalies(corridor = 'ALL') {
+async function renderMinedAnomalies(
+  corridor = 'ALL',
+  {
+    loadMined = () =>
+      Promise.all([import('./mined-anomalies-data.js?v=1'), import('./mined-anomalies.js?v=1')]),
+    logger = console,
+  } = {}
+) {
   if (!minedData || !minedView) {
     try {
-      const [dMod, vMod] = await Promise.all([
-        import('./mined-anomalies-data.js?v=1'),
-        import('./mined-anomalies.js?v=1'),
-      ]);
+      const [dMod, vMod] = await loadMined();
       minedData = dMod.MINED_ANOMALIES;
       minedView = vMod;
-    } catch {
+    } catch (err) {
+      logger.error('Failed to load mined fare anomalies:', err);
       document.querySelectorAll('#view-anomalies .mined-message .empty-state').forEach((el) => {
-        el.textContent = 'Could not load this list. Please try again.';
+        el.outerHTML = buildLazyLoadErrorHtml('Could not load this list.');
       });
       return;
     }
@@ -748,6 +765,10 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
   });
 
   $('view-anomalies').addEventListener('click', (e) => {
+    if (e.target.closest('button[data-reload-app]')) {
+      window.location.reload();
+      return;
+    }
     const more = e.target.closest('.zones-more-row button[aria-controls]');
     if (more) {
       toggleMinedRows(more);
@@ -760,6 +781,10 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
   });
 
   $('zones-tbody').addEventListener('click', (e) => {
+    if (e.target.closest('button[data-reload-app]')) {
+      window.location.reload();
+      return;
+    }
     const btn = e.target.closest('button[data-use-calc]');
     if (!btn) return;
     const target = btn.dataset.useTarget === 'to' ? 'to' : 'from';

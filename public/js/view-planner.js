@@ -22,7 +22,7 @@ import { RDM_STATIONS, getRdmStationInfo, RDM_STATIONS_META } from './rdm-statio
 import { STATIONS } from './data.js';
 import { stationNameFor, allPatternStations } from './line-patterns.js';
 import { routeDiagram, renderRouteRow } from './planner-route.js';
-import { createNfDashboard } from './nf-dashboard.js';
+import { createNfDashboard, filterRows } from './nf-dashboard.js';
 
 const MAX_ORIGINS = 6;
 const GROUP_ORDER = PLANNER_LINE_GROUPS;
@@ -140,7 +140,9 @@ const nfState = {
 function dashboardState() {
   const last = nfState.lastResult;
   return {
-    rows: last?.result?.rows || [],
+    // Follows the main page: its origins, Live now / Choose time + time, and the destination filter.
+    rows: filterRows(last?.result?.rows || [], nfState.filter),
+    filter: nfState.filter.trim(),
     origins: nfState.origins.map((c) => nfStationName(c)),
     mode: plannerState.mode,
     departTime: plannerState.departTime,
@@ -149,19 +151,11 @@ function dashboardState() {
   };
 }
 
-function setDashboardSource({ mode, time } = {}) {
-  if (mode === 'live' || mode === 'scheduled') plannerState.mode = mode;
-  if (/^\d{2}:\d{2}$/.test(time || '')) plannerState.departTime = time;
-  syncControlsFromState();
-  renderMultiTerminusPanel();
-  renderNextFastestPanel();
-}
-
 function ensureDashboard() {
   if (nfState.dashboard) return nfState.dashboard;
   const root = byId('nf-dashboard');
   if (!root) return null;
-  nfState.dashboard = createNfDashboard({ root, getState: dashboardState, onSource: setDashboardSource });
+  nfState.dashboard = createNfDashboard({ root, getState: dashboardState });
   return nfState.dashboard;
 }
 
@@ -1110,7 +1104,7 @@ function renderNextFastestBoardHtml(result, { isLive }) {
   const boardEl = byId('nf-board');
   if (!boardEl) return;
   const q = nfState.filter.trim().toLowerCase();
-  const rows = result.rows.filter((r) => !q || r.destName.toLowerCase().includes(q) || r.destCrs.toLowerCase() === q);
+  const rows = filterRows(result.rows, q);
   if (!rows.length) {
     boardEl.innerHTML = `<div class="empty-state">${result.rows.length ? 'No destinations match that search.' : 'No departures found from these stations in the next two hours.'}</div>`;
     return;

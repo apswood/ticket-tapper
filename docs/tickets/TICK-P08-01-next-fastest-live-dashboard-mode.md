@@ -82,7 +82,7 @@ A dedicated `<section id="nf-dashboard" hidden>` overlay that uses the Fullscree
 - **Input Prerequisites (Must be fulfilled before start):**
   - `TICK-P06-04`
 - **Blocks (Downstream tickets waiting on this):**
-  - None
+  - `TICK-P08-04`
 - **Concurrency Compatibility:**
   - Can run concurrently with: `TICK-P07-01`, `TICK-P04-01`, `TICK-P04-03` follow-ups (fare data only)
   - Cannot run concurrently with: tickets editing `public/js/view-planner.js`, `public/styles/planner.css` or the planner markup in `public/index.html`
