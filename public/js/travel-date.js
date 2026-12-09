@@ -11,6 +11,8 @@ export const ASSUMED_TIMES = {
   'Weekday Off-Peak': [10, 30],
   'Weekday Super Off-Peak': [12, 0],
   Weekend: [12, 0],
+  'Peak Out, Evening Back': [8, 0],
+  'Off-Peak Out, Peak Back': [10, 30],
 };
 
 const pad = (n) => String(n).padStart(2, '0');

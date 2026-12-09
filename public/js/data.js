@@ -21,7 +21,12 @@ export const TRAVEL_WINDOWS = [
   { id: 'Weekday Off-Peak', label: 'Weekday Off-Peak', short: 'Off-Peak' },
   { id: 'Weekday Super Off-Peak', label: 'Weekday Super Off-Peak', short: 'Super Off-Peak' },
   { id: 'Weekend', label: 'Weekend / Bank Holiday', short: 'Weekend' },
+  // Mixed-time days (TICK-P09-07): a day with a peak leg is priced with peak tickets; mined splits use the real mix
+  { id: 'Peak Out, Evening Back', label: 'Peak out, evening back', short: 'Peak / Evening', mixed: true, pricesAs: 'Weekday Peak' },
+  { id: 'Off-Peak Out, Peak Back', label: 'Off-peak out, peak back', short: 'Off-Peak / Peak', mixed: true, pricesAs: 'Weekday Peak' },
 ];
+/** The window the fare engine prices a travel window with: mixed-time days price as their peak window. */
+export const pricingWindow = (id) => TRAVEL_WINDOWS.find((w) => w.id === id)?.pricesAs || id;
 
 export const LONDON_ZONES_OPTIONS = [
   { id: 'None (Terminus only)', label: 'None (Terminus only)', short: 'None' },

@@ -15,8 +15,8 @@ export const WEEKEND_WINDOWS = [
   { id: 'Weekend', out: [540, 719], ret: [870, 1139], outBy: 1439, retBy: 1439 },
 ];
 export const WINDOWS = [...WEEKDAY_WINDOWS, ...WEEKEND_WINDOWS];
-// The calculator has no mixed-time days yet, so their rows open as Weekday Peak: a day with a peak leg needs a peak ticket
-export const CALCULATOR_WINDOW = { 'Peak Out, Evening Back': 'Weekday Peak', 'Off-Peak Out, Peak Back': 'Weekday Peak' };
+// Rows open in the calculator with their own window (the calculator has the mixed-time days since TICK-P09-07)
+export const CALCULATOR_WINDOW = {};
 export const RETURN = 'Return (Same Day)';
 export const SINGLE = 'Single (One-Way)';
 const U12 = '0790';
