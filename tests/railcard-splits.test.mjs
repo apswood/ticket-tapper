@@ -199,7 +199,7 @@ test('Network Railcard Weekend has no £13 minimum; Weekday Peak is invalid befo
 
 test('16-25 and 26-30 Railcard £12 weekday peak minimum on two-ticket split and July/August exemption', () => {
   // Real mined split: London Euston -> Milton Keynes Central Weekday Peak Return:
-  // Adult through = £43.20, adult legs = £27.90 + £11.00 = £38.90.
+  // Adult through = £42.80 (rebuilt Dec 2026; was £43.20), adult legs = £27.90 + £11.00 = £38.90.
   const baseInput = {
     from: 'London Euston',
     to: 'Milton Keynes Central',
@@ -209,7 +209,7 @@ test('16-25 and 26-30 Railcard £12 weekday peak minimum on two-ticket split and
     journeyType: 'Return (Same Day)',
   };
 
-  // Non-summer (June = month 6): 16-25 £12 peak min leaves Leg 2 at £11.00 adult -> £18.55 + £11.00 = £29.55 vs £28.75 through -> null
+  // Non-summer (June = month 6): 16-25 £12 peak min leaves Leg 2 at £11.00 adult -> £18.55 + £11.00 = £29.55 vs £28.50 through -> null
   const jun1625Res = evaluateJourney({ ...baseInput, railcard: '16-25 Railcard' }, { month: 6 });
   const split = findRailSplit(RAIL_SPLITS, {
     fromCrs: jun1625Res.fromStn.crs,
@@ -220,7 +220,7 @@ test('16-25 and 26-30 Railcard £12 weekday peak minimum on two-ticket split and
   assert.ok(split);
   assert.equal(priceSplitWithRailcard(split, jun1625Res), null);
 
-  // July (month 7): 16-25 is exempt from £12 min -> £18.55 + £7.30 = £25.85 vs £28.75 through -> saves £2.90
+  // July (month 7): 16-25 is exempt from £12 min -> £18.55 + £7.30 = £25.85 vs £28.50 through -> saves £2.65
   const jul1625Res = evaluateJourney({ ...baseInput, railcard: '16-25 Railcard' }, { month: 7 });
   const jul1625Split = priceSplitWithRailcard(split, jul1625Res);
   assert.ok(jul1625Split);
@@ -229,9 +229,9 @@ test('16-25 and 26-30 Railcard £12 weekday peak minimum on two-ticket split and
   assert.equal(jul1625Split.legs[1].effectivePrice, 7.3);
   assert.equal(jul1625Split.legs[1].railcardApplied, true);
   assert.equal(jul1625Split.total, 25.85);
-  assert.equal(jul1625Split.saving, 2.9);
+  assert.equal(jul1625Split.saving, 2.65);
 
-  // 26-30 in July (month 7): NOT exempt from £12 min -> £18.55 + £11.00 = £29.55 vs £28.75 through -> null
+  // 26-30 in July (month 7): NOT exempt from £12 min -> £18.55 + £11.00 = £29.55 vs £28.50 through -> null
   const jul2630Res = evaluateJourney({ ...baseInput, railcard: '26-30 Railcard' }, { month: 7 });
   assert.equal(priceSplitWithRailcard(split, jul2630Res), null);
 
