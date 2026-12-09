@@ -39,6 +39,7 @@ import {
 import { initPlannerView, renderPlannerView, applyPlannerParams } from './view-planner.js?v=7';
 import { initCrossLondonView, renderCrossLondonView, applyCrossLondonParams } from './view-cross-london.js?v=2';
 import { registerServiceWorker } from './sw-register.js';
+import { parseInputValue } from './travel-date.js';
 
 // ---------- Application State ----------
 const DEFAULT_INPUT = {
@@ -48,6 +49,7 @@ const DEFAULT_INPUT = {
   ticketFormat: 'all',
   avoidShortStart: false,
   stepFree: false,
+  travelDate: null,
 };
 const SAVED_ROUTES_STORAGE_KEY = 'ticket-tapper-saved-routes:v1';
 const LEGACY_SAVED_ROUTES_KEY = 'br-ticket-saved-routes:v1';
@@ -57,7 +59,7 @@ function routeKey(input) {
   const base = [
     input.from, input.to, input.railcard, input.travelWindow, input.londonZones,
     input.daysLabel, input.journeyType, input.ticketFormat || 'all',
-    input.avoidShortStart ? 'noss' : '', input.stepFree ? 'sf' : '',
+    input.avoidShortStart ? 'noss' : '', input.stepFree ? 'sf' : '', input.travelDate || '',
   ].join('|');
   const fn = cleanTflName(input.from, input.fromTflName);
   const tn = cleanTflName(input.to, input.toTflName);
@@ -195,6 +197,7 @@ async function readUrlState() {
   state.input.ticketFormat = ['all', 'digital', 'eticket', 'paper'].includes(fmt) ? fmt : params.get('dig') === '1' ? 'digital' : 'all';
   state.input.avoidShortStart = params.get('noss') === '1';
   state.input.stepFree = params.get('sf') === '1';
+  state.input.travelDate = parseInputValue(params.get('dt')) ? params.get('dt') : null;
   setCalculatorSearched(state, true);
 }
 
@@ -220,6 +223,7 @@ function buildCalculatorParams() {
     ...(state.input.ticketFormat && state.input.ticketFormat !== 'all' ? { fmt: state.input.ticketFormat } : {}),
     ...(state.input.avoidShortStart ? { noss: '1' } : {}),
     ...(state.input.stepFree ? { sf: '1' } : {}),
+    ...(state.input.travelDate ? { dt: state.input.travelDate } : {}),
   });
 }
 
@@ -525,6 +529,7 @@ function bindEvents() {
   };
   bindAdv('in-format', (v) => { state.input.ticketFormat = v; });
   bindAdv('in-short-start', (v) => { state.input.avoidShortStart = v === 'avoid'; });
+  bindAdv('in-travel-date', (v) => { state.input.travelDate = parseInputValue(v) ? v : null; });
   bindAdv('in-step-free', (v) => { state.input.stepFree = v === 'step-free'; });
 
   const selectDaysBtn = (btn) => {
