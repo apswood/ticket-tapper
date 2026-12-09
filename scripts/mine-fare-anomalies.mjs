@@ -5,38 +5,55 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadFares } from './miner/fares.mjs';
-import { loadTrains } from './miner/timetable.mjs';
+import { loadTrainsByDate } from './miner/timetable.mjs';
 import { loadValidity } from './miner/validity.mjs';
 import { mineAnomalies } from './miner/mine.mjs';
 import { MINE_DATE, appStations, calculatorBest, paygPrice, routeLabels, sourceHash, tfl } from './miner/app-context.mjs';
+import { EXTRA_STATIONS } from './miner/extra-stations.mjs';
 
+const WEEKEND_DATE = '2027-01-16';
 const root = path.resolve(import.meta.dirname, '..');
+const dataFlag = process.argv.indexOf('--data-dir');
+const dataRoot = dataFlag > 0 && process.argv[dataFlag + 1] ? path.resolve(process.argv[dataFlag + 1]) : path.join(root, 'data');
 const dirs = { fares: 'fares_full', timetable: 'timetable_full', routeing: 'routeing_guide' };
 for (const k of Object.keys(dirs)) {
-  dirs[k] = path.join(root, 'data', dirs[k]);
+  dirs[k] = path.join(dataRoot, dirs[k]);
   if (!fs.existsSync(dirs[k])) {
     console.error(`Missing ${path.relative(root, dirs[k])}. Download the Rail Data Marketplace files first (see README).`);
     process.exit(1);
   }
 }
 const sequence = (dir) => fs.readdirSync(dir).map((f) => /^RJ[A-Z]+(\d+)DAT/.exec(f)?.[1]).find(Boolean) || null;
-const appCrs = appStations.map((s) => s.crs);
+// Journey ends beyond the app's own stations (TICK-P09-05): mined, but not shown in the calculator
+const minerStations = [...appStations, ...EXTRA_STATIONS.filter((x) => !appStations.some((s) => s.crs === x.crs))];
+const appCrs = minerStations.map((s) => s.crs);
 
-const { trains } = await loadTrains({ dir: dirs.timetable, date: MINE_DATE, appCrs });
-const crsCodes = [...new Set([...appCrs, ...trains.flatMap((t) => t.calls.map((c) => c.crs))])].sort();
-const [book, validity] = await Promise.all([
+const byDate = await loadTrainsByDate({ dir: dirs.timetable, dates: [MINE_DATE, WEEKEND_DATE], appCrs });
+const { trains } = byDate[MINE_DATE];
+const { trains: wkndTrains } = byDate[WEEKEND_DATE];
+const crsCodes = [
+  ...new Set([
+    ...appCrs,
+    ...trains.flatMap((t) => t.calls.map((c) => c.crs)),
+    ...wkndTrains.flatMap((t) => t.calls.map((c) => c.crs)),
+  ]),
+].sort();
+const [book, validity, wkndBook, wkndValidity] = await Promise.all([
   loadFares({ dir: dirs.fares, date: MINE_DATE, crsCodes }),
   loadValidity({ dirFares: dirs.fares, dirRouteing: dirs.routeing, date: MINE_DATE }),
+  loadFares({ dir: dirs.fares, date: WEEKEND_DATE, crsCodes }),
+  loadValidity({ dirFares: dirs.fares, dirRouteing: dirs.routeing, date: WEEKEND_DATE }),
 ]);
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s(&-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
-const appName = new Map([['WHP', 'West Hampstead Thameslink'], ...appStations.map((s) => [s.crs, s.name])]);
+const appName = new Map([['WHP', 'West Hampstead Thameslink'], ...minerStations.map((s) => [s.crs, s.name])]);
 const boj = JSON.parse(fs.readFileSync(path.join(root, 'scripts/miner/boj-restrictions.json'), 'utf8'));
 const { all, totals, pairs, unknownBoj, splitIndex, ...rows } = mineAnomalies({
   book,
   validity,
   trains,
-  stations: appStations,
-  nameOf: (crs) => appName.get(crs) || titleCase(book.nameOf(crs) || '') || crs,
+  weekend: { book: wkndBook, validity: wkndValidity, trains: wkndTrains },
+  stations: minerStations,
+  nameOf: (crs) => appName.get(crs) || titleCase(book.nameOf(crs) || wkndBook.nameOf(crs) || '') || crs,
   bojByRestriction: boj.codes,
   calculatorBest,
   paygPrice,
@@ -44,15 +61,23 @@ const { all, totals, pairs, unknownBoj, splitIndex, ...rows } = mineAnomalies({
   routeLabels,
 });
 
+// Rows that start or end at a mined-only station cannot be opened in the calculator
+const extraCrs = new Set(EXTRA_STATIONS.map((s) => s.crs).filter((crs) => !appStations.some((s) => s.crs === crs)));
+for (const list of Object.values(rows)) {
+  for (const r of list) if (extraCrs.has(r.fromCrs) || extraCrs.has(r.toCrs)) r.inCalculator = false;
+}
+
 const meta = {
   generatedFor: MINE_DATE,
+  weekendDate: WEEKEND_DATE,
   faresSequence: sequence(dirs.fares),
   timetableSequence: sequence(dirs.timetable),
   sourceHash: sourceHash(),
   trains: trains.length,
+  weekendTrains: wkndTrains.length,
   pairs,
   totals,
-  basis: 'Adult, no Railcard, direct trains on a normal Tuesday',
+  basis: 'Adult, no Railcard, direct trains on a normal Tuesday and Saturday',
   licence:
     'Contains data from Rail Delivery Group and National Rail under the Rail Data Marketplace licence, provided "as is". Neither endorses Ticket Tapper.',
 };

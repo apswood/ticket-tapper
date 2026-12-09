@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ticket-tapper-v32';
+const CACHE_NAME = 'ticket-tapper-v34';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -26,6 +26,8 @@ const PRECACHE_ASSETS = [
   '/js/mined-anomalies.js',
   '/js/rail-splits-data.js',
   '/js/rail-splits.js',
+  '/js/railcard-splits.js',
+  '/js/travel-date.js',
   '/js/rdm-stations.js',
   '/js/planner-fares.js',
   '/js/journey-planner.js',

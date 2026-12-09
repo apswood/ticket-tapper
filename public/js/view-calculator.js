@@ -10,6 +10,7 @@ import {
   MAIN_ROUTES,
 } from './data.js?v=7';
 import { evaluateJourney, calcWeeklyCurve, formatGBP } from './engine.js?v=8';
+import { describeTravelDate, windowMismatchNote, formatTravelDate, parseInputValue } from './travel-date.js';
 import {
   ensureTflZonesLoaded,
   isTflZonesLoaded,
@@ -144,11 +145,20 @@ export function syncCalculatorInputs(state, { onSyncSidebar } = {}) {
   setVal('in-format', state.input.ticketFormat || 'all');
   setVal('in-short-start', state.input.avoidShortStart ? 'avoid' : 'allow');
   setVal('in-step-free', state.input.stepFree ? 'step-free' : 'standard');
+  setVal('in-travel-date', state.input.travelDate || '');
+  const dateHint = $('travel-date-hint');
+  if (dateHint) {
+    const mismatch = windowMismatchNote(state.input);
+    dateHint.textContent = [describeTravelDate(state.input), mismatch].filter(Boolean).join(' ');
+    dateHint.classList.toggle('hint-warn', Boolean(mismatch));
+  }
 
   const advPills = $('advanced-summary-pills');
   if (advPills) {
     const fm = state.input.ticketFormat || 'all';
+    const pickedDate = parseInputValue(state.input.travelDate);
     const tags = [
+      pickedDate && formatTravelDate(pickedDate),
       fm !== 'all' && (fm === 'eticket' ? 'E-ticket only' : fm === 'paper' ? 'Paper only' : 'Digital / PAYG'),
       state.input.avoidShortStart && 'No short-start',
       state.input.stepFree && 'Step-free',

@@ -105,7 +105,11 @@ function rowHtml(key, row, { idx, rank, hidden }, helpers) {
           ${notes}${rules}
         </td>
         <td role="cell" class="n money"><span class="mined-label" aria-hidden="true">Saving</span><strong class="num">${formatGBP(row.saving)}</strong><div class="strategy-route">${row.pct.toFixed(0)}% less</div></td>
-        <td role="cell" class="mined-action"><button type="button" class="btn compact" data-mined-key="${key}" data-mined-idx="${idx}" aria-label="Open in calculator: ${journey}">Open in calculator</button></td>
+        <td role="cell" class="mined-action">${
+          row.inCalculator === false
+            ? `<button type="button" class="btn compact" data-mined-key="${key}" data-mined-idx="${idx}" disabled title="This station is mined but not in the calculator yet">Not in calculator yet</button>`
+            : `<button type="button" class="btn compact" data-mined-key="${key}" data-mined-idx="${idx}" aria-label="Open in calculator: ${journey}">Open in calculator</button>`
+        }</td>
       </tr>`;
 }
 

@@ -37,10 +37,10 @@ resolution, bank-holiday flag, MCA 784 MB streamed) with public calls at >= 2 of
 `export const MINED_ANOMALIES = { meta, shortStarts: Row[], splits: Row[], operatorGaps: Row[], superSplits: Row[] }` (<= 25 rows each)
 - `meta = { generatedFor:'2027-01-12', faresSequence, timetableSequence, sourceHash, trains, pairs, totals, basis, licence }`;
   `sourceHash` fingerprints the miner code, and a test fails when the output was built from older code.
-- `Row = { rank, from, to, fromCrs, toCrs, routeLabel, window:'Weekday Peak'|'Weekday Off-Peak'|'Weekday Super Off-Peak', journeyType:'Return (Same Day)'|
+- `Row = { rank, from, to, fromCrs, toCrs, routeLabel, window:'Weekday Peak'|'Weekday Off-Peak'|'Weekday Super Off-Peak'|'Peak Out, Evening Back'|'Off-Peak Out, Peak Back'|'Weekend', journeyType:'Return (Same Day)'|
   'Single (One-Way)', operator, exampleTrain:{ dep:'07:12', from:'MKC', to:'EUS', returnDep:'17:30'|null },
   direct:{ ticket, price }, best:{ price, legs:[{ from, to, ticket, price, kind:'rail'|'payg'|'osi'|'travelcard', restriction,
-  routeName }] }, saving, pct, rules: string[], input }` prices in pounds; `input` is the calculator input as in anomalies.js.
+  routeName }] }, saving, pct, rules: string[], input }` prices in pounds; `input` is the calculator input as in anomalies.js (mixed-time windows open as Weekday Peak); `inCalculator:false` marks rows at mined-only stations (extra-stations.mjs).
 - `rules` are the plain-English conditions the row relies on (break of journey, train must call at X, operator).
 - shortStarts legs: one leg whose from/to is the further-out station; plus `shortKind:'start'|'finish'`, `boj:{out,ret}`.
 - operatorGaps: `direct` is Any Permitted, `best` the operator-only ticket; plus `operatorsCheap: string[], operatorsDear: string[]`.

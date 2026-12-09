@@ -249,11 +249,11 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 9.1 — Benchmark against other split-ticket sites
 
-- [ ] **Stream F (`P2`):** `TICK-P09-01` (Benchmark our splits against other split-ticket sites)
+- [x] **Stream F (`P2`):** `TICK-P09-01` (Benchmark our splits against other split-ticket sites)
 
 #### Wave 9.2 — Calculator rail splits and coverage (2-way parallel)
 
-- [ ] **Stream A (`P1`):** `TICK-P09-02` (Show every rail split in the calculator)
+- [x] **Stream A (`P1`):** `TICK-P09-02` (Show every rail split in the calculator)
 - [ ] **Stream B (`P3`):** `TICK-P09-05` (More stations, more journeys and journeys with a change)
 
 #### Wave 9.3 — Mixed-day and Railcard splits (2-way parallel)
