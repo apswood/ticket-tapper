@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M9 (Super-Split)
 - **Stream Classification:** Stream A (Core/Engine)
 - **Target Branch:** `feat/m9-phase9-full-super-split`
-- **Status:** Proposed (8 Dec 2026). Waiting for Andrew's go-ahead.
+- **Status:** Proposed (8 Dec 2026). Also waits for TICK-P09-07, TICK-P09-08 and TICK-P09-09.
 
 ---
 

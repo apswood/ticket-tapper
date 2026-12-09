@@ -1,3 +1,4 @@
+import { resolveTravelMonth } from './travel-date.js';
 import {
   STATIONS,
   STATION_BY_NAME,
@@ -74,7 +75,7 @@ export function windowMatches(fareWindow, selectedWindow) {
   }
 }
 
-export function calcEffectiveFare(fare, { railcard, travelWindow, journeyType, month }) {
+export function calcEffectiveFare(fare, { railcard, travelWindow, journeyType, month, travelDate }) {
   const isSingle = journeyType === 'Single (One-Way)';
   const isOpenReturn = journeyType === 'Open Return (1 Month)';
   const isEstimatedOpenReturn = isOpenReturn && !fare.isOpenReturn;
@@ -89,7 +90,7 @@ export function calcEffectiveFare(fare, { railcard, travelWindow, journeyType, m
       : round2(fare.baseAdultFare);
   const rawDisc = floorTo5p(base * 0.666);
   const halfDisc = floorTo5p(base * 0.5);
-  const effectiveMonth = month ?? new Date().getMonth() + 1;
+  const effectiveMonth = month ?? resolveTravelMonth({ travelDate, travelWindow });
 
   const out = (price, note, clamped, discounted) => ({
     price,
@@ -552,7 +553,7 @@ export function evaluateJourney(input, opts = {}) {
     );
   };
 
-  const effectiveMonth = opts.month ?? input.month ?? new Date().getMonth() + 1;
+  const effectiveMonth = opts.month ?? input.month ?? resolveTravelMonth(input);
   const isOpenReturn = input.journeyType === 'Open Return (1 Month)';
 
   const priceFareRow = (f) => {
@@ -1750,6 +1751,7 @@ export function evaluateJourney(input, opts = {}) {
 
   return {
     input,
+    month: effectiveMonth,
     fromStn,
     toStn,
     route,

@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M9 (Super-Split)
 - **Stream Classification:** Stream B (Build/Data)
 - **Target Branch:** `feat/m9-phase9-mixed-day-splits`
-- **Status:** Proposed (8 Dec 2026). Waiting for Andrew's go-ahead.
+- **Status:** Done in v2.3.0 (9 Dec 2026). Calculator side of mixed-time days moved to TICK-P09-07.
 
 ---
 
