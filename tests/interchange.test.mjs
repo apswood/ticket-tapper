@@ -8,6 +8,7 @@ import {
   DEFAULT_MCT_MINUTES,
   findOneChangeItineraries,
   getMinConnectionTime,
+  journeyRouteValid,
   loadConnectionTimes,
   parseAlfLinks,
   parseMsnConnectionTimes,
@@ -255,4 +256,62 @@ test('findOneChangeItineraries rejects non-permitted routes via validity.routeVa
     }).length,
     0,
   );
+});
+
+test('P09-09 restriction codes: every code the miner meets is listed (2U bars outward break of journey)', () => {
+  const boj = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/miner/boj-restrictions.json'), 'utf8'));
+  for (const code of '2Q 2R 2T 2X 4F 4J BX DI DJ G1 GI GK LD LI PB PG ST WH WN WP WX XI YJ YQ'.split(' ')) {
+    assert.equal(boj.codes[code], true, code);
+  }
+  assert.equal(boj.codes['2U'], false);
+  assert.equal(boj.codes.WK, undefined, 'WK page unreadable: stays unlisted, so treated as barred');
+});
+
+test('findOneChangeItineraries never doubles back past the change station', () => {
+  // A -> B -> C -> H on leg 1, then H -> C -> D: riding through C and back again
+  const t1 = train('T1', 'XX', [['A', null, 600], ['B', 610, 611], ['C', 620, 621], ['H', 630, null]]);
+  const t2 = train('T2', 'XX', [['H', null, 640], ['C', 650, 651], ['D', 700, null]]);
+  const t3 = train('T3', 'XX', [['C', null, 630], ['D', 640, null]]);
+  const res = findOneChangeItineraries({ trains: [t1, t2, t3], fromCrs: 'A', toCrs: 'D', minTransferMinutes: 5 });
+  assert.ok(res.length > 0);
+  assert.ok(res.every((r) => r.hubCrs === 'C'), 'no change at H');
+});
+
+// Routeing: route R is only valid via M and not via X; route OP is only valid on operator AA
+function fakeValidity() {
+  return {
+    routeValid({ route, train: t, fromIdx, toIdx }) {
+      const stops = t.calls.slice(fromIdx, toIdx + 1).map((c) => c.crs);
+      if (route === 'R') {
+        if (stops.includes('X')) return { ok: false, reason: 'not via X' };
+        if (!stops.includes('M')) return { ok: false, reason: 'not via M' };
+        return { ok: true, reason: 'R' };
+      }
+      if (route === 'OP') return t.toc === 'AA' ? { ok: true, reason: 'AA only' } : { ok: false, reason: `${t.toc} not allowed` };
+      return { ok: true, reason: 'any permitted' };
+    },
+  };
+}
+
+test('journeyRouteValid checks the whole journey, so a change off the permitted route is refused', () => {
+  const v = fakeValidity();
+  const via = (hub, toc2 = 'AA') => findOneChangeItineraries({
+    trains: [
+      train('L1', 'AA', [['A', null, 600], ['M', 610, 611], [hub, 620, null]]),
+      train('L2', toc2, [[hub, null, 630], ['D', 650, null]]),
+    ],
+    fromCrs: 'A',
+    toCrs: 'D',
+    minTransferMinutes: 5,
+  })[0];
+  // Via M then a change at H: on route R. Leg 2 alone (H -> D) does not pass M, yet the through ticket is fine.
+  assert.equal(journeyRouteValid(v, 'R', via('H')).ok, true);
+  assert.equal(v.routeValid({ route: 'R', train: via('H').leg2.train, fromIdx: 0, toIdx: 1 }).ok, false);
+  // Changing at X takes the journey off route R
+  const offRoute = journeyRouteValid(v, 'R', via('X'));
+  assert.equal(offRoute.ok, false);
+  assert.match(offRoute.reason, /not via X/);
+  // An operator-only route needs both trains run by that operator
+  assert.equal(journeyRouteValid(v, 'OP', via('H')).ok, true);
+  assert.equal(journeyRouteValid(v, 'OP', via('H', 'BB')).ok, false);
 });

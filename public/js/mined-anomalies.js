@@ -40,6 +40,10 @@ function trainText(row) {
   const t = row.exampleTrain;
   if (!t) return '';
   const name = (crs) => (crs === row.fromCrs ? row.from : crs === row.toCrs ? row.to : crs);
+  if (t.change) {
+    const at = row.best?.legs?.[0]?.to || t.change.at;
+    return `Example journey: ${t.dep} ${name(t.from)}, change at ${at} (${t.change.arr} to ${t.change.dep}), on to ${name(t.to)}`;
+  }
   return `Example train: ${t.dep} ${name(t.from)} to ${name(t.to)}${t.returnDep ? `, back at ${t.returnDep}` : ''}`;
 }
 

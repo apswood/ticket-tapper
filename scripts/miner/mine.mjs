@@ -1,3 +1,5 @@
+import { findOneChangeItineraries, journeyRouteValid } from './interchange.mjs';
+
 // Core of the split-ticket / short-start miner (TICK-P07-01). Pure: takes a fare book, trains and validity rules and
 // returns ranked rows, so tests can run it on small fakes. Every option is priced on ONE concrete train each way and
 // compared with the cheapest ordinary ticket valid on those same trains, so nothing relies on a different departure.
@@ -723,6 +725,27 @@ export function mineAnomalies(ctx) {
       });
     };
 
+    // Pairs no single train runs between (TICK-P09-09), with the trains that could start or finish such a journey
+    const changePairs = [];
+    if (ctx.oneChange !== false) {
+      const boarding = new Map();
+      const alighting = new Map();
+      for (const t of ds.trains) {
+        for (const c of t.calls) {
+          if (!anchor.has(c.crs)) continue;
+          if (c.pickUp) (boarding.get(c.crs) || boarding.set(c.crs, new Set()).get(c.crs)).add(t);
+          if (c.setDown) (alighting.get(c.crs) || alighting.set(c.crs, new Set()).get(c.crs)).add(t);
+        }
+      }
+      for (const o of stations) {
+        for (const d of stations) {
+          if (o.crs === d.crs || (o.order === 1 && d.order === 1) || runs.has(`${o.crs}|${d.crs}`)) continue;
+          if (!boarding.has(o.crs) || !alighting.has(d.crs)) continue;
+          changePairs.push([o, d, [...new Set([...boarding.get(o.crs), ...alighting.get(d.crs)])]]);
+        }
+      }
+    }
+
     for (const win of ds.windows) {
       const retPool = ds.trains.filter((t) =>
         t.calls.some((c) => anchor.has(c.crs) && c.dep != null && c.pickUp && c.dep >= win.ret[0] && c.dep <= win.ret[1])
@@ -976,6 +999,76 @@ export function mineAnomalies(ctx) {
                 }
               }
             }
+          }
+        }
+      }
+
+      // 5. Journeys with one change (TICK-P09-09). No train runs the whole way, so the through ticket covers two trains:
+      // its routeing is checked on the joined journey (not each train alone) and its time rules on each train. The split is
+      // one ticket per train, to and from the change station, where the passenger changes anyway.
+      if (!win.returnOnly) {
+        const lenientOk = (v) => v.ok || !!v.unsure;
+        for (const [o, d, cands] of changePairs) {
+          const itins = findOneChangeItineraries({
+            trains: cands,
+            fromCrs: o.crs,
+            toCrs: d.crs,
+            minTransferMinutes: ctx.connectionTimes,
+            maxTransferMinutes: 45,
+            windowCheck: (x) => x.dep >= win.out[0] && x.dep <= win.out[1],
+          });
+          const hubs = new Set();
+          for (const it of itins) {
+            if (hubs.has(it.hubCrs) || hubs.size >= 4) continue;
+            hubs.add(it.hubCrs);
+            const { leg1, leg2 } = it;
+            const first = createPricer({ book: ds.book, validity: ds.validity, out: leg1.train, memo })
+              .cheapestOn(leg1.train, leg1.fromIdx, leg1.toIdx);
+            const second = createPricer({ book: ds.book, validity: ds.validity, out: leg2.train, memo })
+              .cheapestOn(leg2.train, leg2.fromIdx, leg2.toIdx);
+            if (!first || !second) continue;
+            const through = ds.book.fares(o.crs, d.crs).filter((f) => {
+              if (f.type !== 'S') return false;
+              const onLeg = (leg) => ds.validity.ticketValid({
+                restriction: f.restriction, ticket: f.ticket, route: f.route, direction: 'O',
+                train: leg.train, fromIdx: leg.fromIdx, toIdx: leg.toIdx,
+              });
+              return lenientOk(onLeg(leg1)) && lenientOk(onLeg(leg2)) && lenientOk(journeyRouteValid(ds.validity, f.route, it));
+            }).reduce((m, f) => (!m || f.pence < m.pence || (f.pence === m.pence && f.ticket < m.ticket) ? f : m), null);
+            if (!through) continue;
+            pairs.add(`${o.crs}|${d.crs}`);
+            const splitPence = first.pence + second.pence;
+            if (through.pence - splitPence < MIN_SAVING) continue;
+            const hub = nameOf(it.hubCrs);
+            const route = corridor(o, d);
+            const operators = [...new Set([leg1.toc, leg2.toc])].map((t) => tfl.tocName(t));
+            keep('splits', `${o.crs}|${d.crs}|${win.id}|${SINGLE}|change`, {
+              from: o.name,
+              to: d.name,
+              fromCrs: o.crs,
+              toCrs: d.crs,
+              routeLabel: routeLabels[route] || route,
+              window: win.id,
+              journeyType: SINGLE,
+              operator: operators.join(' / '),
+              exampleTrain: {
+                dep: hhmm(it.dep), from: o.crs, to: d.crs, returnDep: null,
+                change: { at: it.hubCrs, arr: hhmm(leg1.arr), dep: hhmm(leg2.dep) },
+              },
+              direct: { ticket: ticketText([through]), price: pounds(through.pence) },
+              best: { price: pounds(splitPence), legs: [railLeg(o.name, hub, first), railLeg(hub, d.name, second)] },
+              saving: pounds(through.pence - splitPence),
+              pct: Math.round(((through.pence - splitPence) / through.pence) * 10000) / 100,
+              rules: [
+                `Change trains at ${hub} (arrive ${hhmm(leg1.arr)}, leave ${hhmm(leg2.dep)}). One ticket covers each train.`,
+                'Carry both tickets and check each one is valid on its train.',
+              ],
+              input: {
+                from: o.name, to: d.name, railcard: 'None', travelWindow: CALCULATOR_WINDOW[win.id] || win.id,
+                journeyType: SINGLE, londonZones: 'None (Terminus only)', daysLabel: '1 day',
+              },
+              change: it.hubCrs,
+            });
           }
         }
       }

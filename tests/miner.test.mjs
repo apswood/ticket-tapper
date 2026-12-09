@@ -129,6 +129,12 @@ test('Mined data holds the known cases', () => {
   // TICK-P09-10: out one day and back another, one open return beats a single each way
   const open = mined.openReturns.find((r) => [r.fromCrs, r.toCrs].sort().join() === 'EUS,MKC');
   assert.ok(open && open.best.price < open.direct.price, 'Milton Keynes open return');
+  // TICK-P09-09: journeys with a change, split at the change station, on the real data
+  const change = mined.splits.find((r) => r.change);
+  assert.ok(change, 'a journey with a change');
+  assert.equal(change.best.legs.length, 2);
+  assert.equal(change.best.legs[0].to, change.best.legs[1].from);
+  assert.equal(change.exampleTrain.change.at, change.change);
 });
 
 test('Mined combinations beat the calculator on every published journey', () => {
