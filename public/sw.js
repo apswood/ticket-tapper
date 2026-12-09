@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ticket-tapper-v22';
+const CACHE_NAME = 'ticket-tapper-v32';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -46,25 +46,33 @@ const PRECACHE_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
-      .then(() => self.skipWaiting())
-  );
+  // Wait for user-initiated reload (SKIP_WAITING) so open tabs keep their previous build's hashed chunks.
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS)));
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
+    Promise.all([
+      caches.keys(),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
+    ])
+      .then(([keys, clients]) => {
+        const prevCaches = keys.filter(
+          (key) => key !== CACHE_NAME && key.startsWith('ticket-tapper-')
+        );
+        const keepPrev = clients.length > 0 ? prevCaches[prevCaches.length - 1] : null;
+        return Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key !== CACHE_NAME && key !== keepPrev)
             .map((key) => caches.delete(key))
-        )
-      )
+        );
+      })
       .then(() => self.clients.claim())
   );
 });
@@ -102,26 +110,27 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.open(CACHE_NAME).then((cache) =>
-      cache.match(request).then((exactCached) => {
-        const networkFetch = fetch(request)
-          .then((response) => {
-            if (response && response.ok && response.type === 'basic') {
-              cache.put(request, response.clone());
-            }
-            return response;
-          })
-          .catch(async () => {
-            if (exactCached) return exactCached;
-            if (url.search) {
-              const bareCached = await cache.match(url.pathname);
-              if (bareCached) return bareCached;
-            }
-            return Response.error();
-          });
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const exactCached = await cache.match(request);
+      if (exactCached) return exactCached;
 
-        return exactCached || networkFetch;
-      })
-    )
+      const prevCached = await caches.match(request);
+      if (prevCached) return prevCached;
+
+      return fetch(request)
+        .then((response) => {
+          if (response && response.ok && response.type === 'basic') {
+            cache.put(request, response.clone());
+          }
+          return response;
+        })
+        .catch(async () => {
+          if (url.search) {
+            const bareCached = await caches.match(url.pathname);
+            if (bareCached) return bareCached;
+          }
+          return Response.error();
+        });
+    })
   );
 });

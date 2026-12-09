@@ -1752,153 +1752,379 @@ body.nfd-open {
   }
 }
 
-/* ==================== Dashboard Themes: Modern (UK dot-matrix) & Classic (Solari split-flap) ==================== */
+/* ==================== Dashboard Themes ==================== */
+/* Fonts are self-hosted only (strict CSP): Schibsted Grotesk ships with the site; the rest are local fallbacks. */
 
-/* Modern: UK station dot-matrix board (black bezel, white headers, amber LED rows on banded glass) */
+/* ---- Modern: clean high-definition LED concourse board (Network Rail style) ---- */
 .nfd[data-nfd-theme="modern"] {
-  --nfd-amber: #ffb000;
-  background: #050505;
-  color: #ffb000;
+  --nfd-bg: #0b0e14;
+  --nfd-band: #005eb8;
+  --nfd-yellow: #ffd500;
+  --nfd-amber: #ff9900;
+  --nfd-ink: #ffffff;
+  --nfd-muted: #d1d5db;
+  --nfd-rule: rgba(255, 255, 255, 0.1);
+  font-family: "Schibsted Grotesk", "Plus Jakarta Sans", Inter, "Libre Franklin", "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-kicker {
+  display: inline-block;
+  padding: 0.25em 0.7em;
+  border-radius: 3px;
+  background: #00703c;
+  color: #fff;
+  letter-spacing: 0.08em;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-title {
+  font-weight: 700;
+}
+
+/* Clock: solid white digits, no dot mask */
+.nfd[data-nfd-theme="modern"] .nfd-clock-time {
+  color: #fff;
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  font-weight: 700;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-clock-sec {
+  color: var(--nfd-muted);
+  font-weight: 600;
 }
 
 .nfd[data-nfd-theme="modern"] .nfd-board {
+  background: #0b0e14;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-colhead {
+  background: #005eb8;
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-row[data-dep] {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-dest {
+  color: #fff;
+  font-weight: 700;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-time {
+  color: #fff;
+  font-weight: 700;
+}
+
+/* Platform: solid safety-yellow badge */
+.nfd[data-nfd-theme="modern"] .nfd-plat {
+  justify-self: start;
+  min-width: 1.9em;
+  padding: 0.05em 0.45em;
+  border-radius: 0.3em;
+  background: #ffd500;
+  color: #0b0e14;
+  font-weight: 800;
+  text-align: center;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-arr small {
+  color: var(--nfd-muted);
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-status.is-on-time { color: #fff; }
+.nfd[data-nfd-theme="modern"] .nfd-status.is-late { color: #ff9900; font-weight: 700; }
+.nfd[data-nfd-theme="modern"] .nfd-status.is-cancelled { color: #e11d48; font-weight: 700; }
+.nfd[data-nfd-theme="modern"] .nfd-row.is-cancelled .nfd-dest,
+.nfd[data-nfd-theme="modern"] .nfd-row.is-cancelled .nfd-time { text-decoration: line-through; color: var(--nfd-muted); }
+
+.nfd[data-nfd-theme="modern"] .nfd-due { color: #ffd500; font-weight: 700; }
+
+.nfd[data-nfd-theme="modern"] .nfd-next {
+  background: #121826;
+  border: 1px solid rgba(255, 213, 0, 0.45);
+  border-radius: 4px;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-next-time,
+.nfd[data-nfd-theme="modern"] .nfd-next-label { color: #ffd500; }
+.nfd[data-nfd-theme="modern"] .nfd-next-dest { color: #fff; font-weight: 700; }
+.nfd[data-nfd-theme="modern"] .nfd-next-due { color: #ffd500; }
+
+/* Calling points: regular weight, light grey, about 60% of the destination size */
+.nfd[data-nfd-theme="modern"] .nfd-ticker {
+  color: var(--nfd-muted);
+  font-weight: 400;
+  font-size: 0.6em;
+}
+
+.nfd[data-nfd-theme="modern"] .nfd-dot.is-on { background: #ffd500; }
+
+/* ---- Dot-Matrix: 1990s–2010s Amber LED dot-matrix board ---- */
+.nfd[data-nfd-theme="dotmatrix"] {
+  --nfd-bg: #050505;
+  --nfd-band: #1b150b;
+  --nfd-yellow: #ffb000;
+  --nfd-amber: #ffb000;
+  --nfd-ink: #ffb000;
+  --nfd-muted: rgba(255, 176, 0, 0.72);
+  --nfd-rule: #090806;
+  font-family: "Schibsted Grotesk", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.nfd[data-nfd-theme="dotmatrix"] .nfd-kicker {
+  color: #fff;
+  letter-spacing: 0.12em;
+}
+
+.nfd[data-nfd-theme="dotmatrix"] .nfd-title {
+  color: #ffb000;
+  text-shadow: 0 0 8px rgba(255, 176, 0, 0.28);
+}
+
+.nfd[data-nfd-theme="dotmatrix"] .nfd-board {
   position: relative;
-  background: #0c0a08;
-  border: 2px solid #1b1b1b;
-  border-radius: 6px;
+  background: #0a0806;
+  border: 2px solid #1e1e1e;
+  border-radius: 0;
   padding: 4px 0;
 }
 
-/* 3px radial dot-matrix LED mask */
-.nfd[data-nfd-theme="modern"] .nfd-board::after {
+/* 3px radial dot-matrix LED pixel mask over the glass */
+.nfd[data-nfd-theme="dotmatrix"] .nfd-board::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
   background: radial-gradient(circle, transparent 0 1px, #000 1.4px) 0 0 / 3px 3px;
-  opacity: 0.45;
+  opacity: 0.48;
 }
 
-.nfd[data-nfd-theme="modern"] .nfd-colhead {
+.nfd[data-nfd-theme="dotmatrix"] .nfd-colhead {
   background: #050505;
   color: #fff;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
 
-.nfd[data-nfd-theme="modern"] .nfd-rows {
+.nfd[data-nfd-theme="dotmatrix"] .nfd-rows {
   display: flex;
   flex-direction: column;
   gap: 3px;
   padding: 3px 0;
 }
 
-.nfd[data-nfd-theme="modern"] .nfd-row[data-dep] {
-  background: #1c160d;
+.nfd[data-nfd-theme="dotmatrix"] .nfd-row[data-dep] {
+  background: #1b150b;
   border-bottom: none;
   color: #ffb000;
+  text-shadow: 0 0 6px rgba(255, 176, 0, 0.22);
 }
 
-.nfd[data-nfd-theme="modern"] .nfd-time,
-.nfd[data-nfd-theme="modern"] .nfd-dest,
-.nfd[data-nfd-theme="modern"] .nfd-plat,
-.nfd[data-nfd-theme="modern"] .nfd-arr {
+.nfd[data-nfd-theme="dotmatrix"] .nfd-dest,
+.nfd[data-nfd-theme="dotmatrix"] .nfd-time,
+.nfd[data-nfd-theme="dotmatrix"] .nfd-plat,
+.nfd[data-nfd-theme="dotmatrix"] .nfd-arr,
+.nfd[data-nfd-theme="dotmatrix"] .nfd-due,
+.nfd[data-nfd-theme="dotmatrix"] .nfd-status.is-on-time {
   color: #ffb000;
 }
 
-.nfd[data-nfd-theme="modern"] .nfd-arr small {
+.nfd[data-nfd-theme="dotmatrix"] .nfd-status.is-late,
+.nfd[data-nfd-theme="dotmatrix"] .nfd-status.is-cancelled {
+  color: #ffd166;
+  font-weight: 700;
+}
+
+.nfd[data-nfd-theme="dotmatrix"] .nfd-row.is-cancelled .nfd-dest,
+.nfd[data-nfd-theme="dotmatrix"] .nfd-row.is-cancelled .nfd-time {
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+
+.nfd[data-nfd-theme="dotmatrix"] .nfd-arr small {
   color: rgba(255, 176, 0, 0.72);
 }
 
-.nfd[data-nfd-theme="modern"] .nfd-next {
-  background: #1c160d;
-  border-left: 6px solid #ffb000;
+.nfd[data-nfd-theme="dotmatrix"] .nfd-from .crs-tag {
+  background: rgba(255, 176, 0, 0.14);
   color: #ffb000;
 }
 
-.nfd[data-nfd-theme="modern"] .nfd-next-label,
-.nfd[data-nfd-theme="modern"] .nfd-next-time,
-.nfd[data-nfd-theme="modern"] .nfd-next-dest,
-.nfd[data-nfd-theme="modern"] .nfd-ticker {
+.nfd[data-nfd-theme="dotmatrix"] .nfd-next {
+  position: relative;
+  background: #1b150b;
+  border: 2px solid rgba(255, 176, 0, 0.45);
+  border-radius: 0;
   color: #ffb000;
 }
 
-.nfd[data-nfd-theme="modern"] .nfd-next-meta {
-  color: rgba(255, 176, 0, 0.78);
-}
-
-/* Classic: Solari split-flap departure board */
-.nfd[data-nfd-theme="classic"] {
-  --nfd-amber: #ffb000;
-  background: #0d0f11;
+.nfd[data-nfd-theme="dotmatrix"] .nfd-next-label,
+.nfd[data-nfd-theme="dotmatrix"] .nfd-next-time,
+.nfd[data-nfd-theme="dotmatrix"] .nfd-next-dest,
+.nfd[data-nfd-theme="dotmatrix"] .nfd-next-due,
+.nfd[data-nfd-theme="dotmatrix"] .nfd-ticker {
   color: #ffb000;
 }
 
-.nfd[data-nfd-theme="classic"] .nfd-board {
-  background: #101214;
-  border: 2px solid #23272c;
-  border-radius: 6px;
+.nfd[data-nfd-theme="dotmatrix"] .nfd-next-meta {
+  color: rgba(255, 176, 0, 0.75);
 }
 
-.nfd[data-nfd-theme="classic"] .nfd-colhead {
-  background: #16191d;
-  color: #e6e2d8;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+.nfd[data-nfd-theme="dotmatrix"] .nfd-dot.is-on {
+  background: #ffb000;
 }
 
-.nfd[data-nfd-theme="classic"] .nfd-row[data-dep] {
-  border-bottom: 1px solid rgba(255, 176, 0, 0.14);
+/* ---- Solari: 1962–1990s Split-Flap board (white-on-black silkscreened flaps) ---- */
+.nfd[data-nfd-theme="solari"] {
+  --nfd-bg: #14171a;
+  --nfd-band: #22262b;
+  --nfd-yellow: #f0c430;
+  --nfd-amber: #f0c430;
+  --nfd-ink: #ffffff;
+  --nfd-muted: #b8bec6;
+  --nfd-rule: rgba(255, 255, 255, 0.1);
+  font-family: "Schibsted Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.nfd[data-nfd-theme="solari"] .nfd-kicker {
+  color: #ffffff;
+  font-size: 0.72em;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+}
+
+.nfd[data-nfd-theme="solari"] .nfd-title {
+  color: #ffffff;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.nfd[data-nfd-theme="solari"] .nfd-clock-time {
+  color: #ffffff;
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  font-weight: 700;
+}
+
+.nfd[data-nfd-theme="solari"] .nfd-clock-sec {
+  color: #b8bec6;
+}
+
+.nfd[data-nfd-theme="solari"] .nfd-board {
+  background: #0f1114;
+  border: 2px solid #2a2f35;
+  border-radius: 0;
+}
+
+.nfd[data-nfd-theme="solari"] .nfd-colhead {
+  background: #1c2024;
+  color: #ffffff;
+  border-bottom: 2px solid #2e333a;
+  letter-spacing: 0.1em;
+}
+
+.nfd[data-nfd-theme="solari"] .nfd-row[data-dep] {
+  background: #121518;
+  border-bottom: 1px solid #25292f;
+  color: #ffffff;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
-.nfd[data-nfd-theme="classic"] .nfd-next {
-  background: #16191d;
-  border-left: 6px solid #ffb000;
+.nfd[data-nfd-theme="solari"] .nfd-dest,
+.nfd[data-nfd-theme="solari"] .nfd-time,
+.nfd[data-nfd-theme="solari"] .nfd-plat,
+.nfd[data-nfd-theme="solari"] .nfd-arr {
+  color: #ffffff;
 }
 
-.nfd.is-classic .sf-wrap {
+.nfd[data-nfd-theme="solari"] .nfd-arr small {
+  color: #9ca3af;
+}
+
+.nfd[data-nfd-theme="solari"] .nfd-status.is-on-time { color: #ffffff; }
+.nfd[data-nfd-theme="solari"] .nfd-status.is-late { color: #f0c430; font-weight: 700; }
+.nfd[data-nfd-theme="solari"] .nfd-status.is-cancelled { color: #ef4444; font-weight: 700; }
+.nfd[data-nfd-theme="solari"] .nfd-row.is-cancelled .nfd-dest { text-decoration: line-through; opacity: 0.72; }
+.nfd[data-nfd-theme="solari"] .nfd-due { color: #f0c430; font-weight: 700; }
+.nfd[data-nfd-theme="solari"] .nfd-from .crs-tag { background: #262b31; color: #ffffff; }
+
+.nfd[data-nfd-theme="solari"] .nfd-next {
+  background: #1b1f24;
+  border: 2px solid #353b43;
+  border-radius: 0;
+}
+
+.nfd[data-nfd-theme="solari"] .nfd-next-label { color: #f0c430; }
+.nfd[data-nfd-theme="solari"] .nfd-next-time,
+.nfd[data-nfd-theme="solari"] .nfd-next-dest,
+.nfd[data-nfd-theme="solari"] .nfd-ticker { color: #ffffff; }
+.nfd[data-nfd-theme="solari"] .nfd-next-due { color: #f0c430; }
+.nfd[data-nfd-theme="solari"] .nfd-dot.is-on { background: #f0c430; }
+
+/* Solari white-on-black split-flap character modules */
+.nfd.is-solari .sf-wrap {
   display: inline-flex;
   flex-wrap: nowrap;
   gap: 2px;
   vertical-align: baseline;
 }
 
-.nfd.is-classic .sf-ch {
+.nfd.is-solari .sf-ch {
   position: relative;
   display: inline-block;
   min-width: 0.62em;
   text-align: center;
   padding: 1px 2px;
   border-radius: 2px;
-  background: #1a1e22;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 1px rgba(0, 0, 0, 0.65);
+  background: #1b1f24;
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.75);
   line-height: 1.15;
 }
 
-.nfd.is-classic .sf-ch::after {
+.nfd.is-solari .sf-ch::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   top: 50%;
   height: 1px;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.72);
   pointer-events: none;
 }
 
-.nfd.is-classic .sf-ch.sf-sp {
+.nfd.is-solari .sf-ch.sf-sp {
   background: transparent;
   box-shadow: none;
   min-width: 0.35em;
 }
 
-.nfd.is-classic .sf-ch.sf-sp::after {
-  display: none;
+.nfd.is-solari .sf-ch.sf-sp::after { display: none; }
+
+.nfd.is-solari .sf-ch.sf-flip { animation: nfd-sf-tick 0.11s ease-in-out; }
+
+.nfd.is-solari .nfd-status.is-late .sf-ch {
+  background: #f0c430;
+  color: #111417;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 
-.nfd.is-classic .sf-ch.sf-flip {
-  animation: nfd-sf-tick 0.11s ease-in-out;
+.nfd.is-solari .nfd-status.is-cancelled .sf-ch {
+  background: #c8322b;
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 
 @keyframes nfd-sf-tick {
@@ -1908,7 +2134,866 @@ body.nfd-open {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nfd.is-classic .sf-ch.sf-flip {
+  .nfd.is-solari .sf-ch.sf-flip { animation: none; }
+}
+
+.nfd-toolbar {
+  position: relative;
+  z-index: 2;
+}
+
+.nfd-credit {
+  transition: opacity 0.4s;
+}
+
+.nfd.is-idle .nfd-credit {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nfd-credit {
+    transition: none;
+  }
+}
+
+.nfd-era {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nfd-era-label {
+  font-size: 0.65em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nfd-muted);
+}
+
+/* ---- Slats: 1830s–1950s Manual wooden slats & heritage chalkboard ---- */
+.nfd[data-nfd-theme="slats"] {
+  --nfd-bg: #1e1612;
+  --nfd-band: #6b1d26;
+  --nfd-yellow: #f5ecd7;
+  --nfd-amber: #f5ecd7;
+  --nfd-ink: #f3efe4;
+  --nfd-muted: #d6ccba;
+  --nfd-rule: rgba(243, 239, 228, 0.34);
+  font-family: Georgia, "Times New Roman", serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-kicker {
+  display: inline-block;
+  padding: 0.22em 0.8em;
+  background: #6b1d26;
+  color: #f5ecd7;
+  border: 1px solid rgba(245, 236, 215, 0.35);
+  font-family: "Schibsted Grotesk", "Gill Sans", sans-serif;
+  letter-spacing: 0.16em;
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-title {
+  color: #f5ecd7;
+  letter-spacing: 0.03em;
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-clock-time {
+  color: #f5ecd7;
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-clock-sec {
+  color: #d6ccba;
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-board {
+  background:
+    radial-gradient(ellipse at 30% 25%, rgba(255, 255, 255, 0.04), transparent 55%),
+    radial-gradient(ellipse at 75% 70%, rgba(255, 255, 255, 0.03), transparent 50%),
+    #222629;
+  border: 6px solid #14110f;
+  box-shadow: inset 0 0 0 2px rgba(245, 236, 215, 0.25);
+  border-radius: 0;
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-colhead {
+  background: #6b1d26;
+  color: #f5ecd7;
+  border-bottom: 2px solid rgba(245, 236, 215, 0.55);
+  font-family: "Schibsted Grotesk", "Gill Sans", sans-serif;
+  letter-spacing: 0.12em;
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-row[data-dep] {
+  border-bottom: 2px solid rgba(243, 239, 228, 0.35);
+  color: #f3efe4;
+  text-shadow: 0 0 2px rgba(243, 239, 228, 0.25);
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-dest,
+.nfd[data-nfd-theme="slats"] .nfd-time,
+.nfd[data-nfd-theme="slats"] .nfd-plat,
+.nfd[data-nfd-theme="slats"] .nfd-arr,
+.nfd[data-nfd-theme="slats"] .nfd-due {
+  color: #f3efe4;
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-status.is-on-time { color: #d9e6cf; }
+.nfd[data-nfd-theme="slats"] .nfd-status.is-late { color: #f4c97a; font-style: italic; }
+.nfd[data-nfd-theme="slats"] .nfd-status.is-cancelled { color: #f29b9b; font-style: italic; }
+.nfd[data-nfd-theme="slats"] .nfd-row.is-cancelled .nfd-dest { text-decoration: line-through; opacity: 0.72; }
+.nfd[data-nfd-theme="slats"] .nfd-from .crs-tag { background: rgba(245, 236, 215, 0.16); color: #f5ecd7; }
+
+.nfd[data-nfd-theme="slats"] .nfd-next {
+  background: #0f4c35;
+  border: 2px solid rgba(245, 236, 215, 0.55);
+  border-radius: 0;
+  color: #f5ecd7;
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-next-label,
+.nfd[data-nfd-theme="slats"] .nfd-next-time,
+.nfd[data-nfd-theme="slats"] .nfd-next-dest,
+.nfd[data-nfd-theme="slats"] .nfd-next-due,
+.nfd[data-nfd-theme="slats"] .nfd-ticker {
+  color: #f5ecd7;
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-next-meta {
+  color: rgba(245, 236, 215, 0.82);
+}
+
+/* Slats "Calling at": static handwritten chalk wrapped over 2-3 compact lines with rubbed-out smudge */
+.nfd[data-nfd-theme="slats"] .nfd-ticker {
+  white-space: normal;
+  overflow: hidden;
+  padding: 0.28em 0.55em;
+  border-top: 1px dashed rgba(245, 236, 215, 0.32);
+  border-radius: 2px;
+  background:
+    radial-gradient(ellipse 55% 80% at 24% 55%, rgba(245, 240, 226, 0.11), transparent 72%),
+    radial-gradient(ellipse 45% 70% at 72% 45%, rgba(245, 240, 226, 0.08), transparent 72%),
+    rgba(20, 24, 22, 0.42);
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-ticker-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding-left: 0;
+  animation: none;
+  font-family: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Marker Felt", Georgia, cursive;
+  font-size: 0.82em;
+  line-height: 1.26;
+  letter-spacing: 0.02em;
+  color: #f6f1e4;
+  text-shadow: 0 0 2px rgba(246, 241, 228, 0.5), 1px 0 4px rgba(246, 241, 228, 0.22);
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-next.is-chalk-erase .nfd-ticker-text {
+  animation: nfd-chalk-erase 0.55s ease-in forwards;
+}
+
+@keyframes nfd-chalk-erase {
+  0%   { opacity: 1; filter: blur(0); transform: none; }
+  45%  { opacity: 0.65; filter: blur(2px); transform: translateX(6px) skewX(-6deg); }
+  100% { opacity: 0.05; filter: blur(5px); transform: translateX(-8px) skewX(6deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nfd[data-nfd-theme="slats"] .nfd-next.is-chalk-erase .nfd-ticker-text {
     animation: none;
+  }
+}
+
+/* ---- Lightboxes: 1920s–1970s Backlit frosted glass panels ---- */
+.nfd[data-nfd-theme="lightboxes"] {
+  --nfd-bg: #171a1d;
+  --nfd-band: #282d32;
+  --nfd-yellow: #fff2c2;
+  --nfd-amber: #ffe599;
+  --nfd-ink: #f5efe0;
+  --nfd-muted: #a6abb0;
+  --nfd-rule: #0f1113;
+  font-family: "Schibsted Grotesk", "Gill Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-kicker {
+  color: #fff2c2;
+  text-shadow: 0 0 10px rgba(255, 232, 153, 0.45);
+  letter-spacing: 0.16em;
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-clock-time {
+  color: #fff4cc;
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  text-shadow: 0 0 18px rgba(255, 224, 130, 0.55);
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-clock-sec {
+  color: #ffe599;
+  text-shadow: 0 0 10px rgba(255, 224, 130, 0.4);
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-board {
+  background: #121517;
+  border: 4px solid #2d3238;
+  border-radius: 0;
+  padding: 6px;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-colhead {
+  background: #1d2125;
+  color: #b7bec4;
+  border-bottom: 2px solid #0c0e10;
+  letter-spacing: 0.12em;
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 5px;
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-row[data-dep] {
+  background: linear-gradient(180deg, rgba(255, 244, 204, 0.12), rgba(255, 238, 178, 0.06));
+  border: 1px solid rgba(255, 240, 190, 0.18);
+  border-radius: 0;
+  color: #fff4cc;
+  text-shadow: 0 0 10px rgba(255, 228, 148, 0.45);
+  box-shadow: inset 0 0 18px rgba(255, 232, 153, 0.08);
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-dest,
+.nfd[data-nfd-theme="lightboxes"] .nfd-time,
+.nfd[data-nfd-theme="lightboxes"] .nfd-plat,
+.nfd[data-nfd-theme="lightboxes"] .nfd-arr {
+  color: #fff4cc;
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-due {
+  color: #ffe082;
+  text-shadow: 0 0 12px rgba(255, 215, 100, 0.65);
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-status.is-on-time { color: #d8f5d0; }
+.nfd[data-nfd-theme="lightboxes"] .nfd-status.is-late { color: #ffbe5c; }
+.nfd[data-nfd-theme="lightboxes"] .nfd-status.is-cancelled { color: #ff8080; }
+.nfd[data-nfd-theme="lightboxes"] .nfd-row.is-cancelled {
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-next {
+  background: linear-gradient(180deg, rgba(255, 244, 204, 0.24), rgba(255, 232, 153, 0.13));
+  border: 2px solid rgba(255, 236, 173, 0.48);
+  border-radius: 0;
+  box-shadow: 0 0 24px rgba(255, 224, 130, 0.18), inset 0 0 20px rgba(255, 240, 190, 0.12);
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-next-label,
+.nfd[data-nfd-theme="lightboxes"] .nfd-next-time,
+.nfd[data-nfd-theme="lightboxes"] .nfd-next-dest,
+.nfd[data-nfd-theme="lightboxes"] .nfd-next-due {
+  color: #fff8dc;
+  text-shadow: 0 0 12px rgba(255, 232, 153, 0.6);
+}
+
+/* Lightboxes "Calling at": London bus / LT canvas roller-blind window sliding vertically down */
+.nfd[data-nfd-theme="lightboxes"] .nfd-ticker {
+  white-space: normal;
+  overflow: hidden;
+  padding: 0.35em 0.75em;
+  background: #0d0f11;
+  border: 2px solid #2b2e31;
+  border-radius: 8px;
+  box-shadow: inset 0 7px 10px rgba(0, 0, 0, 0.8), inset 0 -7px 10px rgba(0, 0, 0, 0.8);
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-ticker-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding-left: 0;
+  animation: none;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.86em;
+  line-height: 1.28;
+  letter-spacing: 0.04em;
+  color: #f7f5ee;
+  text-shadow: 0 0 6px rgba(255, 248, 220, 0.32);
+}
+
+.nfd[data-nfd-theme="lightboxes"] .nfd-next.is-blind-roll .nfd-ticker-text {
+  animation: nfd-blind-roll 0.85s cubic-bezier(0.22, 0.9, 0.32, 1.04);
+}
+
+@keyframes nfd-blind-roll {
+  0%   { transform: translateY(-120%); opacity: 0.55; }
+  78%  { transform: translateY(7%); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nfd[data-nfd-theme="lightboxes"] .nfd-next.is-blind-roll .nfd-ticker-text {
+    animation: none;
+  }
+}
+
+/* ---- CRT: 1980s–Early 2000s Network SouthEast Teletext CRT monitor + yellow-on-red flip-dot clock ---- */
+.nfd[data-nfd-theme="crt"] {
+  --nfd-bg: #132248;
+  --nfd-band: #1d3eff;
+  --nfd-yellow: #f7ef40;
+  --nfd-amber: #f7ef40;
+  --nfd-ink: #ffffff;
+  --nfd-muted: #c8d2e8;
+  --nfd-rule: rgba(255, 255, 255, 0.14);
+  font-family: "Cascadia Mono", Consolas, "Liberation Mono", "Courier New", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* NSE backlit perspex fascia sign (Essex Road style): click to toggle fluorescent tube on/off */
+.nfd[data-nfd-theme="crt"] .nfd-head {
+  position: relative;
+  cursor: pointer;
+  color: #005eb8;
+  padding: 0.55em 0.95em 0.7em;
+  border-radius: 5px;
+  border: 3px solid #16181b;
+  background:
+    linear-gradient(115deg, transparent 0 12%, #d81e2a 12% 20%, transparent 20% 21.5%, #0066cc 21.5% 29.5%, transparent 29.5% 100%) bottom 0 left 0 / 100% 8px no-repeat,
+    radial-gradient(ellipse 68% 72% at 42% 62%, #fffdf2 0%, #ede7d3 46%, #c7c4b8 84%, #a6a49c 100%);
+  box-shadow:
+    inset 0 0 22px rgba(24, 24, 20, 0.34),
+    0 0 26px rgba(255, 248, 214, 0.22);
+  align-items: center;
+  transition: filter 0.18s ease, box-shadow 0.18s ease;
+}
+
+.nfd[data-nfd-theme="crt"].is-crt-unlit .nfd-head {
+  background:
+    linear-gradient(115deg, transparent 0 12%, #8a161e 12% 20%, transparent 20% 21.5%, #0c3d75 21.5% 29.5%, transparent 29.5% 100%) bottom 0 left 0 / 100% 8px no-repeat,
+    linear-gradient(180deg, #7d7e79 0%, #656762 100%);
+  box-shadow: inset 0 2px 18px rgba(0, 0, 0, 0.52);
+}
+
+.nfd[data-nfd-theme="crt"].is-crt-flicker .nfd-head {
+  animation: nfd-tube-on 0.34s linear;
+}
+
+@keyframes nfd-tube-on {
+  0%   { filter: brightness(0.45); }
+  22%  { filter: brightness(1.08); }
+  38%  { filter: brightness(0.55); }
+  58%  { filter: brightness(1.12); }
+  74%  { filter: brightness(0.85); }
+  100% { filter: brightness(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nfd[data-nfd-theme="crt"].is-crt-flicker .nfd-head { animation: none; }
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-kicker {
+  display: inline-block;
+  padding: 0.15em 0.7em 0.15em 0.55em;
+  background: #d81e2a;
+  color: #ffffff;
+  font-family: "Playfair Display", "Libre Baskerville", Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  transform: skewX(-8deg);
+}
+
+.nfd[data-nfd-theme="crt"].is-crt-unlit .nfd-kicker {
+  background: #8a161e;
+  color: #d4d4d0;
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-title {
+  color: #005eb8;
+  font-family: Arimo, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-shadow: 0 0 8px rgba(255, 252, 232, 0.55);
+}
+
+.nfd[data-nfd-theme="crt"].is-crt-unlit .nfd-title {
+  color: #102e5e;
+  text-shadow: none;
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-origins {
+  color: #1b3f7a;
+  font-family: Arimo, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-weight: 600;
+}
+
+.nfd[data-nfd-theme="crt"].is-crt-unlit .nfd-origins {
+  color: #20304d;
+}
+
+/* Hide the SVG clock in digital eras; show for Slats, Lightboxes and CRT */
+.nfd-seg-wrap {
+  display: none;
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-clock-time,
+.nfd[data-nfd-theme="slats"] .nfd-clock-sec,
+.nfd[data-nfd-theme="lightboxes"] .nfd-clock-time,
+.nfd[data-nfd-theme="lightboxes"] .nfd-clock-sec,
+.nfd[data-nfd-theme="solari"] .nfd-clock-time,
+.nfd[data-nfd-theme="solari"] .nfd-clock-sec {
+  display: none;
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-clock,
+.nfd[data-nfd-theme="lightboxes"] .nfd-clock,
+.nfd[data-nfd-theme="solari"] .nfd-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3em;
+}
+
+.nfd[data-nfd-theme="slats"] .nfd-seg-wrap,
+.nfd[data-nfd-theme="lightboxes"] .nfd-seg-wrap,
+.nfd[data-nfd-theme="solari"] .nfd-seg-wrap {
+  display: block;
+}
+
+/* Solari mechanical split-flap clock */
+.nfd-flip-clock {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 0.25em;
+  padding: 6px 10px;
+  background: #0d0f12;
+  border: 2px solid #2b3036;
+  border-radius: 6px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
+}
+
+.nfd-flip-group {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.nfd-flip-group.is-sec {
+  margin-left: 0.2em;
+}
+
+.nfd-flip-sep {
+  color: #b8bec6;
+  font-size: clamp(1.8rem, 4.5vmin, 3.2rem);
+  font-weight: 800;
+  line-height: 1.1;
+  padding-bottom: 0.08em;
+}
+
+.nfd-flip-card {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.05em;
+  padding: 0.12em 0.18em;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #21252a 0 49%, #14171a 51% 100%);
+  color: #ffffff;
+  font-size: clamp(2rem, 5.2vmin, 3.6rem);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 4px rgba(0, 0, 0, 0.7);
+}
+
+.nfd-flip-card.is-sec {
+  font-size: clamp(1.2rem, 3vmin, 2rem);
+  color: #f0c430;
+}
+
+/* Horizontal split hinge line across the middle of each flip card */
+.nfd-flip-card::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  background: rgba(0, 0, 0, 0.82);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+
+.nfd-flip-card.is-flipping {
+  animation: nfd-flip-tick 0.24s ease-in-out;
+}
+
+@keyframes nfd-flip-tick {
+  0%   { transform: perspective(220px) rotateX(0deg); }
+  45%  { transform: perspective(220px) rotateX(-72deg); filter: brightness(0.65); }
+  100% { transform: perspective(220px) rotateX(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nfd-flip-card.is-flipping { animation: none; }
+}
+
+.nfd-dial-svg {
+  display: block;
+  width: clamp(82px, 11vmin, 132px);
+  height: clamp(82px, 11vmin, 132px);
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.55));
+}
+
+/* Iconic NSE 7-segment LCD/vane clock in red metal housing with grey/red/blue stripe */
+.nfd[data-nfd-theme="crt"] .nfd-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 6px 8px 12px;
+  border-radius: 5px;
+  background:
+    linear-gradient(115deg, #c6c8c6 0 18%, #e8e6df 18% 19.5%, #e4002b 19.5% 27%, #e8e6df 27% 28.5%, #005eb8 28.5% 36%, #e8e6df 36% 37.5%, #c6c8c6 37.5% 100%) bottom 4px left 8px / calc(100% - 16px) 5px no-repeat,
+    linear-gradient(180deg, #e03224 0%, #c82218 100%);
+  border: 2px solid #961610;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-clock-time,
+.nfd[data-nfd-theme="crt"] .nfd-clock-sec,
+.nfd[data-nfd-theme="crt"] .nfd-date {
+  display: none;
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-seg-wrap {
+  display: block;
+  background: #141618;
+  border: 2px solid #2b2e31;
+  border-radius: 3px;
+  padding: 4px 8px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-seg-svg {
+  display: block;
+  width: clamp(190px, 24vw, 310px);
+  height: auto;
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-seg {
+  fill: #24272b;
+}
+
+.nfd[data-nfd-theme="crt"] .is-hm .nfd-seg.is-on {
+  fill: #d8f224;
+  filter: drop-shadow(0 0 2px rgba(216, 242, 36, 0.45));
+}
+
+.nfd[data-nfd-theme="crt"] .is-sec .nfd-seg.is-on {
+  fill: #f03824;
+  filter: drop-shadow(0 0 2px rgba(240, 56, 36, 0.45));
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-seg-dot {
+  fill: #d8f224;
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-seg-dot.is-dim {
+  fill: #32363a;
+}
+
+/* Pitch-black Teletext CRT glass inside a recessed dark bezel with subtle scanlines */
+.nfd[data-nfd-theme="crt"] .nfd-board {
+  position: relative;
+  background: #000000;
+  border: 6px solid #0b1329;
+  border-radius: 14px;
+  box-shadow: inset 0 0 34px rgba(29, 62, 255, 0.14), 0 0 0 2px rgba(255, 255, 255, 0.12);
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.045) 0px,
+    rgba(255, 255, 255, 0.045) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* Bright Teletext royal-blue header bar */
+.nfd[data-nfd-theme="crt"] .nfd-colhead {
+  background: #1d3eff;
+  color: #ffffff;
+  border-bottom: none;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-row[data-dep] {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  text-shadow: 0 0 4px rgba(255, 255, 255, 0.25);
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-dest {
+  color: #f7ef40;
+  text-shadow: 0 0 6px rgba(247, 239, 64, 0.35);
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-time,
+.nfd[data-nfd-theme="crt"] .nfd-plat {
+  color: #ffffff;
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-arr {
+  color: #52ee6a;
+  text-shadow: 0 0 5px rgba(82, 238, 106, 0.3);
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-arr small {
+  color: #9bf5a8;
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-due {
+  color: #f7ef40;
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-status.is-on-time { color: #52ee6a; }
+.nfd[data-nfd-theme="crt"] .nfd-status.is-late { color: #f7ef40; font-weight: 700; }
+.nfd[data-nfd-theme="crt"] .nfd-status.is-cancelled { color: #ff4d4d; font-weight: 700; }
+.nfd[data-nfd-theme="crt"] .nfd-row.is-cancelled .nfd-dest { text-decoration: line-through; opacity: 0.72; }
+.nfd[data-nfd-theme="crt"] .nfd-from .crs-tag { background: #1d3eff; color: #ffffff; }
+
+/* Next to go: Teletext blue top banner + yellow destination + crisp white/green calling points on pure black */
+.nfd[data-nfd-theme="crt"] .nfd-next {
+  background: #000000;
+  border: 4px solid #0b1329;
+  border-left: 4px solid #0b1329;
+  border-radius: 10px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-next-main {
+  background: #1d3eff;
+  padding: 0.45em 0.85em;
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-next-label { color: #ffffff; }
+.nfd[data-nfd-theme="crt"] .nfd-next-time { color: #ffffff; }
+.nfd[data-nfd-theme="crt"] .nfd-next-dest {
+  color: #f7ef40;
+  text-shadow: 0 0 6px rgba(247, 239, 64, 0.4);
+}
+.nfd[data-nfd-theme="crt"] .nfd-next-meta { color: #e2e8ff; }
+.nfd[data-nfd-theme="crt"] .nfd-next-due { color: #f7ef40; }
+
+.nfd[data-nfd-theme="crt"] .nfd-ticker {
+  background: #000000;
+  color: #52ee6a;
+  padding: 0.45em 0.85em;
+  text-shadow: 0 0 5px rgba(82, 238, 106, 0.35);
+}
+
+/* Teletext blue footer bar */
+.nfd[data-nfd-theme="crt"] .nfd-foot {
+  background: #1d3eff;
+  color: #ffffff;
+  padding: 0.35em 0.85em;
+  border-radius: 4px;
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-dot.is-on { background: #f7ef40; }
+
+/* ==================== Toggleable Era Visual Effects (.nfd.is-fx) ==================== */
+
+/* CRT: vintage curved phosphor tube, chromatic RGB bloom, glass glare & rolling scanline */
+.nfd.is-crt.is-fx .nfd-board {
+  box-shadow:
+    inset 0 0 60px rgba(0, 0, 0, 0.85),
+    inset 0 0 22px rgba(29, 62, 255, 0.25),
+    0 0 24px rgba(29, 62, 255, 0.22);
+}
+
+.nfd.is-crt.is-fx .nfd-board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    linear-gradient(128deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 26%, transparent 48%),
+    radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+.nfd.is-crt.is-fx .nfd-board::after {
+  background:
+    linear-gradient(to bottom, transparent 0%, rgba(120, 180, 255, 0.06) 50%, transparent 100%) 0 -100% / 100% 24% no-repeat,
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.34) 0px,
+      rgba(0, 0, 0, 0.34) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  animation: nfd-crt-scan 7s linear infinite;
+}
+
+.nfd.is-crt.is-fx .nfd-dest,
+.nfd.is-crt.is-fx .nfd-next-dest {
+  text-shadow: -1px 0 2px rgba(255, 60, 60, 0.42), 1px 0 2px rgba(60, 220, 255, 0.42), 0 0 10px rgba(247, 239, 64, 0.55);
+}
+
+.nfd.is-crt.is-fx .nfd-arr,
+.nfd.is-crt.is-fx .nfd-status.is-on-time,
+.nfd.is-crt.is-fx .nfd-ticker {
+  text-shadow: -1px 0 2px rgba(60, 255, 160, 0.35), 0 0 9px rgba(82, 238, 106, 0.55);
+}
+
+@keyframes nfd-crt-scan {
+  0%   { background-position: 0 -30%, 0 0; }
+  100% { background-position: 0 130%, 0 0; }
+}
+
+/* Lightboxes: glossy smoked-glass reflection, warm fading tungsten bulbs & dimmer later stops */
+.nfd.is-lightboxes.is-fx .nfd-board {
+  position: relative;
+}
+
+.nfd.is-lightboxes.is-fx .nfd-board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    122deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(255, 255, 255, 0.03) 22%,
+    transparent 38%,
+    transparent 74%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+}
+
+.nfd.is-lightboxes.is-fx .nfd-row[data-dep] {
+  animation: nfd-bulb-warm 5.5s ease-in-out infinite alternate;
+}
+
+.nfd.is-lightboxes.is-fx .nfd-row[data-dep]:nth-child(n+4) {
+  opacity: 0.72;
+  box-shadow: inset 0 0 10px rgba(255, 232, 153, 0.04);
+}
+
+.nfd.is-lightboxes.is-fx .nfd-row[data-dep]:nth-child(n+7) {
+  opacity: 0.48;
+  text-shadow: 0 0 4px rgba(255, 228, 148, 0.22);
+}
+
+.nfd.is-lightboxes.is-fx .nfd-next {
+  box-shadow: 0 0 32px rgba(255, 224, 130, 0.28), inset 0 0 26px rgba(255, 240, 190, 0.18);
+  animation: nfd-bulb-warm 4.2s ease-in-out infinite alternate;
+}
+
+@keyframes nfd-bulb-warm {
+  0%   { filter: brightness(0.93); }
+  50%  { filter: brightness(1.04); }
+  100% { filter: brightness(0.97); }
+}
+
+/* Dot-Matrix: heavy orange-amber LED halation bleed + acrylic cover reflection */
+.nfd.is-dotmatrix.is-fx .nfd-row[data-dep],
+.nfd.is-dotmatrix.is-fx .nfd-next-time,
+.nfd.is-dotmatrix.is-fx .nfd-next-dest,
+.nfd.is-dotmatrix.is-fx .nfd-next-due,
+.nfd.is-dotmatrix.is-fx .nfd-title {
+  text-shadow:
+    0 0 4px rgba(255, 190, 40, 0.9),
+    0 0 12px rgba(255, 136, 0, 0.7),
+    0 0 22px rgba(255, 92, 0, 0.42);
+}
+
+.nfd.is-dotmatrix.is-fx .nfd-board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(112deg, rgba(255, 210, 150, 0.07) 0%, transparent 32%, transparent 82%, rgba(255, 176, 0, 0.04) 100%);
+}
+
+/* Solari: overhead concourse spotlight falloff & deeper mechanical cabinet shadows */
+.nfd.is-solari.is-fx .nfd-board {
+  box-shadow: inset 0 14px 28px rgba(0, 0, 0, 0.65), 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+.nfd.is-solari.is-fx .nfd-row[data-dep] {
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.04), inset 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* Slats: chalk dust smears & warm heritage station lamp edge vignette */
+.nfd.is-slats.is-fx .nfd-board {
+  background:
+    radial-gradient(ellipse 42% 28% at 22% 35%, rgba(245, 240, 228, 0.08), transparent 70%),
+    radial-gradient(ellipse 35% 30% at 74% 64%, rgba(245, 240, 228, 0.07), transparent 70%),
+    radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, 0.42) 100%),
+    #222629;
+}
+
+/* Modern: subtle anti-glare glass sheen & crisp platform badge luminance */
+.nfd.is-modern.is-fx .nfd-board {
+  position: relative;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+}
+
+.nfd.is-modern.is-fx .nfd-plat {
+  box-shadow: 0 0 10px rgba(255, 213, 0, 0.32);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nfd.is-crt.is-fx .nfd-board::after,
+  .nfd.is-lightboxes.is-fx .nfd-row[data-dep],
+  .nfd.is-lightboxes.is-fx .nfd-next {
+    animation: none;
+  }
+}
+
+/* ---- Main page: Live dashboard sits left of Refresh; Choose time stays on one row ---- */
+.planner-refresh-wrap {
+  gap: 8px;
+}
+
+@media (min-width: 900px) {
+  .planner-shared-controls {
+    flex-wrap: nowrap;
   }
 }
