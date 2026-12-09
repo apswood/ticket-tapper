@@ -52,6 +52,7 @@ function priceTicketWithRailcard(
     areaOk,
     networkRcEligible,
     y1625RcEligible,
+    railcards,
   }
 ) {
   const adult = round2(adultPrice);
@@ -63,6 +64,16 @@ function priceTicketWithRailcard(
       railcardApplied: false,
       clamped: false,
       reason: 'Standard Adult fare (no Railcard)',
+    };
+  }
+
+  // Per-ticket validity from the fares feed, where the miner knew it (TICK-P09-08)
+  if (Array.isArray(railcards) && !railcards.includes(railcard)) {
+    return {
+      effectivePrice: adult,
+      railcardApplied: false,
+      clamped: false,
+      reason: `${railcard} not valid on this ticket (rail data)`,
     };
   }
 
@@ -166,6 +177,7 @@ export function priceSplitWithRailcard(split, res, opts = {}) {
       areaOk,
       networkRcEligible: leg.networkRcEligible,
       y1625RcEligible: leg.y1625RcEligible,
+      railcards: leg.railcards,
     });
     if (!priced) return null;
 
@@ -211,6 +223,7 @@ export function priceSplitWithRailcard(split, res, opts = {}) {
       areaOk: throughAreaOk,
       networkRcEligible: split.throughNetworkRcEligible,
       y1625RcEligible: split.throughY1625RcEligible,
+      railcards: split.throughRailcards,
     });
     if (pricedThrough) {
       prices.push({

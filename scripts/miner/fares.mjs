@@ -55,6 +55,31 @@ for (const [table, travelcard] of [[WALK_UP, false], [TRAVELCARDS, true]]) {
   }
 }
 
+/**
+ * Railcard discounts (TICK-P09-08). RLC gives each railcard's adult status code; DIS gives, for a status and a ticket's
+ * discount category, the percentage off or 'X' for not valid. Returns code -> Map(category -> percentage | null).
+ */
+export function parseRailcardDiscounts(rlcLines, disLines, valid, codes) {
+  const statusOf = new Map();
+  for (const l of rlcLines) {
+    const code = l.slice(0, 3);
+    if (!codes.includes(code) || !valid(l.slice(3, 11), l.slice(11, 19))) continue;
+    const m = /([YN]Z[A-Z]{2})(\d{3})[\dX]{3}X{3}$/.exec(l.trimEnd());
+    if (m) statusOf.set(code, m[2]);
+  }
+  const byStatus = new Map();
+  for (const l of disLines) {
+    if (l[0] !== 'D') continue;
+    const status = l.slice(1, 4);
+    if (!valid(l.slice(4, 12), '01011900')) continue;
+    if (!byStatus.has(status)) byStatus.set(status, new Map());
+    byStatus.get(status).set(l.slice(12, 14), l[14] === 'X' ? null : Number(l.slice(15, 18)) / 10);
+  }
+  const out = new Map();
+  for (const [code, status] of statusOf) if (byStatus.has(status)) out.set(code, byStatus.get(status));
+  return out;
+}
+
 const isoDate = (ddmmyyyy) => ddmmyyyy.slice(4, 8) + ddmmyyyy.slice(2, 4) + ddmmyyyy.slice(0, 2);
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -149,6 +174,8 @@ function parseTicketTypes(ttyLines, tvlLines, valid) {
       type,
       travelcard: product.travelcard,
       validity: l.slice(75, 77),
+      // Railcard discounts are looked up by this category in the DIS file (TICK-P09-08)
+      discountCategory: l.slice(111, 113),
       dayOnly: type === 'S' ? v.outDays <= 1 && !v.outMonths : v.returnDays <= 1 && !v.returnMonths,
       boj: { out: v.boj.out, ret: type === 'R' && v.boj.ret },
     });
@@ -160,7 +187,7 @@ function parseTicketTypes(ttyLines, tvlLines, valid) {
  * Loads the adult standard-class walk-up fares between the given stations, as valid on `date` (YYYY-MM-DD).
  * Zone NLCs (Travelcards and U-zones) are always loaded; any other NLC to be queried by number goes in `extraNlcs`.
  */
-export async function loadFares({ dir, date, crsCodes, extraNlcs = [] }) {
+export async function loadFares({ dir, date, crsCodes, extraNlcs = [], railcards = [] }) {
   const on = date.replaceAll('-', '');
   if (!/^\d{8}$/.test(on)) throw new Error(`Bad date ${date}`);
   const valid = (end, start) => isoDate(start) <= on && on <= isoDate(end);
@@ -172,6 +199,9 @@ export async function loadFares({ dir, date, crsCodes, extraNlcs = [] }) {
   for (const l of await readLines(file('FSC'))) {
     if (valid(l.slice(9, 17), l.slice(17, 25))) addTo(clustersOf, l.slice(5, 9), l.slice(1, 5));
   }
+  const discounts = railcards.length
+    ? parseRailcardDiscounts(await readLines(file('RLC', true)), await readLines(file('DIS', true)), valid, railcards)
+    : new Map();
   const tocs = new Map();
   for (const l of await readLines(file('TOC', true))) {
     if (l[0] === 'F') tocs.set(l.slice(1, 4), { atoc: l.slice(4, 6).trim(), name: l.slice(6).trim() });
@@ -236,9 +266,16 @@ export async function loadFares({ dir, date, crsCodes, extraNlcs = [] }) {
   flows.clear();
 
   const overrides = new Map(); // 'ooooDDDD' -> Map('route|ticket' -> record)
+  const railcardOverrides = new Map(); // 'ooooDDDD|route|ticket|railcard' -> pence (Infinity: not sold with that railcard)
   for (const type of ['NDF', 'NFO']) {
     for (const l of await readLines(file(type, true))) {
       const ticket = l.slice(17, 20);
+      if (l[0] === 'R' && railcards.includes(l.slice(14, 17)) && ticketTypes.has(ticket) && valid(l.slice(21, 29), l.slice(29, 37))) {
+        const pence = Number(l.slice(46, 54));
+        railcardOverrides.set(`${l.slice(1, 9)}|${l.slice(9, 14)}|${ticket}|${l.slice(14, 17)}`,
+          l[45] === 'Y' || !(pence > 0 && pence < PLACEHOLDER_PENCE) ? Infinity : pence);
+        continue;
+      }
       if (l[0] !== 'R' || l.slice(14, 17).trim() || !ticketTypes.has(ticket)) continue;
       if (!pricedUnder.has(l.slice(1, 5)) || !pricedUnder.has(l.slice(5, 9))) continue;
       // Composite N records repeat the flow file and can be ignored.
@@ -321,6 +358,19 @@ export async function loadFares({ dir, date, crsCodes, extraNlcs = [] }) {
 
   return {
     ticketTypes,
+    /** Railcard codes whose discounts were loaded (from `railcards`). */
+    railcards: [...discounts.keys()],
+    /**
+     * Whether a fare can be bought with a railcard: { pct } off, { pence } for an explicit railcard fare, null when the
+     * railcard is not valid on it, undefined when that railcard was not loaded.
+     */
+    railcardDiscount(fare, code) {
+      if (!discounts.has(code)) return undefined;
+      const explicit = railcardOverrides.get(`${fare.oNlc}${fare.dNlc}|${fare.route}|${fare.ticket}|${code}`);
+      if (explicit !== undefined) return explicit === Infinity ? null : { pence: explicit };
+      const pct = discounts.get(code).get(ticketTypes.get(fare.ticket)?.discountCategory);
+      return pct == null ? null : { pct };
+    },
     tocs,
     stats: { fareRecords, unknownCrs: unknown.sort() },
     nlcOf: (crs) => nlcByCrs.get(crs) ?? null,

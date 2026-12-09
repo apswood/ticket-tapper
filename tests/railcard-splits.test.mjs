@@ -220,7 +220,7 @@ test('16-25 and 26-30 Railcard £12 weekday peak minimum on two-ticket split and
   assert.ok(split);
   assert.equal(priceSplitWithRailcard(split, jun1625Res), null);
 
-  // July (month 7): 16-25 is exempt from £12 min -> £18.55 + £7.30 = £25.85 vs £28.50 through -> saves £2.65
+  // July (month 7): 16-25 is exempt from £12 min -> £18.55 + £7.30 = £25.85 vs £27.95 (16-25 on the £42.00 Lumo Anytime Return) -> saves £2.10
   const jul1625Res = evaluateJourney({ ...baseInput, railcard: '16-25 Railcard' }, { month: 7 });
   const jul1625Split = priceSplitWithRailcard(split, jul1625Res);
   assert.ok(jul1625Split);
@@ -229,7 +229,7 @@ test('16-25 and 26-30 Railcard £12 weekday peak minimum on two-ticket split and
   assert.equal(jul1625Split.legs[1].effectivePrice, 7.3);
   assert.equal(jul1625Split.legs[1].railcardApplied, true);
   assert.equal(jul1625Split.total, 25.85);
-  assert.equal(jul1625Split.saving, 2.65);
+  assert.equal(jul1625Split.saving, 2.1);
 
   // 26-30 in July (month 7): NOT exempt from £12 min -> £18.55 + £11.00 = £29.55 vs £28.50 through -> null
   const jul2630Res = evaluateJourney({ ...baseInput, railcard: '26-30 Railcard' }, { month: 7 });
@@ -474,4 +474,34 @@ test('buildRailcardSplitHtml escapes all strings, respects strict CSP, avoids em
   // Source hygiene check on public/js/railcard-splits.js itself
   const src = fs.readFileSync(new URL('../public/js/railcard-splits.js', import.meta.url), 'utf8');
   assert.ok(!src.includes('\u2014'), 'No em-dash characters allowed in railcard-splits.js');
+});
+
+test('Per-ticket Railcard validity from the fares feed: a leg the Railcard is not valid on stays at the adult fare (TICK-P09-08)', () => {
+  const res = makeRes({ railcard: 'Network Railcard', travelWindow: 'Weekday Off-Peak', month: 6 });
+  const split = makeSplit({
+    through: 80.0,
+    throughRailcards: ['Network Railcard', '16-25 Railcard'],
+    legs: [
+      { to: 'Beta', price: 30.0, ticket: 'Off-Peak Day Return (CDR)', restriction: 'B1', routeName: 'Any Permitted', railcards: ['16-25 Railcard'] },
+      { to: 'Gamma', price: 20.0, ticket: 'Off-Peak Day Return (CDR)', restriction: 'B1', routeName: 'Any Permitted', railcards: ['Network Railcard'] },
+    ],
+    price: 50.0,
+  });
+  const found = priceSplitWithRailcard(split, res);
+  assert.ok(found);
+  assert.equal(found.legs[0].railcardApplied, false);
+  assert.equal(found.legs[0].effectivePrice, 30.0);
+  assert.match(found.legs[0].reason, /not valid on this ticket/);
+  assert.equal(found.legs[1].railcardApplied, true);
+  assert.equal(found.legs[1].effectivePrice, 13.3);
+  assert.equal(found.throughPrice, 53.25);
+});
+
+test('parseRailcardDiscounts reads RLC adult status codes and DIS percentages', async () => {
+  const { parseRailcardDiscounts } = await import('../scripts/miner/fares.mjs');
+  const rlc = ['NEW311229992010202620102026ANETWORK RAILCARD    0001200        YZMU048049XXX'];
+  const dis = ['D04831122999010334', 'D0483112299905X000'];
+  const d = parseRailcardDiscounts(rlc, dis, () => true, ['NEW']);
+  assert.equal(d.get('NEW').get('01'), 33.4);
+  assert.equal(d.get('NEW').get('05'), null);
 });
