@@ -25,7 +25,7 @@ const fare = (pence, over = {}) => ({
 });
 
 // Far - Out - Mid - London, with fares set per test
-function run(fares, { trains, boj = {}, unsure = [], payg = () => null, ticketValid, stations, windows, weekend } = {}) {
+function run(fares, { trains, boj = {}, unsure = [], payg = () => null, ticketValid, stations, windows, weekend, mustPass } = {}) {
   const ok = { ok: true };
   return mineAnomalies({
     book: { fares: (a, b) => fares[`${a}-${b}`] || [] },
@@ -33,6 +33,7 @@ function run(fares, { trains, boj = {}, unsure = [], payg = () => null, ticketVa
       ticketValid: ticketValid || (({ restriction }) => (unsure.includes(restriction) ? { ok: false, unsure: true } : ok)),
       routeValid: ({ route, train: t }) => (route === 'ONLYA' ? { ok: t.toc === 'AA' } : route === 'ONLYB' ? { ok: t.toc === 'BB' } : ok),
       routeInfo: (c) => ({ code: c, name: c, tocsOnly: c === 'ONLYA' ? ['AA'] : c === 'ONLYB' ? ['BB'] : null }),
+      ...(mustPass ? { mustPass } : {}),
     },
     trains: trains || [train('1', 'AA', [['FAR', 605], ['OUT', 620], ['MID', 640], ['LON', 660]])],
     stations:
@@ -70,6 +71,39 @@ test('Miner: splits need the train to call at the split station', () => {
   assert.match(row.rules[0], /must call at MID/);
   const fast = [train('2', 'AA', [['OUT', 620], ['LON', 650]])];
   assert.equal(run(fares, { trains: fast }).splits.length, 0);
+});
+
+test('Miner (TICK-P09-06): a split part can use a ticket to a station past the split, with break of journey', () => {
+  // No Out-Mid fare at all, but Out to Branch (one stop past Mid on another line, always via Mid) is cheap
+  const main = train('1', 'AA', [['OUT', 620], ['MID', 640], ['LON', 660]]);
+  const branch = train('2', 'BB', [['MID', 700], ['BR1', 710]]);
+  const fares = { 'OUT-LON': [fare(2000)], 'OUT-BR1': [fare(500)], 'MID-LON': [fare(700)] };
+  const via = (a, b, x) => a === 'OUT' && b === 'BR1' && x === 'MID';
+  const [row] = run(fares, { trains: [main, branch], mustPass: via }).splits;
+  assert.equal(row.best.price, 12);
+  assert.deepEqual(row.best.legs[0].printed, { from: 'OUT', to: 'BR1' });
+  assert.match(row.best.legs[0].ticket, /ticket OUT to BR1/);
+  assert.ok(row.rules.some((r) => /Break of journey is allowed/.test(r)));
+  // Not without break of journey, and not when the ticket need not go via the split station
+  const noBoj = { ...fares, 'OUT-BR1': [fare(500, { boj: { out: false, ret: false } })] };
+  assert.equal(run(noBoj, { trains: [main, branch], mustPass: via }).splits.length, 0);
+  assert.equal(run(fares, { trains: [main, branch], mustPass: () => false }).splits.length, 0);
+});
+
+test('Miner (TICK-P09-06): the fewest tickets within 50p of the cheapest is offered too', () => {
+  const t = train('1', 'AA', [['OUT', 620], ['MID', 630], ['BBB', 640], ['LON', 660]]);
+  const fares = {
+    'OUT-LON': [fare(3000)], 'OUT-MID': [fare(500)], 'MID-BBB': [fare(500)], 'BBB-LON': [fare(500)], 'OUT-BBB': [fare(1030)],
+  };
+  const [row] = run(fares, { trains: [t] }).splits.filter((r) => r.from === 'Out' && r.to === 'London');
+  assert.equal(row.best.price, 15);
+  assert.equal(row.best.legs.length, 3);
+  assert.equal(row.simpler.price, 15.3);
+  assert.equal(row.simpler.legs.length, 2);
+  assert.ok(row.rules.some((r) => r === 'Or 2 tickets for £15.30, within 50p of the cheapest.'));
+  // 60p dearer is not offered
+  const far = { ...fares, 'OUT-BBB': [fare(1060)] };
+  assert.equal(run(far, { trains: [t] }).splits.find((r) => r.from === 'Out' && r.to === 'London').simpler, undefined);
 });
 
 test('Miner: a return split needs both trains to call there', () => {

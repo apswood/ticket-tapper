@@ -109,7 +109,7 @@ export function createFareMemo() {
  * Prices tickets for a passenger riding `out` from i to j (and `ret` back). `a`/`b` are the stations printed on the ticket,
  * which differ from the boarding/alighting stations for short-starts; the ticket must then be valid over both stretches.
  */
-export function createPricer({ book, validity, out, ret, memo = null }) {
+export function createPricer({ book, validity, out, ret, memo = null, extend = null }) {
   const cache = new Map();
   const singleCache = new Map();
   const retOnlyCache = new Map();
@@ -214,17 +214,56 @@ export function createPricer({ book, validity, out, ret, memo = null }) {
     return two;
   }
 
+  /**
+   * TICK-P09-06: the cheapest ticket for riding `train` from p to q, including tickets printed from a station further
+   * back, or to one further on (on this train, or a stop or two beyond q on another line, where the ticket must still go
+   * via q). Those need break of journey (`extend.boj`) and must be valid on the stretch ridden as well as the one printed.
+   */
+  function edgeOn(train, p, q) {
+    const base = cheapestOn(train, p, q);
+    if (!extend) return base;
+    let best = base;
+    const take = (f, from, to) => {
+      if (!best || f.pence < best.pence) best = { pence: f.pence, fares: [f], printed: { from, to } };
+    };
+    const calls = train.calls;
+    const a = calls[p].crs;
+    const b = calls[q].crs;
+    const singles = (o, d) => faresFor(o, d).filter((f) => f.type === 'S' && extend.boj(f));
+    for (let x = Math.max(0, p - 3); x < p; x++) {
+      for (const f of singles(calls[x].crs, b)) {
+        if (best && f.pence >= best.pence) break;
+        if (okOn(f, 'O', train, x, q) && okOn(f, 'O', train, p, q)) take(f, calls[x].crs, b);
+      }
+    }
+    for (let y = q + 1; y <= Math.min(calls.length - 1, q + 3); y++) {
+      for (const f of singles(a, calls[y].crs)) {
+        if (best && f.pence >= best.pence) break;
+        if (okOn(f, 'O', train, p, y) && okOn(f, 'O', train, p, q)) take(f, a, calls[y].crs);
+      }
+    }
+    for (const far of extend.beyond(b)) {
+      if (far === a || calls.some((c) => c.crs === far) || !extend.via(a, far, b)) continue;
+      for (const f of singles(a, far)) {
+        if (best && f.pence >= best.pence) break;
+        if (okOn(f, 'O', train, p, q)) take(f, a, far);
+      }
+    }
+    return best;
+  }
+
   function chainsFor(train) {
-    if (!memo) return trainSingleChains(train, (a, b) => cheapestOn(train, a, b));
-    let c = memo.chains.get(train);
+    if (!memo) return trainSingleChains(train, (a, b) => edgeOn(train, a, b));
+    const store = extend ? (memo.extChains ||= new WeakMap()) : memo.chains;
+    let c = store.get(train);
     if (!c) {
-      c = trainSingleChains(train, (a, b) => cheapestOn(train, a, b));
-      memo.chains.set(train, c);
+      c = trainSingleChains(train, (a, b) => edgeOn(train, a, b));
+      store.set(train, c);
     }
     return c;
   }
 
-  return { cheapest, cheapestOn, cheapestReturnOnly, chainsFor, okOn };
+  return { cheapest, cheapestOn, cheapestReturnOnly, chainsFor, okOn, edgeOn };
 }
 
 function trainSingleChains(train, priceEdge) {
@@ -301,6 +340,16 @@ function buildChainLegs(chains, u, v, k, train, sharedReturn = false) {
   return res;
 }
 
+// TICK-P09-06: nobody should carry four tickets to save 10p, so the fewest tickets within 50p of the cheapest wins
+const SIMPLER_WITHIN = 50; // pence
+function pickSimplest(cands) {
+  if (!cands.length) return null;
+  const min = Math.min(...cands.map((c) => c.pence));
+  return cands
+    .filter((c) => c.pence <= min + SIMPLER_WITHIN)
+    .reduce((a, b) => (b.tickets < a.tickets || (b.tickets === a.tickets && (b.pence < a.pence || (b.pence === a.pence && b.legSum < a.legSum))) ? b : a));
+}
+
 const betterCand = (a, b) =>
   !b || a.pence < b.pence || (a.pence === b.pence && (a.tickets < b.tickets || (a.tickets === b.tickets && a.legSum < b.legSum)));
 
@@ -319,24 +368,19 @@ export function bestSplit(pricer, out, ret, i, j, journeyType) {
   if (journeyType === SINGLE || !ret) {
     if (!hasOutSplit) return null;
     const chains = getChains(out);
-    let bestPence = chains.INF;
-    let bestK = -1;
-    for (let k = 2; k <= MAX_LEGS; k++) {
-      const c = chains.cost[i][j][k];
-      if (c < bestPence) {
-        bestPence = c;
-        bestK = k;
-      }
-    }
-    if (bestK < 0) return null;
-    const legs = buildChainLegs(chains, i, j, bestK, out);
-    return {
-      pence: bestPence,
-      legs,
-      symmetric: true,
-      outSplits: legs.slice(0, -1).map((l) => l.toCrs),
-      retSplits: [],
+    const cands = Array.from({ length: MAX_LEGS - 1 }, (_, n) => ({ k: n + 2, pence: chains.cost[i][j][n + 2], tickets: n + 2, legSum: n + 2 }))
+      .filter((c) => c.pence < chains.INF);
+    const pick = cands.reduce((a, c) => (betterCand(c, a) ? c : a), null);
+    if (!pick) return null;
+    const build = (c) => {
+      const legs = buildChainLegs(chains, i, j, c.k, out);
+      return { pence: c.pence, legs, symmetric: true, outSplits: legs.slice(0, -1).map((l) => l.toCrs), retSplits: [] };
     };
+    const res = build(pick);
+    // TICK-P09-06: also the fewest tickets within 50p of the cheapest, offered alongside it
+    const simple = pickSimplest(cands);
+    if (simple && simple.k < pick.k) res.simpler = build(simple);
+    return res;
   }
 
   const bi = callIdx(ret, out.calls[j].crs);
@@ -386,6 +430,7 @@ export function bestSplit(pricer, out, ret, i, j, journeyType) {
   }
 
   let best = null;
+  const finals = [];
   if (!hasBridges) {
     for (let kO = 1; kO <= MAX_LEGS; kO++) {
       const pO = outChains.cost[i][j][kO];
@@ -404,7 +449,7 @@ export function bestSplit(pricer, out, ret, i, j, journeyType) {
           closeOgK: kO,
           closeRgK: kR,
         };
-        if (betterCand(cand, best)) best = cand;
+        finals.push(cand);
       }
     }
   } else {
@@ -514,15 +559,23 @@ export function bestSplit(pricer, out, ret, i, j, journeyType) {
               closeOgK: kO,
               closeRgK: kR,
             };
-            if (betterCand(cand, best)) best = cand;
+            finals.push(cand);
           }
         }
       }
     }
   }
 
+  best = finals.reduce((a, c) => (betterCand(c, a) ? c : a), null);
   if (!best) return null;
-  // Reconstruct segments once for the winning candidate
+  const cheapest = buildSplit(best);
+  // TICK-P09-06: also the fewest tickets within 50p of the cheapest, offered alongside it
+  const simple = pickSimplest(finals);
+  if (simple && simple.tickets < best.tickets) cheapest.simpler = buildSplit(simple);
+  return cheapest;
+
+  function buildSplit(best) {
+  // Reconstruct segments for one candidate
   const bridgeNodes = [];
   for (let cur = best.parent; cur?.ticket; cur = cur.parent) bridgeNodes.push(cur);
   bridgeNodes.reverse();
@@ -584,6 +637,7 @@ export function bestSplit(pricer, out, ret, i, j, journeyType) {
     outSplits: outSegs.slice(0, -1).map((l) => l.toCrs),
     retSplits: retSegs.slice(0, -1).map((l) => l.toCrs),
   };
+  }
 }
 
 /**
@@ -715,10 +769,29 @@ export function mineAnomalies(ctx) {
       routeName: [...new Set(c.fares.map((f) => routeText(ds.validity.routeInfo(f.route).name)))].join(' / '),
       routeCode: [...new Set(c.fares.map((f) => f.route))].join(' / '),
     });
+    // Stations a stop or two beyond each station, on any train (TICK-P09-06: tickets to a station past the split)
+    const beyondMap = new Map();
+    for (const t of ds.trains) {
+      for (let k = 0; k < t.calls.length; k++) {
+        const set = beyondMap.get(t.calls[k].crs) || beyondMap.set(t.calls[k].crs, new Set()).get(t.calls[k].crs);
+        for (let m = k + 1; m <= Math.min(t.calls.length - 1, k + 2); m++) if (t.calls[m].setDown) set.add(t.calls[m].crs);
+      }
+    }
+    const extend = ctx.extendedTickets === false || !ds.validity.mustPass
+      ? null
+      : {
+          boj: (f) => bojOk([f]),
+          beyond: (crs) => beyondMap.get(crs) || [],
+          via: (a, b, x) => ds.validity.mustPass(a, b, x),
+        };
     const splitLegsFrom = (startCrs, rawLegs) => {
       let prevTo = startCrs;
       return rawLegs.map((l) => {
         const leg = railLeg(nameOf(l.fromCrs), nameOf(l.toCrs), l);
+        if (l.printed) {
+          leg.printed = { from: nameOf(l.printed.from), to: nameOf(l.printed.to) };
+          leg.ticket = `${leg.ticket} (ticket ${leg.printed.from} to ${leg.printed.to})`;
+        }
         if (prevTo !== l.fromCrs) leg.ticket = `${leg.ticket} (from ${nameOf(l.fromCrs)})`;
         prevTo = l.toCrs;
         return leg;
@@ -757,7 +830,7 @@ export function mineAnomalies(ctx) {
           ...matchedRets.map((ret) => ({ journeyType: RETURN, back: ret })),
         ];
         for (const { journeyType, back } of runsToCheck) {
-          const pricer = createPricer({ book: ds.book, validity: ds.validity, out, ret: back, memo });
+          const pricer = createPricer({ book: ds.book, validity: ds.validity, out, ret: back, memo, extend });
           for (let i = 0; i < out.calls.length; i++) {
             const o = app.get(out.calls[i].crs);
             if (!o || !out.calls[i].pickUp || out.calls[i].dep == null || out.calls[i].dep > win.outBy) continue;
@@ -894,9 +967,23 @@ export function mineAnomalies(ctx) {
                 const row = base(
                   d.name, direct.pence, ticketText(direct.fares),
                   splitLegsFrom(o.crs, split.legs),
-                  [callRule, 'Carry every ticket and check each one is valid on your train.'],
+                  [
+                    callRule,
+                    ...(split.legs.some((l) => l.printed)
+                      ? ['Some tickets are printed from a station further back or to one further on. Break of journey is allowed on them, so starting late or getting off early is fine.']
+                      : []),
+                    'Carry every ticket and check each one is valid on your train.',
+                    ...(split.legs.some((l) => l.fares.some((f) => f.restriction))
+                      ? ['If you miss this train, some of these tickets have time limits and may not be valid on the next one.']
+                      : []),
+                  ],
                   split.pence
                 );
+                if (split.simpler && direct.pence - split.simpler.pence >= MIN_SAVING) {
+                  const n = split.simpler.legs.length;
+                  row.simpler = { price: pounds(split.simpler.pence), legs: splitLegsFrom(o.crs, split.simpler.legs) };
+                  row.rules.push(`Or ${n} tickets for £${pounds(split.simpler.pence).toFixed(2)}, within 50p of the cheapest.`);
+                }
                 keep('splits', key(''), row);
                 indexSplit(indexKey, row);
               }
@@ -966,12 +1053,22 @@ export function mineAnomalies(ctx) {
                   if (full) add(full, [payg(d.name, tube(1), 'Tube pay as you go')], tube(1), [`Touch in for the Tube at ${d.name}.`]);
                   for (let k = i + 1; k < j; k++) {
                     const c = out.calls[k];
-                    const hub = tfl.hubs[c.crs];
-                    if (!hub || !bothWays(c)) continue;
+                    if (!bothWays(c)) continue;
                     if (back && !back.calls.some((r) => r.crs === c.crs && bothWays(r))) continue;
+                    const hub = tfl.hubs[c.crs];
+                    // TICK-P09-06: a Zones 1-2 ticket (rail to London plus Tube) as the last part, from any station the train calls at
+                    const zonalLast = pricer.cheapest(k, j, { journeyType, dest: U12 });
+                    if (!hub && !zonalLast) continue;
                     const rail = railTo(k);
                     if (!rail) continue;
                     const stn = nameOf(c.crs);
+                    if (zonalLast) {
+                      add(rail, [{
+                        ...railLeg(stn, 'Zones 1-2 Tube/DLR', zonalLast),
+                        ticket: `${ticketText(zonalLast.fares)} incl. Zones 1-2`,
+                      }], zonalLast.pence, [`Your train must call at ${stn}. From there one ticket covers the rest of the way to London and the Tube in Zones 1-2.`]);
+                    }
+                    if (!hub) continue;
                     if (hub.tube) {
                       const p = tube(hub.zone);
                       add(rail, [payg(hub.tube, p, 'Tube pay as you go')], p,
@@ -990,9 +1087,19 @@ export function mineAnomalies(ctx) {
                     }
                   }
                   options.sort((p, q) => p.pence - q.pence || p.legs.length - q.legs.length);
+                  // The fewest tickets within 50p of the cheapest (TICK-P09-06)
                   const best = options[0];
+                  const simpler = options.filter((o) => o.pence <= best?.pence + SIMPLER_WITHIN && o.legs.length >= 2)
+                    .reduce((a, o) => (!a || o.legs.length < a.legs.length ? o : a), null);
                   if (!best || best.legs.length < 2 || normal[0].pence - best.pence < MIN_SAVING) continue;
-                  const row = base(target, normal[0].pence, normal[0].text, best.legs, best.rules, best.pence);
+                  const rules = [
+                    ...best.rules,
+                    ...(simpler && simpler.legs.length < best.legs.length && normal[0].pence - simpler.pence >= MIN_SAVING
+                      ? [`Or ${simpler.legs.length} tickets for £${pounds(simpler.pence).toFixed(2)}, within 50p of the cheapest.`]
+                      : []),
+                    'If you miss the train you planned, check each ticket is still valid on the next one: some have time limits.',
+                  ];
+                  const row = base(target, normal[0].pence, normal[0].text, best.legs, rules, best.pence);
                   const calc = calculatorBest(row.input);
                   if (calc != null && best.pence >= calc) continue; // the calculator already knows something as cheap
                   keep('superSplits', key(target), row);
@@ -1042,7 +1149,7 @@ export function mineAnomalies(ctx) {
             const hub = nameOf(it.hubCrs);
             const route = corridor(o, d);
             const operators = [...new Set([leg1.toc, leg2.toc])].map((t) => tfl.tocName(t));
-            keep('splits', `${o.crs}|${d.crs}|${win.id}|${SINGLE}|change`, {
+            const changeRow = {
               from: o.name,
               to: d.name,
               fromCrs: o.crs,
@@ -1068,7 +1175,19 @@ export function mineAnomalies(ctx) {
                 journeyType: SINGLE, londonZones: 'None (Terminus only)', daysLabel: '1 day',
               },
               change: it.hubCrs,
-            });
+            };
+            keep('splits', `${o.crs}|${d.crs}|${win.id}|${SINGLE}|change`, changeRow);
+            // For the calculator's Split tickets panel too (TICK-P09-11)
+            const changeKey = `${o.crs}-${d.crs}|${win.id}|${SINGLE}`;
+            if (!(index.get(changeKey)?.through <= through.pence)) {
+              index.set(changeKey, {
+                ...index.get(changeKey),
+                through: through.pence,
+                throughTicket: ticketText([through]),
+                throughRailcards: railcardsFor(ds.book, [through]).railcards ?? null,
+              });
+            }
+            indexSplit(changeKey, changeRow);
           }
         }
       }

@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M9 (Super-Split)
 - **Stream Classification:** Stream A (Core/Engine)
 - **Target Branch:** `feat/m9-phase9-mined-stations-in-calculator`
-- **Status:** Open (logged 9 Dec 2026 while finishing TICK-P09-09)
+- **Status:** Done (v2.5.0, 10 Dec 2026), except WK: its National Rail and Trainline pages still fail to load, so it stays unlisted (barred)
 
 ---
 
@@ -20,7 +20,7 @@ Deferred from TICK-P09-09 because each part is a larger change than the rest of 
 - The change search splits only at the change station. Splitting within each train as well (as `bestSplit` does for direct trains) is left for TICK-P09-06.
 
 ## 2. Acceptance Criteria
-- [ ] The five stations are in the calculator and their mined rows open there.
-- [ ] Journeys with a change appear in the calculator Split tickets panel with the change station named.
-- [ ] WK is read and listed.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] The five stations are in the calculator and their mined rows open there.
+- [x] Journeys with a change appear in the calculator Split tickets panel with the change station named.
+- [ ] WK is read and listed (page unavailable, 10 Dec 2026).
+- [x] `npm test` and `npm run check` exit `0`.
