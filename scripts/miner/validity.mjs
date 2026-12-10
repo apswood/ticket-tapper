@@ -452,6 +452,8 @@ export async function loadValidity({ dirFares, dirRouteing, date }) {
   return {
     ticketValid,
     routeValid,
+    /** Must the shortest way from a to b pass x? (TICK-P09-06: a ticket to a station beyond x still covers a to x) */
+    mustPass: (a, b, x) => distances.mustPass(a, b, x),
     routeInfo(code) {
       const r = routes.get(code);
       return r ? { code, name: r.name, tocsOnly: r.allowed } : { code, name: '', tocsOnly: null };
