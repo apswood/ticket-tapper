@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M9 (Super-Split)
 - **Stream Classification:** Stream A (Core/Engine)
 - **Target Branch:** `feat/m9-phase9-full-super-split`
-- **Status:** Proposed (8 Dec 2026). Also waits for TICK-P09-07, TICK-P09-08 and TICK-P09-09.
+- **Status:** Done in part (v2.5.0, 10 Dec 2026). Remaining parts moved to TICK-P09-12.
 
 ---
 
@@ -52,14 +52,23 @@ A forum example of the last kind uses a Milton Keynes to Bow Brickhill ticket fo
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Never dearer than any option the calculator or miner already finds.
-- [ ] Every part is valid on the example trains.
-- [ ] Benchmark score recorded, with the remaining misses explained.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] Never dearer than any option the calculator or miner already finds.
+- [x] Every part is valid on the example trains.
+- [x] Benchmark score recorded, with the remaining misses explained.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 
-## 6. Verification Method & Commands
+## 6. What v2.5.0 delivers
+- Split parts can use tickets printed from up to 3 stops further back or to 3 stops further on, or to a station a stop or two past the split on another line (the ticket must go via the split station). Only where break of journey is allowed, and valid on both the stretch ridden and the one printed.
+- A Zones 1-2 rail and Tube ticket as the last part, from any station the train calls at.
+- The fewest tickets within 50p of the cheapest is offered alongside the cheapest (never instead, so nothing gets dearer).
+- Rules name the split stations, break of journey, and when a missed train may not be covered.
+- Benchmark: 34 / 42 (found 32, beaten 2). The 8 misses: 4 weekend references where no weekend split is found on the sampled Saturday trains (Stevenage, Brighton, Guildford, Ebbsfleet); 3 with a Railcard where no split is found or ours is dearer (Luton with Network Railcard £22.30 against £17.50, Basingstoke with Network Railcard, Oxford with 16-25); and the Ashford International to St Pancras peak single on HS1, where no split is found.
+
+Moved to TICK-P09-12: contactless from stations outside the zones (with "leave the train to touch in"), Day Travelcards (Zones 1-6) as the last part, and daily caps over several London trips.
+
+## 7. Verification Method & Commands
 ```bash
 npm run build:mined-anomalies
 npm test
