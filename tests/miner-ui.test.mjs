@@ -154,6 +154,18 @@ test('Rail splits: Watford to Milton Keynes splits at Bletchley on a single but 
   assert.equal(calcSplit('Watford Junction', 'Milton Keynes Central', 'Return (Same Day)').split, null);
 });
 
+test('Rail splits: a journey with a change names the change station (TICK-P09-11)', () => {
+  const { split } = calcSplit('Ascot', 'Basingstoke', 'Single (One-Way)');
+  assert.ok(split?.change, 'Ascot to Basingstoke changes at Reading');
+  assert.equal(split.change.at, 'Reading');
+  assert.equal(split.legs.length, 2);
+  const found = { split, total: split.price, saving: 1, vsTicket: split.throughTicket, vsTotal: split.through };
+  const res = calcSplit('Ascot', 'Basingstoke', 'Single (One-Way)').res;
+  const html = buildRailSplitHtml(found, res, 'Tuesday');
+  assert.match(html, /Change trains at Reading \(arrive \d\d:\d\d, leave \d\d:\d\d\)/);
+  assert.doesNotMatch(html, /must call at/);
+});
+
 test('Rail splits: only shown when cheaper than every real price', () => {
   const split = { through: 20, throughTicket: 'Through', price: 15, legs: [] };
   const res = (options, over = {}) => ({ londonAddon: 0, days: 1, lowOrder: 1, options, ...over });

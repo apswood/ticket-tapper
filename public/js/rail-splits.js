@@ -33,6 +33,8 @@ export function findRailSplit(data, { fromCrs, toCrs, travelWindow, journeyType 
     checkContactless: row[8] === 1,
     ...(railcardsOf(row[9]) ? { throughRailcards: railcardsOf(row[9]) } : {}),
     timeLimited: legs.some((l) => l.restriction),
+    // A journey with one change (TICK-P09-09/11): the first ticket ends where the passenger changes trains
+    ...(row[10] ? { change: { at: legs[0].to, arr: row[10][0], dep: row[10][1] } } : {}),
   };
 }
 
@@ -82,8 +84,10 @@ export function buildRailSplitHtml({ split, total, saving, vsTicket, vsTotal }, 
     </div>
     <ol class="mined-legs">${legs}</ol>
     ${contactless}
-    <p class="mined-note"><strong>Works on the ${escapeHtml(split.dep)} from ${escapeHtml(res.fromStn.name)}${split.returnDep ? `, back on the ${escapeHtml(split.returnDep)}` : ''}</strong> (${escapeHtml(split.operator)}).${split.timeLimited ? ' Some of these tickets have time limits, so they may not be valid on other trains.' : ''}</p>
-    <p class="mined-note">You can stay on the same train, but it must call at ${at}${split.returnDep ? ' in both directions' : ''}.</p>
+    <p class="mined-note"><strong>Works on the ${escapeHtml(split.dep)}${split.change ? ' journey' : ''} from ${escapeHtml(res.fromStn.name)}${split.returnDep ? `, back on the ${escapeHtml(split.returnDep)}` : ''}</strong> (${escapeHtml(split.operator)}).${split.timeLimited ? ' Some of these tickets have time limits, so they may not be valid on other trains.' : ''}</p>
+    ${split.change
+      ? `<p class="mined-note">Change trains at ${escapeHtml(split.change.at)} (arrive ${escapeHtml(split.change.arr)}, leave ${escapeHtml(split.change.dep)}). One ticket covers each train. If a late train makes you miss the connection, you can normally take the next train to your destination, so keep both tickets.</p>`
+      : `<p class="mined-note">You can stay on the same train, but it must call at ${at}${split.returnDep ? ' in both directions' : ''}.</p>`}
     <p class="rail-split-foot">Checked against the timetable for ${escapeHtml(day)}. Check each ticket is valid on your train. Data from National Rail, published by Rail Delivery Group, provided “as is”. Neither endorses Ticket Tapper.</p>`;
 }
 
