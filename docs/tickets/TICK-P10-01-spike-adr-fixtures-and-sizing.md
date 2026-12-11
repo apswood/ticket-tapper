@@ -15,7 +15,7 @@
 ## 1. Context & Objectives
 Before building the "Why this price?" explainer (the Convenience Cost), settle the design, capture test fixtures and measure how big the data will be. Read-only on the app: no UI and no generated data is committed here.
 
-Inputs from Andrew (9 Dec 2026): station pair, date and time with an optional price; the framing is "the Convenience Cost"; the view is served at `/why-this-price`; first release covers the 95 core stations on the 11 shipped corridors plus Thameslink and Elizabeth line through fares (assumed, not yet confirmed by Andrew in this thread).
+Inputs from Andrew (9 Dec 2026): station pair, date and time with an optional price; the framing is "the Convenience Cost"; the view is served at `/why-this-price`; first release covers the 95 core stations on the 11 shipped corridors plus Thameslink and Elizabeth line through fares (confirmed by Andrew, 11 Dec 2026).
 
 ---
 

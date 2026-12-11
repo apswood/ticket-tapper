@@ -15,7 +15,7 @@
 ## 1. Context & Objectives
 The first release must cover every station pair in current scope: the 95 core stations on the 11 shipped corridors, with pairs on the same corridor plus Thameslink and Elizabeth line through fares. Estimated at 3,000 to 5,000 pairs, 0.5 to 1 MB raw (to be measured in TICK-P10-01).
 
-Scope assumption: Andrew has not yet confirmed that "first-release scope" means these 95 core stations and not the wider mined set. This ticket follows the 95-station reading.
+Scope confirmed by Andrew on 11 Dec 2026: the 95 core stations on the shipped corridors, not the wider mined set.
 
 ---
 
