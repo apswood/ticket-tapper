@@ -1,0 +1,41 @@
+/* The "Why this price?" page (M10). Uses the tokens in app.css and the notice banner in br.css. */
+.explain-page { min-height: 100vh; }
+.explain-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 10px clamp(12px, 3vw, 28px); background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.explain-brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-head); font-weight: 600; }
+.explain-brand .brand-mark { width: 28px; height: 28px; }
+.explain-bar-links { display: flex; gap: 6px; flex-wrap: wrap; }
+.explain-main { max-width: 920px; margin: 0 auto; padding: clamp(16px, 3vw, 32px) clamp(12px, 3vw, 28px) 48px; display: grid; gap: 18px; }
+.explain-main:focus { outline: none; }
+.explain-main > * { min-width: 0; }
+.explain-main { overflow-wrap: anywhere; }
+.explain-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 14px; padding: 4px 0 2px; }
+.explain-actions { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.form-error { color: var(--pill-negative-ink); margin-top: 10px; font-weight: 600; }
+.explain-answer h3 { font-size: var(--fs-body); margin: 14px 0 6px; }
+.explain-answer h2:focus { outline: none; }
+.explain-warnings, .explain-narrow { margin: 12px 0 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.explain-warnings { list-style: disc; }
+.explain-narrow { list-style: disc; color: var(--muted); }
+.explain-quota, .explain-scope-msg { margin-top: 12px; }
+.explain-receipts { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 18px; }
+.receipt { display: grid; grid-template-columns: minmax(110px, 170px) 1fr; gap: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.receipt dt, .receipt dd { padding: 10px 12px; border-top: 1px solid var(--border); margin: 0; }
+.receipt dt:first-of-type, .receipt dt:first-of-type + dd { border-top: 0; }
+.receipt dt { font-weight: 600; background: var(--ground); }
+.explain-table th[scope="row"] { text-align: left; font-weight: 600; text-transform: none; letter-spacing: 0; font-size: inherit; }
+.explain-table td, .explain-table th { overflow-wrap: normal; }
+.explain-table tr.is-match { background: var(--accent-wash); }
+.explain-notes { display: grid; gap: 10px; }
+@media (max-width: 560px) {
+  .receipt { grid-template-columns: 1fr; }
+  .receipt dt { border-top: 1px solid var(--border); padding-bottom: 2px; }
+  .receipt dd { border-top: 0; padding-top: 2px; }
+  .receipt dt:first-of-type { border-top: 0; }
+}
+.ladder-rows { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 12px; }
+.ladder-row { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+.ladder-top { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; }
+.ladder-give { margin: 0; padding-left: 1.2em; list-style: disc; color: var(--muted); }
