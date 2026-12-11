@@ -426,6 +426,20 @@ function toggleMobileNav(open) {
   }
 }
 
+// TICK-P11-06 (D3): a short cross-fade between pages where the browser supports View Transitions.
+// Instant with reduced motion, in older browsers, or when the tab is hidden.
+function withViewTransition(update) {
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (typeof document.startViewTransition !== 'function' || reduce || document.hidden) return update();
+  let result;
+  const vt = document.startViewTransition(() => {
+    result = update();
+    return Promise.resolve(result).catch(() => {});
+  });
+  vt.finished?.catch(() => {});
+  return vt.updateCallbackDone.then(() => result, () => result);
+}
+
 export function switchView(viewName, closeDrawer = true, { preserveQuery = false, push = false } = {}) {
   state.view = viewName;
   updateHash({ preserveQuery, push });
@@ -537,7 +551,8 @@ function bindEvents() {
   document.querySelectorAll('a[data-view], .nav-item[data-view]').forEach((el) => {
     el.addEventListener('click', (e) => {
       e.preventDefault();
-      switchView(el.dataset.view, true, { push: true });
+      if (el.dataset.view === state.view) return switchView(el.dataset.view, true, { push: false });
+      return withViewTransition(() => switchView(el.dataset.view, true, { push: true }));
     });
   });
 

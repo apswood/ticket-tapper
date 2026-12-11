@@ -23,13 +23,13 @@
   --paper: light-dark(#f1f4f9, #101828);
   --raised: light-dark(#e8edf5, #1a253b);
   --active: light-dark(#dce4f0, #22304c);
-  --border: light-dark(#dfe5ee, #23314d);
+  --border: light-dark(#d6dde8, #23314d);
   --rule: light-dark(#e9eef5, #1c2840);
   --control: light-dark(#94a3b8, #4b5d7a);
   --text: light-dark(#111827, #eef2f9);
   --ink: light-dark(#111827, #eef2f9);
   --muted: light-dark(#4b5563, #9aa8bf);
-  --faint: light-dark(#6b7280, #94a3b8);
+  --faint: light-dark(#5f6b7a, #94a3b8); /* AA (4.5:1) on every light surface, incl. --raised (P11-06 D5) */
   --accent: light-dark(#1463c9, #3b82f6);
   --accent-hover: light-dark(#0f4fa3, #60a5fa);
   --accent-ink: #ffffff;
@@ -119,7 +119,7 @@
   --nav-row: 40px;
   --canvas-max: 1120px;
 
-  --shadow-card: 0 1px 3px light-dark(rgba(15, 23, 42, 0.04), rgba(0, 0, 0, 0.30));
+  --shadow-card: 0 1px 2px light-dark(rgba(15, 23, 42, 0.06), rgba(0, 0, 0, 0.30)), 0 2px 8px -2px light-dark(rgba(15, 23, 42, 0.06), rgba(0, 0, 0, 0));
   --shadow-hero: 0 4px 20px rgba(15, 23, 42, 0.05);
   --shadow-lift: 0 10px 24px -4px rgba(15, 23, 42, 0.10), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
 
@@ -1872,4 +1872,18 @@ select.input {
   .zones-table td:last-child { grid-column: 1 / -1; }
   .zones-table td:last-child::before { content: none; }
   #view-stations .table-wrap, #view-zones .table-wrap { padding-right: 0; background: none; }
+}
+
+/* ---------- Page transitions (TICK-P11-06 D3) ---------- */
+/* Only the page area cross-fades; the sidebar stays put. */
+.canvas { view-transition-name: page; }
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; }
+::view-transition-old(page) { animation: vt-fade-out 120ms var(--ease-out) both; }
+::view-transition-new(page) { animation: vt-fade-in 200ms var(--ease-out) both; }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(page),
+  ::view-transition-new(page) { animation: none; }
 }

@@ -975,17 +975,24 @@ export function createNfDashboard({ root, getState, onClose }) {
   function syncToolbar(state) {
     root.querySelectorAll('button[data-nfd-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nfdTheme === theme)));
     el.origins.textContent = [(state.origins || []).join(' · '), state.filter ? `Filtered: "${state.filter}"` : ''].filter(Boolean).join('  |  ');
+    // TICK-P11-06 (D2): buttons carry an icon, so only their label text changes
+    const setLabel = (btn, text) => {
+      const label = btn.querySelector('.nfd-tool-label');
+      if (label) label.textContent = text;
+      else btn.textContent = text;
+    };
     if (el.fx) {
       el.fx.setAttribute('aria-pressed', String(fxOn));
-      el.fx.textContent = fxOn ? 'Effects on' : 'Effects off';
+      setLabel(el.fx, fxOn ? 'Effects on' : 'Effects off');
     }
     if (el.sound) {
       el.sound.setAttribute('aria-pressed', String(sound.isOn()));
-      el.sound.textContent = sound.isOn() ? 'Sound on' : 'Sound off';
+      setLabel(el.sound, sound.isOn() ? 'Sound on' : 'Sound off');
+      el.sound.classList.toggle('is-muted', !sound.isOn());
     }
     const supportsFs = typeof (root.requestFullscreen || root.webkitRequestFullscreen) === 'function';
     el.fs.hidden = !supportsFs;
-    el.fs.textContent = fullscreenEl() ? 'Exit full screen' : 'Full screen';
+    setLabel(el.fs, fullscreenEl() ? 'Exit full screen' : 'Full screen');
   }
 
   function showControls() {

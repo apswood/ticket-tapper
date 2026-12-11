@@ -3325,3 +3325,27 @@ body.nfd-open {
 @media (prefers-reduced-motion: reduce) {
   .nf-icon-btn.is-spinning .icon { animation: none; opacity: 0.5; }
 }
+
+/* TICK-P11-06 (D2): board toolbar buttons with icons */
+.nfd-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.nfd-tool .icon { flex: none; }
+.nfd-tool.is-muted .icon { opacity: 0.55; }
+@media (max-width: 700px) {
+  .nfd-toolbar > .nfd-tool { justify-content: center; }
+}
+@media (max-width: 420px) {
+  /* Icons alone on the narrowest phones; the label stays for screen readers */
+  .nfd-toolbar > .nfd-tool .nfd-tool-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}

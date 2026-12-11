@@ -675,11 +675,11 @@
               </div>
             </div>
             <span class="nfd-spacer"></span>
-            <button type="button" class="btn" id="nfd-fx" aria-pressed="true" title="Toggle vintage visual effects (CRT scanlines, LED bleed, bulb fade)">Effects on</button>
-            <button type="button" class="btn" id="nfd-sound" aria-pressed="false" title="Toggle station chime and Solari flap sound">Sound off</button>
-            <button type="button" class="btn" id="nfd-fullscreen">Full screen</button>
-            <button type="button" class="btn nfd-keys-btn" id="nfd-keys-btn" aria-expanded="false" aria-controls="nfd-keys" title="Keyboard shortcuts (?)">Keys</button>
-            <button type="button" class="btn" id="nfd-close">Close</button>
+            <button type="button" class="btn nfd-tool" id="nfd-fx" aria-pressed="true" title="Toggle vintage visual effects (CRT scanlines, LED bleed, bulb fade) (E)"><svg class="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M8 2v2.5M8 11.5V14M2 8h2.5M11.5 8H14M3.8 3.8l1.7 1.7M10.5 10.5l1.7 1.7M3.8 12.2l1.7-1.7M10.5 5.5l1.7-1.7"/></svg><span class="nfd-tool-label">Effects on</span></button>
+            <button type="button" class="btn nfd-tool" id="nfd-sound" aria-pressed="false" title="Board sounds: flaps, chimes and the start ping (S)"><svg class="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M2.5 6h2.5l3.5-3v10L5 10H2.5zM11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.8a6 6 0 0 1 0 8.4"/></svg><span class="nfd-tool-label">Sound off</span></button>
+            <button type="button" class="btn nfd-tool" id="nfd-fullscreen" title="Full screen (F)"><svg class="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/></svg><span class="nfd-tool-label">Full screen</span></button>
+            <button type="button" class="btn nfd-tool nfd-keys-btn" id="nfd-keys-btn" aria-expanded="false" aria-controls="nfd-keys" title="Keyboard shortcuts (?)"><svg class="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M1.5 4.5h13v7h-13zM4 7h.01M6.5 7h.01M9 7h.01M11.5 7h.01M5 9.5h6"/></svg><span class="nfd-tool-label">Keys</span></button>
+            <button type="button" class="btn nfd-tool" id="nfd-close" title="Close (Esc)"><svg class="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 4l8 8M12 4l-8 8"/></svg><span class="nfd-tool-label">Close</span></button>
           </div>
           <div class="nfd-keys" id="nfd-keys" role="region" aria-label="Keyboard shortcuts" hidden>
             <div class="nfd-keys-head">
