@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M8 (Planner UX & Live Boards)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `fix/m8-phase8-planner-link-and-crossover-names`
-- **Status:** Open (logged 8 Dec 2026, not started)
+- **Status:** Done (11 Dec 2026, PR for 2.8.1). Earlier commit `13b3bcc` fixed the main cases; 2.8.1 closes the gap where the engine swaps the To station for a Zone 1 stand-in (e.g. Euston to Paddington linked back to Euston).
 
 ---
 

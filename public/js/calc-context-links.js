@@ -3,6 +3,7 @@ import { MULTI_TERMINUS_GROUPS } from './journey-planner.js';
 import { LONDON_NODES } from './london-graph.js';
 import { RDM_STATIONS } from './rdm-stations.js';
 import { findSameNlcOsis, findOsiBetween } from './osi-data.js';
+import { resolveStation } from './tfl-lookup.js?v=5';
 
 function normStationKey(str) {
   return String(str || '')
@@ -69,12 +70,15 @@ export function buildContextualLinksData(res) {
 
   const links = [];
   const fromCrs = resolveNrCrs(res.fromStn, res.input?.fromTflName);
-  const toCrs = resolveNrCrs(res.toStn, res.input?.toTflName);
+  // The engine can swap the To station for a Zone 1 stand-in on cross-London trips, so read the
+  // station the user actually picked first and only then fall back to the resolved one.
+  const pickedTo = res.input?.to ? resolveStation(res.input.to) : null;
+  const toCrs = resolveNrCrs(pickedTo, res.input?.toTflName) || resolveNrCrs(res.toStn, res.input?.toTflName);
   const outerCrs = resolveNrCrs(res.outerStation, null);
   const plannerDest = toCrs || outerCrs || fromCrs;
 
   if (plannerDest) {
-    const matchedStn = [res.toStn, res.outerStation, res.fromStn].find(
+    const matchedStn = [pickedTo, res.toStn, res.outerStation, res.fromStn].find(
       (s) => String(s?.crs || '').trim().toUpperCase() === plannerDest
     );
     const destLabel =
