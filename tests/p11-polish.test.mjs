@@ -108,3 +108,25 @@ test('sw.js serves page shells cache-first and only keeps shells whose files are
   assert.equal(await shellAssetsCached(html, cache(['/js/app.1a.js'])), false);
   assert.match(src, /event\.waitUntil\(refresh/);
 });
+
+// TICK-P11-07 (D1): one type-ahead station search
+import { rankStationOptions } from '../public/js/station-picker.js';
+
+test('rankStationOptions ranks code, then prefix, then word, then anywhere; skips placeholders', () => {
+  const opts = [
+    { value: '', label: '+ Add a station' },
+    { value: 'WFJ', label: 'Watford Junction (WFJ)' },
+    { value: 'HML', label: 'Hemel Hempstead (HML)' },
+    { value: 'KGL', label: 'Kings Langley (KGL)' },
+    { value: 'EUS', label: 'London Euston (EUS)' },
+    { value: 'X', label: 'Disabled', disabled: true },
+  ];
+  assert.deepEqual(rankStationOptions(opts, 'hml').map((o) => o.value), ['HML']);
+  assert.deepEqual(rankStationOptions(opts, 'eus').map((o) => o.value), ['EUS']);
+  assert.deepEqual(rankStationOptions(opts, 'lang').map((o) => o.value), ['KGL']);
+  assert.deepEqual(rankStationOptions(opts, 'on').map((o) => o.value), ['WFJ', 'EUS']);
+  assert.deepEqual(rankStationOptions(opts, 'eust').map((o) => o.value), ['EUS']);
+  assert.deepEqual(rankStationOptions(opts, 'l').map((o) => o.value), ['EUS', 'KGL', 'HML']);
+  assert.deepEqual(rankStationOptions(opts, ''), []);
+  assert.deepEqual(rankStationOptions(opts, 'add'), []);
+});

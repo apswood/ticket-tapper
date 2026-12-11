@@ -922,7 +922,7 @@ async function run() {
 
       // every control has a label, and the licence notices are on the page
       const a11y = await cdp.evaluate(`() => ({
-        unlabelled: [...document.querySelectorAll('#explain-form input, #explain-form select')].filter((el) => !document.querySelector('label[for="' + el.id + '"]')).map((el) => el.id),
+        unlabelled: [...document.querySelectorAll('#explain-form input, #explain-form select')].filter((el) => !el.getAttribute('aria-label') && !document.querySelector('label[for="' + el.id + '"]')).map((el) => el.id),
         licence: /National Rail/.test(document.body.textContent) && /Rail Delivery Group/.test(document.body.textContent) && /endorses/.test(document.body.textContent) && /as is/.test(document.body.textContent),
         skip: Boolean(document.querySelector('a.skip-link[href="#main-content"]')),
         bannedParams: location.search,

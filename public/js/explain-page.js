@@ -3,6 +3,7 @@
 import { explainPrice } from './explain.js';
 import { buildLadder } from './explain-ladder.js';
 import { registerServiceWorker } from './sw-register.js';
+import { initStationPickers } from './station-picker.js';
 
 const THEME_STORAGE_KEY = 'ticket-tapper-theme';
 const PARAMS = ['from', 'to', 'date', 'time', 'price', 'fare', 'op', 'rc'];
@@ -186,6 +187,7 @@ async function main() {
   const names = Object.entries(data.stations).sort((a, b) => (a[1] < b[1] ? -1 : 1));
   fillSelect($('ex-from'), names, 'Choose a station');
   fillSelect($('ex-to'), names, 'Choose a station');
+  initStationPickers(document);
   fillSelect($('ex-op'), Object.entries(data.operators).sort((a, b) => (a[1] < b[1] ? -1 : 1)), 'Not sure');
   fillSelect($('ex-rc'), data.meta.railcardNames.map((n) => [n, n]), 'No Railcard');
   const corridors = data.meta.corridors.map(([, long]) => long.replace(/\s*\(.*$/, '')).concat(data.meta.throughLines.map(([, n]) => `${n} through fares`));

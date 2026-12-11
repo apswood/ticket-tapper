@@ -15,6 +15,7 @@ import {
   resolveStation,
   normalizeStationId,
 } from './tfl-lookup.js';
+import { initStationPickers } from './station-picker.js';
 import { $, escapeHtml, announceStatus, syncSegmentedThumb, initDraggableSegmented, initScrollFades, initResponsiveTables, errorStateHtml } from './ui-utils.js';
 import {
   cleanTflName,
@@ -974,6 +975,7 @@ populateChrome();
 initThemeToggle();
 initScrollFades();
 initResponsiveTables(document, '.anomalies-table, .card-table');
+initStationPickers(document);
 bindEvents();
 (async () => {
   await readUrlState();
