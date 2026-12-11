@@ -6,6 +6,7 @@ import { calcEffectiveFare, floorTo5p } from './engine.js?v=8';
 import { restrictionDay } from './travel-date.js';
 
 /** Match states of a result. `list` is the answer when no price was given. */
+export const DAY_KINDS = ['wd', 'sa', 'su', 'bh'];
 export const STATES = ['exact', 'ambiguous', 'type-only', 'quota', 'unknown', 'list', 'out-of-scope'];
 
 // Fare names that only operators sell in limited numbers, and that never appear in the published fares
@@ -111,6 +112,19 @@ function railcardLine(data, c, input, dayKind, minutes, month, from, to) {
     card, applies: eff.discounted, validOnTicket: valid, pence, saving: c.pence - pence, minimumFareApplied: Boolean(eff.clamped),
     note: !valid ? `${card} is not valid on this ticket (rail data)` : outside && card === 'Network Railcard' ? 'Outside the Network Railcard area' : eff.note,
   };
+}
+
+/** The published fares for a pair as they stand at another departure time (used for "leave earlier or later" options). */
+export function faresAt(data, input, time) {
+  return explainPrice(data, { from: input.from, to: input.to, date: input.date, time, operator: input.operator, railcard: input.railcard }).candidates;
+}
+
+/** What a Railcard does to one described fare on the entered date and time, through the calculator's own pricing. */
+export function priceWithRailcard(data, candidate, card, input) {
+  const date = parseDate(input.date);
+  const minutes = parseTime(input.time);
+  const dayKind = date ? restrictionDay(date) : 'wd';
+  return railcardLine(data, candidate, { ...input, railcard: card }, dayKind, date ? minutes : null, date ? date.getMonth() + 1 : undefined, String(input.from).toUpperCase(), String(input.to).toUpperCase());
 }
 
 /** A feed fare as the explainer shows it. */

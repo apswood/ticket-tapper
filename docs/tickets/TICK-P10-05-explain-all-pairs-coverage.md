@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M10 (Convenience Cost explainer)
 - **Stream Classification:** Stream B (Build/Data)
 - **Target Branch:** `feat/m10-phase10-all-pairs-coverage`
-- **Status:** Open (logged 11 Dec 2026)
+- **Status:** Done (11 Dec 2026). Scope built in P10-02 (one module, no sharding); `tests/explain-coverage.test.mjs` runs every stored pair through the decoder and ladder
 
 ---
 

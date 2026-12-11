@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ticket-tapper-v36';
+const CACHE_NAME = 'ticket-tapper-v37';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -26,6 +26,7 @@ const PRECACHE_ASSETS = [
   '/js/anomalies.js',
   '/js/explain-data.js',
   '/js/explain.js',
+  '/js/explain-ladder.js',
   '/js/explain-page.js',
   '/js/mined-anomalies-data.js',
   '/js/mined-anomalies.js',

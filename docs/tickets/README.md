@@ -18,8 +18,8 @@ This document is the authoritative backlog index, priority rubric, agent executi
 | **M7** | Automated Split-Ticket & Anomaly Mining | Phase 7: Fares + Timetable/CIF + Routeing Guide miner | 1 | 0 | 1 | **Done** |
 | **M8** | Planner UX & Live Boards | Phase 8: Next fastest expanded view & full-screen live dashboard; dashboard themes (Classic/Modern), filter handoff & inline time picker; planner link and hint fixes; stale-tab anomalies load fix | 4 | 0 | 4 | **Done** |
 | **M9** | Super-Split | Phase 9: Benchmark, calculator rail splits, mixed-day, Railcard and coverage, then the full super-split | 9 | 4 | 5 | **In Progress** |
-| **M10** | Convenience Cost explainer | Phase 10: "Why this price?" decoder at `/why-this-price`: spike, explain data, decoder engine, view, all-pairs coverage, savings ladder, refresh docs, launch | 8 | 4 | 4 | **In Progress** |
-| **Total** | | **Phases 1–10** | **48** | **8** | **40** | **40 / 48 Landed** |
+| **M10** | Convenience Cost explainer | Phase 10: "Why this price?" decoder at `/why-this-price`: spike, explain data, decoder engine, view, all-pairs coverage, savings ladder, refresh docs, launch | 8 | 1 | 7 | **In Progress** |
+| **Total** | | **Phases 1–10** | **48** | **5** | **43** | **43 / 48 Landed** |
 
 ---
 
@@ -103,9 +103,9 @@ Every agent or contributor picking up a ticket MUST follow this deterministic 6-
 | `TICK-P10-02` | Build the explainer data: feed fares, routes and restrictions per station pair | `P2` | Done | Phase 10 | M10 | Stream B (Build/Data) | `feat/m10-phase10-explain-data` | `TICK-P10-01` | `TICK-P10-03`, `TICK-P10-05` | [TICK-P10-02-explain-data-build.md](./TICK-P10-02-explain-data-build.md) |
 | `TICK-P10-03` | Decoder engine: match a seen price to a fare, with restriction bars and railcards | `P2` | Done | Phase 10 | M10 | Stream A (Core/Engine) | `feat/m10-phase10-decoder-engine` | `TICK-P10-02` | `TICK-P10-04`, `TICK-P10-06` | [TICK-P10-03-explain-decoder-engine.md](./TICK-P10-03-explain-decoder-engine.md) |
 | `TICK-P10-04` | The /why-this-price view: input, receipt, scope banner and traffic path | `P2` | Done | Phase 10 | M10 | Stream D (UI/Routing) | `feat/m10-phase10-decoder-view` | `TICK-P10-03` | `TICK-P10-05`, `TICK-P10-06`, `TICK-P10-08` | [TICK-P10-04-explain-view-and-path.md](./TICK-P10-04-explain-view-and-path.md) |
-| `TICK-P10-05` | All-pairs coverage across the core stations | `P2` | Open | Phase 10 | M10 | Stream B (Build/Data) | `feat/m10-phase10-all-pairs-coverage` | `TICK-P10-02`, `TICK-P10-04` | `TICK-P10-07`, `TICK-P10-08` | [TICK-P10-05-explain-all-pairs-coverage.md](./TICK-P10-05-explain-all-pairs-coverage.md) |
-| `TICK-P10-06` | Savings ladder: cheaper alternatives and what each one costs in convenience | `P2` | Open | Phase 10 | M10 | Stream A (Core/Engine) | `feat/m10-phase10-savings-ladder` | `TICK-P10-03`, `TICK-P10-04` | `TICK-P10-08` | [TICK-P10-06-explain-savings-ladder.md](./TICK-P10-06-explain-savings-ladder.md) |
-| `TICK-P10-07` | Explainer refresh runbook and Convenience Cost write-up | `P3` | Open | Phase 10 | M10 | Stream B (Build/CI) | `docs/m10-phase10-refresh-and-docs` | `TICK-P10-05` | `TICK-P10-08` | [TICK-P10-07-explain-refresh-and-docs.md](./TICK-P10-07-explain-refresh-and-docs.md) |
+| `TICK-P10-05` | All-pairs coverage across the core stations | `P2` | Done | Phase 10 | M10 | Stream B (Build/Data) | `feat/m10-phase10-all-pairs-coverage` | `TICK-P10-02`, `TICK-P10-04` | `TICK-P10-07`, `TICK-P10-08` | [TICK-P10-05-explain-all-pairs-coverage.md](./TICK-P10-05-explain-all-pairs-coverage.md) |
+| `TICK-P10-06` | Savings ladder: cheaper alternatives and what each one costs in convenience | `P2` | Done | Phase 10 | M10 | Stream A (Core/Engine) | `feat/m10-phase10-savings-ladder` | `TICK-P10-03`, `TICK-P10-04` | `TICK-P10-08` | [TICK-P10-06-explain-savings-ladder.md](./TICK-P10-06-explain-savings-ladder.md) |
+| `TICK-P10-07` | Explainer refresh runbook and Convenience Cost write-up | `P3` | Done | Phase 10 | M10 | Stream B (Build/CI) | `docs/m10-phase10-refresh-and-docs` | `TICK-P10-05` | `TICK-P10-08` | [TICK-P10-07-explain-refresh-and-docs.md](./TICK-P10-07-explain-refresh-and-docs.md) |
 | `TICK-P10-08` | Launch the Convenience Cost explainer | `P3` | Open | Phase 10 | M10 | Stream D (UI/Routing) | `release/v2.7.0-m10` | `TICK-P10-04`, `TICK-P10-05`, `TICK-P10-06`, `TICK-P10-07` | None | [TICK-P10-08-explain-launch.md](./TICK-P10-08-explain-launch.md) |
 
 ---

@@ -913,6 +913,12 @@ async function run() {
       assert.equal(page.live, 'polite');
       assert.equal(page.caption, true);
       assert.match(page.title, /Why this price/);
+      const ladderUi = await cdp.waitFor(`() => {
+        const el = document.getElementById('explain-ladder');
+        return el ? { rows: el.querySelectorAll('.ladder-row').length, title: el.querySelector('h2')?.textContent } : null;
+      }`, { label: 'savings ladder' });
+      assert.equal(ladderUi.title, 'Ways to pay less');
+      assert.ok(ladderUi.rows >= 1, 'ladder has at least one row for 18.90');
 
       // every control has a label, and the licence notices are on the page
       const a11y = await cdp.evaluate(`() => ({

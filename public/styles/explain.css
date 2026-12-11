@@ -35,3 +35,7 @@
   .receipt dd { border-top: 0; padding-top: 2px; }
   .receipt dt:first-of-type { border-top: 0; }
 }
+.ladder-rows { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 12px; }
+.ladder-row { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+.ladder-top { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; }
+.ladder-give { margin: 0; padding-left: 1.2em; list-style: disc; color: var(--muted); }

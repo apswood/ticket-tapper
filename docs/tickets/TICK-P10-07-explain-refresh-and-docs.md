@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M10 (Convenience Cost explainer)
 - **Stream Classification:** Stream B (Build/CI)
 - **Target Branch:** `docs/m10-phase10-refresh-and-docs`
-- **Status:** Open (logged 11 Dec 2026)
+- **Status:** Done (11 Dec 2026). Runbook step 4b and `docs/convenience-cost.md`
 
 ---
 

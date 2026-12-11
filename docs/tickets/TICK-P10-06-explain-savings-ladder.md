@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M10 (Convenience Cost explainer)
 - **Stream Classification:** Stream A (Core/Engine)
 - **Target Branch:** `feat/m10-phase10-savings-ladder`
-- **Status:** Open (logged 11 Dec 2026)
+- **Status:** Done (11 Dec 2026). `public/js/explain-ladder.js`, ladder panel on the page, `tests/explain-ladder.test.mjs`. Hand-checking rows against a booking site on the same day is a manual step for Andrew before launch
 
 ---
 

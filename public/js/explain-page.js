@@ -1,6 +1,7 @@
 // The "Why this price?" page at /why-this-price (M10, TICK-P10-04). Loads the explainer data, reads the journey from the query
 // string (allowlisted and validated), and renders the decoder's answer. All text is set with textContent, never innerHTML.
 import { explainPrice } from './explain.js';
+import { buildLadder } from './explain-ladder.js';
 import { registerServiceWorker } from './sw-register.js';
 
 const THEME_STORAGE_KEY = 'ticket-tapper-theme';
@@ -138,6 +139,40 @@ function renderResult(result, data) {
   }
 }
 
+let splitsPromise;
+function loadSplits() {
+  splitsPromise = splitsPromise || import('./rail-splits-data.js').then((m) => m.RAIL_SPLITS).catch(() => null);
+  return splitsPromise;
+}
+let ladderRun = 0;
+const CONF = { exact: ['pos', 'Published fare'], mined: ['warn', 'Found in the data, for one date'] };
+
+async function renderLadder(result, input, data) {
+  const mine = ++ladderRun;
+  const old = $('explain-ladder');
+  if (old) old.remove();
+  if (input.price === undefined || result.state === 'out-of-scope') return;
+  const splits = await loadSplits();
+  if (mine !== ladderRun) return;
+  const ladder = buildLadder(data, result, input, { splits });
+  const panel = h('section', { class: 'panel', id: 'explain-ladder', 'aria-labelledby': 'explain-ladder-title' });
+  const head = h('header', null, h('div', null, h('h2', { id: 'explain-ladder-title' }, 'Ways to pay less'), h('p', { class: 'meta' }, 'Cheaper options for this journey, cheapest first. Each one says what you give up for the saving.')));
+  panel.append(head);
+  if (!ladder.rows.length) {
+    panel.append(h('p', null, result.state === 'quota' ? 'This is a limited-quota price, so there is nothing cheaper in the published fares to compare it with.' : 'We found nothing cheaper for this journey that changes the price by 10p or more.'));
+  } else {
+    panel.append(h('ol', { class: 'ladder-rows' }, ladder.rows.map((r) => {
+      const [tone, conf] = CONF[r.confidence] || ['neutral', r.confidence];
+      return h('li', { class: 'ladder-row' },
+        h('div', { class: 'ladder-top' }, h('strong', null, r.title), h('span', { class: 'num' }, `${pound(r.newPence)}, save ${pound(r.savingPence)}`), h('span', { class: `pill ${tone}` }, conf)),
+        r.giveUp.length ? h('ul', { class: 'ladder-give' }, r.giveUp.map((g) => h('li', null, g))) : null,
+        r.detail ? h('p', { class: 'meta' }, r.detail) : null);
+    })));
+  }
+  if (ladder.notes.length) panel.append(h('ul', { class: 'explain-narrow' }, ladder.notes.map((n) => h('li', null, n))));
+  $('explain-result').append(panel);
+}
+
 async function main() {
   initTheme();
   registerServiceWorker();
@@ -176,6 +211,7 @@ async function main() {
     writeParams(v);
     const result = explainPrice(data, { from: v.from, to: v.to, date: v.date, time: v.time, price: v.price ? Number(v.price) : undefined, fareName: v.fare, operator: v.op, railcard: v.rc || undefined });
     renderResult(result, data);
+    renderLadder(result, { from: v.from, to: v.to, date: v.date, time: v.time, price: v.price ? Number(v.price) : undefined, fareName: v.fare, operator: v.op, railcard: v.rc || undefined }, data);
     if (focus) $('explain-answer-title')?.focus();
   };
   form.addEventListener('submit', (e) => {
