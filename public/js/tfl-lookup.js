@@ -1,4 +1,4 @@
-import { STATIONS, STATION_BY_NAME, NR_MIXED_TARIFFS } from './data.js?v=6';
+import { STATIONS, STATION_BY_NAME, NR_MIXED_TARIFFS } from './data.js';
 
 // Shared state across module specifier variants (e.g. ?v=5 vs bare specifier in Node tests)
 const TFL_STATE_KEY = Symbol.for('ticket-tapper.tflZonesState');

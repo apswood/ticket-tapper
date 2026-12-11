@@ -8,13 +8,13 @@ import {
   STATIONS,
   STATION_BY_NAME,
   JOURNEY_PRESETS,
-} from './data.js?v=7';
+} from './data.js';
 import {
   ensureTflZonesLoaded,
   isTflZonesLoaded,
   resolveStation,
   normalizeStationId,
-} from './tfl-lookup.js?v=5';
+} from './tfl-lookup.js';
 import { $, escapeHtml, announceStatus, syncSegmentedThumb, initDraggableSegmented, initScrollFades, initResponsiveTables } from './ui-utils.js';
 import {
   cleanTflName,
@@ -25,7 +25,7 @@ import {
   renderCalculatorChartOnly,
   renderCalculator,
   bindCalculatorInteractions,
-} from './view-calculator.js?v=2';
+} from './view-calculator.js';
 import {
   populateSecondaryControls,
   renderBenchmark,
@@ -36,9 +36,26 @@ import {
   renderAnomalies,
   bindSecondaryEvents,
 } from './view-secondary.js';
-import { initPlannerView, renderPlannerView, applyPlannerParams } from './view-planner.js?v=7';
-import { initCrossLondonView, renderCrossLondonView, applyCrossLondonParams } from './view-cross-london.js?v=2';
+// Next train (planner + departure board) and Cross-London load the first time they are opened,
+// and are fetched in the background once the page is idle (TICK-P11-02).
+const LAZY_VIEWS = {
+  planner: () => import('./view-planner.js'),
+  'cross-london': () => import('./view-cross-london.js'),
+};
+const lazyViewModules = new Map();
+const lazyViewsReady = new Set();
+function loadLazyView(name) {
+  if (!lazyViewModules.has(name)) {
+    const p = LAZY_VIEWS[name]().catch((err) => {
+      lazyViewModules.delete(name);
+      throw err;
+    });
+    lazyViewModules.set(name, p);
+  }
+  return lazyViewModules.get(name);
+}
 import { registerServiceWorker } from './sw-register.js';
+import { addRecent, loadRecent, saveRecent, renderRecentChips } from './recent-searches.js';
 import { parseInputValue } from './travel-date.js';
 
 // ---------- Application State ----------
@@ -154,11 +171,11 @@ async function readUrlState() {
   }
   const params = new URLSearchParams(queryPart);
   if (viewPart === 'planner') {
-    applyPlannerParams(params);
+    (await loadLazyView('planner')).applyPlannerParams(params);
     return;
   }
   if (viewPart === 'cross-london') {
-    applyCrossLondonParams(params);
+    (await loadLazyView('cross-london')).applyCrossLondonParams(params);
     return;
   }
   const byCrs = (code) => STATIONS.find((s) => s.crs.toUpperCase() === String(code).toUpperCase())?.name;
@@ -366,8 +383,28 @@ export function registerViewHandler(viewName, handler) {
   viewHandlers.set(viewName, handler);
 }
 
-registerViewHandler('planner', () => renderPlannerView());
-registerViewHandler('cross-london', () => renderCrossLondonView());
+// A lazy view's panel stays hidden until its module has loaded and bound its controls.
+function lazyViewHandler(name, render) {
+  return async () => {
+    let mod;
+    try {
+      mod = await loadLazyView(name);
+    } catch (err) {
+      console.error(`Could not load the ${name} view`, err);
+      const panel = document.querySelector(`[data-view-panel="${name}"]`);
+      if (panel && state.view === name) panel.hidden = false;
+      return undefined;
+    }
+    if (state.view !== name) return undefined;
+    const result = render(mod);
+    lazyViewsReady.add(name);
+    const panel = document.querySelector(`[data-view-panel="${name}"]`);
+    if (panel) panel.hidden = false;
+    return result;
+  };
+}
+registerViewHandler('planner', lazyViewHandler('planner', (m) => m.renderPlannerView()));
+registerViewHandler('cross-london', lazyViewHandler('cross-london', (m) => m.renderCrossLondonView()));
 
 function toggleMobileNav(open) {
   const sb = $('app-sidebar');
@@ -389,12 +426,29 @@ function toggleMobileNav(open) {
   }
 }
 
+// TICK-P11-06 (D3): a short cross-fade between pages where the browser supports View Transitions.
+// Instant with reduced motion, in older browsers, or when the tab is hidden.
+function withViewTransition(update) {
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (typeof document.startViewTransition !== 'function' || reduce || document.hidden) return update();
+  let result;
+  const vt = document.startViewTransition(() => {
+    result = update();
+    return Promise.resolve(result).catch(() => {});
+  });
+  // A newer transition skips this one; ready and finished then reject, which is expected
+  vt.ready?.catch(() => {});
+  vt.finished?.catch(() => {});
+  return vt.updateCallbackDone.then(() => result, () => result);
+}
+
 export function switchView(viewName, closeDrawer = true, { preserveQuery = false, push = false } = {}) {
   state.view = viewName;
   updateHash({ preserveQuery, push });
 
   document.querySelectorAll('[data-view-panel]').forEach((panel) => {
-    panel.hidden = panel.dataset.viewPanel !== viewName;
+    const name = panel.dataset.viewPanel;
+    panel.hidden = name !== viewName || (Object.hasOwn(LAZY_VIEWS, name) && !lazyViewsReady.has(name));
   });
 
   document.querySelectorAll('.nav-item[data-view]').forEach((link) => {
@@ -428,6 +482,69 @@ function openCalculatorWithSearch(nextInput = null) {
 function onCalculatorInputChange() {
   updateHash();
   renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
+  rememberSearch();
+}
+
+// ---------- Recent searches (TICK-P11-05 U2) ----------
+const storageOrNull = () => { try { return window.localStorage; } catch { return null; } };
+let recentSearches = loadRecent(storageOrNull());
+
+function selectedLabel(id) {
+  const sel = $(id);
+  return sel?.selectedOptions?.[0]?.textContent?.trim() || '';
+}
+
+function rememberSearch() {
+  if (!state.hasSearched) return;
+  const { from, to, travelWindow, railcard, fromTflName, toTflName } = state.input;
+  const next = addRecent(recentSearches, {
+    from,
+    to,
+    win: travelWindow,
+    rc: railcard,
+    fromLabel: fromTflName || selectedLabel('in-from') || from,
+    toLabel: toTflName || selectedLabel('in-to') || to,
+  });
+  if (JSON.stringify(next) === JSON.stringify(recentSearches)) return;
+  recentSearches = next;
+  saveRecent(storageOrNull(), recentSearches);
+  renderRecentChips($('calc-recent'), recentSearches);
+}
+
+// ---------- Results jump links (TICK-P11-05 U1) ----------
+function syncJumpLinks() {
+  const nav = $('calc-jump');
+  if (!nav) return;
+  nav.querySelectorAll('a[data-jump]').forEach((a) => {
+    const target = $(a.dataset.jump);
+    a.hidden = !target || target.hidden;
+  });
+}
+
+function initJumpLinks() {
+  const nav = $('calc-jump');
+  if (!nav) return;
+  nav.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-jump]');
+    if (!a) return;
+    e.preventDefault(); // the URL hash is the router's, not a page anchor
+    const target = $(a.dataset.jump);
+    if (!target) return;
+    if (target.tagName === 'DETAILS') target.open = true;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    const focusEl = target.tagName === 'DETAILS' ? target.querySelector('summary') : target;
+    if (focusEl && !focusEl.hasAttribute('tabindex') && focusEl.tagName !== 'SUMMARY') focusEl.setAttribute('tabindex', '-1');
+    focusEl?.focus({ preventScroll: true });
+  });
+  if (typeof MutationObserver === 'function') {
+    const mo = new MutationObserver(syncJumpLinks);
+    for (const id of ['season-callout', 'rail-split', 'calc-kpis']) {
+      const el = $(id);
+      if (el) mo.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+    }
+  }
+  syncJumpLinks();
 }
 
 // ---------- Event Listeners ----------
@@ -436,7 +553,8 @@ function bindEvents() {
   document.querySelectorAll('a[data-view], .nav-item[data-view]').forEach((el) => {
     el.addEventListener('click', (e) => {
       e.preventDefault();
-      switchView(el.dataset.view, true, { push: true });
+      if (el.dataset.view === state.view) return switchView(el.dataset.view, true, { push: false });
+      return withViewTransition(() => switchView(el.dataset.view, true, { push: true }));
     });
   });
 
@@ -583,6 +701,7 @@ function bindEvents() {
     setCalculatorSearched(state, true);
     updateHash();
     renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
+    rememberSearch();
     announceStatus('Fare comparison updated.');
   };
   const calcSearchForm = $('calc-search-form');
@@ -596,15 +715,16 @@ function bindEvents() {
     if (btnSearchFares) btnSearchFares.addEventListener('click', submitCalculatorSearch);
   }
 
-  const calcQuickPicks = $('calc-quick-picks');
-  if (calcQuickPicks) {
+  initJumpLinks();
+  renderRecentChips($('calc-recent'), recentSearches);
+  for (const calcQuickPicks of [$('calc-quick-picks'), $('calc-recent')].filter(Boolean)) {
     calcQuickPicks.addEventListener('click', (e) => {
       const chip = e.target.closest('button[data-quick-from]');
       if (!chip) return;
       const from = chip.dataset.quickFrom;
       const to = chip.dataset.quickTo;
       if (!from || !to) return;
-      openCalculatorWithSearch({
+      const opened = openCalculatorWithSearch({
         ...DEFAULT_INPUT,
         from,
         to,
@@ -613,6 +733,7 @@ function bindEvents() {
         fromTflName: null,
         toTflName: null,
       });
+      Promise.resolve(opened).then(rememberSearch, () => {});
       announceStatus(`Loaded ${from} to ${to}.`);
     });
   }
@@ -836,13 +957,16 @@ function initThemeToggle() {
 // ---------- Boot ----------
 registerServiceWorker();
 populateChrome();
-initPlannerView();
-initCrossLondonView();
 initThemeToggle();
 initScrollFades();
-initResponsiveTables();
+initResponsiveTables(document, '.anomalies-table, .card-table');
 bindEvents();
 (async () => {
   await readUrlState();
   switchView(state.view, false, { preserveQuery: true });
+  // Warm the on-demand views once the first page has loaded, so opening them later is instant
+  const warm = () => Object.keys(LAZY_VIEWS).forEach((name) => loadLazyView(name).catch(() => {}));
+  const idle = () => (window.requestIdleCallback ? window.requestIdleCallback(warm, { timeout: 4000 }) : setTimeout(warm, 1500));
+  if (document.readyState === 'complete') idle();
+  else window.addEventListener('load', idle, { once: true });
 })();

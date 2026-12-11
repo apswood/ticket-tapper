@@ -340,6 +340,8 @@
           </form>
         </section>
 
+        <div class="calc-quick-picks calc-recent" id="calc-recent" role="group" aria-label="Your recent searches" hidden></div>
+
         <div class="calc-quick-picks" id="calc-quick-picks" role="group" aria-label="Popular corridor quick picks">
           <span class="calc-quick-picks-label">Popular corridors</span>
           <button type="button" class="btn compact calc-quick-chip" data-quick-from="Hemel Hempstead" data-quick-to="London Euston" data-quick-win="Weekday Super Off-Peak" data-quick-rc="None">Hemel → Euston (WCML)</button>
@@ -363,6 +365,14 @@
 
           <!-- Clean results flow -->
           <div class="calc-results">
+            <nav class="calc-jump" id="calc-jump" aria-label="Jump to part of the results">
+              <a href="#season-callout" data-jump="season-callout">Season</a>
+              <a href="#calc-kpis" data-jump="calc-kpis">Best fare</a>
+              <a href="#rail-split" data-jump="rail-split">Split tickets</a>
+              <a href="#strategies-panel" data-jump="strategies-panel">Compare</a>
+              <a href="#details-corridor-charts" data-jump="details-corridor-charts">Charts</a>
+              <a href="#details-rules-notes" data-jump="details-rules-notes">Rules</a>
+            </nav>
             <div id="calc-special-banner" hidden></div>
             <section class="season-callout" id="season-callout" aria-label="Season and Flexi Season comparison" hidden></section>
 
@@ -609,6 +619,11 @@
             </div>
             <div class="nf-head-actions">
               <span class="pill neutral" id="nf-status-badge">Ready</span>
+              <span class="nf-updated" id="nf-updated" aria-live="off" hidden></span>
+              <button type="button" class="btn nf-icon-btn" id="nf-refresh-btn" title="Refresh now">
+                <svg class="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>
+                <span>Refresh</span>
+              </button>
               <button type="button" class="btn nf-icon-btn" id="nf-expand-btn" aria-pressed="false" title="Expand board (Esc to restore)">
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/></svg>
                 <span id="nf-expand-label">Expand</span>
@@ -660,10 +675,28 @@
               </div>
             </div>
             <span class="nfd-spacer"></span>
-            <button type="button" class="btn" id="nfd-fx" aria-pressed="true" title="Toggle vintage visual effects (CRT scanlines, LED bleed, bulb fade)">Effects on</button>
-            <button type="button" class="btn" id="nfd-sound" aria-pressed="false" title="Toggle station chime and Solari flap sound">Sound off</button>
-            <button type="button" class="btn" id="nfd-fullscreen">Full screen</button>
-            <button type="button" class="btn" id="nfd-close">Close</button>
+            <button type="button" class="btn nfd-tool" id="nfd-fx" aria-pressed="true" title="Toggle vintage visual effects (CRT scanlines, LED bleed, bulb fade) (E)"><svg class="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M8 2v2.5M8 11.5V14M2 8h2.5M11.5 8H14M3.8 3.8l1.7 1.7M10.5 10.5l1.7 1.7M3.8 12.2l1.7-1.7M10.5 5.5l1.7-1.7"/></svg><span class="nfd-tool-label">Effects on</span></button>
+            <button type="button" class="btn nfd-tool" id="nfd-sound" aria-pressed="false" title="Board sounds: flaps, chimes and the start ping (S)"><svg class="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M2.5 6h2.5l3.5-3v10L5 10H2.5zM11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.8a6 6 0 0 1 0 8.4"/></svg><span class="nfd-tool-label">Sound off</span></button>
+            <button type="button" class="btn nfd-tool" id="nfd-fullscreen" title="Full screen (F)"><svg class="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/></svg><span class="nfd-tool-label">Full screen</span></button>
+            <button type="button" class="btn nfd-tool nfd-keys-btn" id="nfd-keys-btn" aria-expanded="false" aria-controls="nfd-keys" title="Keyboard shortcuts (?)"><svg class="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M1.5 4.5h13v7h-13zM4 7h.01M6.5 7h.01M9 7h.01M11.5 7h.01M5 9.5h6"/></svg><span class="nfd-tool-label">Keys</span></button>
+            <button type="button" class="btn nfd-tool" id="nfd-close" title="Close (Esc)"><svg class="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 4l8 8M12 4l-8 8"/></svg><span class="nfd-tool-label">Close</span></button>
+          </div>
+          <div class="nfd-keys" id="nfd-keys" role="region" aria-label="Keyboard shortcuts" hidden>
+            <div class="nfd-keys-head">
+              <h3 class="nfd-keys-title">Keyboard shortcuts</h3>
+              <button type="button" class="nfd-keys-close" id="nfd-keys-close" aria-label="Close shortcuts">&times;</button>
+            </div>
+            <dl class="nfd-keys-list">
+              <div><dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Previous or next page</dd></div>
+              <div><dt><kbd>Space</kbd></dt><dd>Pause or resume paging</dd></div>
+              <div><dt><kbd>1</kbd>&ndash;<kbd>6</kbd></dt><dd>Change era</dd></div>
+              <div><dt><kbd>S</kbd></dt><dd>Sound on or off</dd></div>
+              <div><dt><kbd>E</kbd></dt><dd>Effects on or off</dd></div>
+              <div><dt><kbd>L</kbd></dt><dd>CRT backlit sign on or off</dd></div>
+              <div><dt><kbd>F</kbd></dt><dd>Full screen</dd></div>
+              <div><dt><kbd>?</kbd></dt><dd>Show or hide this list</dd></div>
+              <div><dt><kbd>Esc</kbd></dt><dd>Close the board</dd></div>
+            </dl>
           </div>
           <section class="nfd-next" id="nfd-next" aria-label="Next to go" hidden></section>
           <div class="nfd-board" id="nfd-board" aria-label="Departures board"></div>
@@ -888,7 +921,7 @@
             <span class="meta num" id="fares-count"></span>
           </div>
 
-          <div class="table-wrap">
+          <div class="table-wrap fares-table-wrap">
             <table>
               <thead>
                 <tr>
@@ -948,7 +981,7 @@
               <span class="meta num" id="stations-count">13 stations</span>
             </header>
             <div class="table-wrap">
-              <table>
+              <table class="card-table stations-table">
                 <thead>
                   <tr>
                     <th class="n">Stop</th>
@@ -974,8 +1007,8 @@
         <div class="title-row">
           <div>
             <p class="eyebrow">Fare oddities</p>
-            <h1>Top 5 fare anomalies</h1>
-            <p class="sub" id="anomalies-sub">Where the obvious ticket isn't the cheapest one.</p>
+            <h1>Fare anomalies</h1>
+            <p class="sub" id="anomalies-sub" aria-live="polite">The five biggest savings over the obvious ticket.</p>
           </div>
           <div class="segmented" id="anomalies-corridor-filter" role="group" aria-label="Filter anomalies by corridor">
             <button type="button" data-corridor="ALL" aria-pressed="true">All routes</button>
@@ -1023,7 +1056,7 @@
                 </tr>
               </thead>
               <tbody id="anomalies-tbody">
-                <tr><td colspan="6"><div class="empty-state">Loading fare anomalies…</div></td></tr>
+                <tr><td colspan="6"><div class="skel" role="status"><span class="sr-only">Loading fare anomalies…</span><span class="skel-lines" aria-hidden="true"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></span></div></td></tr>
               </tbody>
             </table>
           </div>
@@ -1090,7 +1123,7 @@
                 </tr>
               </thead>
               <tbody role="rowgroup" id="mined-short-starts-tbody">
-                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="skel" role="status"><span class="sr-only">Loading…</span><span class="skel-lines" aria-hidden="true"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></span></div></td></tr>
               </tbody>
             </table>
           </div>
@@ -1117,7 +1150,7 @@
                 </tr>
               </thead>
               <tbody role="rowgroup" id="mined-splits-tbody">
-                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="skel" role="status"><span class="sr-only">Loading…</span><span class="skel-lines" aria-hidden="true"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></span></div></td></tr>
               </tbody>
             </table>
           </div>
@@ -1144,7 +1177,7 @@
                 </tr>
               </thead>
               <tbody role="rowgroup" id="mined-operator-gaps-tbody">
-                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="skel" role="status"><span class="sr-only">Loading…</span><span class="skel-lines" aria-hidden="true"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></span></div></td></tr>
               </tbody>
             </table>
           </div>
@@ -1171,7 +1204,7 @@
                 </tr>
               </thead>
               <tbody role="rowgroup" id="mined-super-splits-tbody">
-                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="skel" role="status"><span class="sr-only">Loading…</span><span class="skel-lines" aria-hidden="true"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></span></div></td></tr>
               </tbody>
             </table>
           </div>
@@ -1198,7 +1231,7 @@
                 </tr>
               </thead>
               <tbody role="rowgroup" id="mined-open-returns-tbody">
-                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="skel" role="status"><span class="sr-only">Loading…</span><span class="skel-lines" aria-hidden="true"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></span></div></td></tr>
               </tbody>
             </table>
           </div>
@@ -1250,7 +1283,7 @@
           </div>
 
           <div class="table-wrap">
-            <table>
+            <table class="card-table zones-table">
               <thead>
                 <tr>
                   <th>Station</th>
@@ -1309,7 +1342,6 @@
 
   <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./js/charts.js?v=13" defer></script>
   <script type="module" src="./js/app.js?v=27"></script>
 </body>
 </html>

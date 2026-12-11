@@ -263,3 +263,51 @@ export function initResponsiveTables(root = document, selector = '.anomalies-tab
     t.querySelectorAll('tbody').forEach((tb) => mo?.observe(tb, { childList: true }));
   });
 }
+
+// TICK-P11-02 (P4): charts.js is a classic script that defines window.Charts.
+// It is loaded on first use instead of on every page load. The path is relative
+// to the document; build-dist rewrites the literal to the hashed file name.
+let chartsPromise = null;
+export function loadCharts() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('no window'));
+  if (window.Charts) return Promise.resolve(window.Charts);
+  if (!chartsPromise) {
+    chartsPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = './js/charts.js';
+      s.async = true;
+      s.onload = () => (window.Charts ? resolve(window.Charts) : reject(new Error('Charts missing')));
+      s.onerror = () => {
+        chartsPromise = null;
+        reject(new Error('Could not load charts'));
+      };
+      document.head.appendChild(s);
+    });
+  }
+  return chartsPromise;
+}
+
+// Draw with the chart library once it is ready. Draws straight away when loaded.
+export function withCharts(draw) {
+  if (typeof window !== 'undefined' && window.Charts) {
+    draw(window.Charts);
+    return Promise.resolve();
+  }
+  return loadCharts().then(draw, (err) => console.warn(err.message));
+}
+
+// ---------- Shimmer placeholders (TICK-P11-06 D4) ----------
+// Grey bars that stand in for content while it loads. Screen readers hear the label only.
+export function skeletonHtml(lines = 3, label = 'Loading') {
+  const n = Math.max(1, Math.min(12, lines | 0));
+  const bars = '<span class="skel-line"></span>'.repeat(n);
+  return `<div class="skel" role="status"><span class="sr-only">${escapeHtml(label)}…</span><span class="skel-lines" aria-hidden="true">${bars}</span></div>`;
+}
+
+// ---------- Saving bars (TICK-P11-05 U9) ----------
+// A short bar under a saving, its length the % saved, in steps of 10 (classes, no inline styles).
+export function savingBarHtml(pct) {
+  if (!Number.isFinite(pct)) return '';
+  const step = Math.max(1, Math.min(10, Math.round(pct / 10)));
+  return `<span class="saving-bar" aria-hidden="true"><span class="saving-bar-fill sb-${step}"></span></span>`;
+}

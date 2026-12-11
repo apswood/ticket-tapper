@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const root = path.resolve(import.meta.dirname, '..');
 const pubDir = path.join(root, 'public');
@@ -101,6 +102,44 @@ function rewriteHtmlRefs(html, assetMap) {
   return out;
 }
 
+export function stripWildcardAssetRules(headersText) {
+  const out = [];
+  let skipping = false;
+  for (const line of headersText.split(/\r?\n/)) {
+    if (line.trim() && !/^\s/.test(line)) skipping = line.trim() === '/js/*' || line.trim() === '/styles/*';
+    if (!skipping) out.push(line);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+// Static import graph of an ES module (dynamic import() is left out on purpose: those load on demand)
+export function staticImports(source) {
+  const specs = new Set();
+  const re = /(?:^|[;\n}])\s*(?:import|export)\s+(?:[^'"()]*?\sfrom\s+)?(['"])(\.{1,2}\/[^'"]+)\1/g;
+  let m;
+  while ((m = re.exec(source))) specs.add(m[2]);
+  return [...specs];
+}
+
+// modulepreload links for every module the entry imports statically, so the browser fetches the
+// whole boot graph at once instead of discovering it one level at a time (TICK-P11-02).
+function modulePreloadLinks(html, jsDir) {
+  const entries = [...html.matchAll(/<script\s+type="module"\s+src="\.\/(js\/[^"]+)"/g)].map((m) => m[1]);
+  const seen = new Set();
+  const visit = (rel) => {
+    if (seen.has(rel)) return;
+    const file = path.join(jsDir, '..', rel);
+    if (!fs.existsSync(file)) return;
+    seen.add(rel);
+    for (const spec of staticImports(fs.readFileSync(file, 'utf8'))) {
+      visit(path.posix.normalize(path.posix.join(path.posix.dirname(rel), spec.split('?')[0])));
+    }
+  };
+  entries.forEach(visit);
+  entries.forEach((e) => seen.delete(e));
+  return [...seen].sort().map((rel) => `  <link rel="modulepreload" href="./${rel}">`).join('\n');
+}
+
 function build() {
   if (!fs.existsSync(pubDir)) {
     throw new Error(`Missing public directory: ${pubDir}`);
@@ -184,7 +223,10 @@ function build() {
     if (!entry.isFile() || !entry.name.endsWith('.html')) continue;
     const htmlPath = path.join(distDir, entry.name);
     const html = fs.readFileSync(htmlPath, 'utf8').replace(ANALYTICS_PLACEHOLDER, analyticsSnippet);
-    fs.writeFileSync(htmlPath, rewriteHtmlRefs(html, assetMap), 'utf8');
+    let out = rewriteHtmlRefs(html, assetMap);
+    const preloads = modulePreloadLinks(out, jsDir);
+    if (preloads) out = out.replace(/(\s*<\/head>)/i, `\n${preloads}$1`);
+    fs.writeFileSync(htmlPath, out, 'utf8');
   }
 
   // 4. Update precache asset list & cache name in dist/sw.js
@@ -206,7 +248,10 @@ function build() {
   // 5. Append immutable Cache-Control rules for hashed assets in dist/_headers
   const headersPath = path.join(distDir, '_headers');
   if (fs.existsSync(headersPath)) {
-    const existing = fs.readFileSync(headersPath, 'utf8').trimEnd();
+    // Drop the source tree's revalidate-always rules for /js/* and /styles/*: every file there is
+    // fingerprinted in dist/, and Cloudflare joins the headers of all matching rules, so keeping
+    // them would send "max-age=0, must-revalidate, ..., immutable" for the same file (TICK-P11-02).
+    const existing = stripWildcardAssetRules(fs.readFileSync(headersPath, 'utf8')).trimEnd();
     const immutableBlocks = [...assetMap.values()]
       .sort()
       .map((hashedRel) => `/${hashedRel}\n  Cache-Control: public, max-age=31536000, immutable`)
@@ -220,4 +265,4 @@ function build() {
   }
 }
 
-build();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) build();

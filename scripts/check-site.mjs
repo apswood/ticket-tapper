@@ -251,6 +251,39 @@ for (const { full, label, maxBytes } of sizeBudgets) {
   }
 }
 
+// 6b. Boot load budget (TICK-P11-02 P8): what the browser fetches before first paint on each page.
+// Counts every script, stylesheet and modulepreload in the HTML (dist preloads cover the static module graph),
+// measured gzipped. Lazy views, charts and data loaded by import() are outside the budget on purpose.
+if (isDist) {
+  const { gzipSync } = await import('node:zlib');
+  const bootBudgets = [
+    { page: 'index.html', maxRequests: 30, maxKb: 220 },
+    { page: 'why-this-price.html', maxRequests: 10, maxKb: 60 },
+  ];
+  for (const { page, maxRequests, maxKb } of bootBudgets) {
+    const htmlPath = path.join(targetDir, page);
+    if (!fs.existsSync(htmlPath)) continue;
+    const html = fs.readFileSync(htmlPath, 'utf8');
+    const refs = new Set();
+    for (const m of html.matchAll(/<script\b[^>]*\bsrc="(\.?\/[^"]+)"/g)) refs.add(m[1]);
+    for (const m of html.matchAll(/<link\b[^>]*\brel="(?:stylesheet|modulepreload)"[^>]*\bhref="(\.?\/[^"]+)"/g)) refs.add(m[1]);
+    let bytes = gzipSync(html).length;
+    for (const ref of refs) {
+      const file = path.join(targetDir, ref.replace(/^\.?\//, '').split('?')[0]);
+      if (fs.existsSync(file)) bytes += gzipSync(fs.readFileSync(file)).length;
+    }
+    const requests = refs.size + 1;
+    const kb = bytes / 1024;
+    if (requests > maxRequests) fail(`Boot request budget exceeded for dist/${page}: ${requests} > ${maxRequests}`);
+    if (kb > maxKb) fail(`Boot size budget exceeded for dist/${page}: ${kb.toFixed(1)} KB gz > ${maxKb} KB`);
+    if (process.env.BUDGET_REPORT) console.log(`boot ${page}: ${requests} requests, ${kb.toFixed(1)} KB gz`);
+  }
+  const headersText = fs.existsSync(path.join(targetDir, '_headers')) ? fs.readFileSync(path.join(targetDir, '_headers'), 'utf8') : '';
+  if (/^\/(?:js|styles)\/\*\s*$/m.test(headersText)) {
+    fail('dist/_headers still has a /js/* or /styles/* rule; Cloudflare would join it with the immutable per-file rules');
+  }
+}
+
 // 7. Rail Data Marketplace (RDM) Open Licence compliance & secret hygiene (ADR-0007)
 const rdmChecks = [
   { re: /\bNational Rail\b/i, msg: `Missing mandatory "National Rail" attribution in ${targetName}/index.html (RDM Schedule 1 s.8)` },

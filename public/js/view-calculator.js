@@ -8,8 +8,8 @@ import {
   STATION_BY_NAME,
   ROUTE_META,
   MAIN_ROUTES,
-} from './data.js?v=7';
-import { evaluateJourney, calcWeeklyCurve, formatGBP } from './engine.js?v=8';
+} from './data.js';
+import { evaluateJourney, calcWeeklyCurve, formatGBP } from './engine.js';
 import { describeTravelDate, windowMismatchNote, formatTravelDate, parseInputValue } from './travel-date.js';
 import {
   ensureTflZonesLoaded,
@@ -17,7 +17,7 @@ import {
   searchUnifiedStations,
   resolveStation,
   tflPickZoneLabel,
-} from './tfl-lookup.js?v=5';
+} from './tfl-lookup.js';
 import {
   $,
   tok,
@@ -25,6 +25,7 @@ import {
   escapeHtml,
   announceStatus,
   syncSegmentedThumb,
+  withCharts,
 } from './ui-utils.js';
 import { renderCorridor } from './corridor-svg.js';
 import { renderSeasonCallout } from './season-callout.js';
@@ -284,7 +285,7 @@ export function renderCalcChart(result, chartMode) {
         ? { value: result.outerStation.paygWeeklyCap, label: `Weekly cap ${gbpFmt(result.outerStation.paygWeeklyCap)}` }
         : null;
 
-    window.Charts.bars(stage, {
+    withCharts((C) => C.bars(stage, {
       labels,
       values,
       highlight: winIdx,
@@ -311,7 +312,7 @@ export function renderCalcChart(result, chartMode) {
         }
         announceStatus(`${opt.label}: ${gbpFmt(opt.weekly)}.${opt.notes ? ' Strategy details expanded.' : ''}`);
       },
-    });
+    }));
 
     noteEl.textContent =
       result.savingsVsDirect > 0
@@ -371,7 +372,7 @@ export function renderCalcChart(result, chartMode) {
       }
     }
 
-    window.Charts.line(stage, {
+    withCharts((C) => C.line(stage, {
       labels: curve.labels,
       series: lineSeries,
       height: 212,
@@ -381,7 +382,7 @@ export function renderCalcChart(result, chartMode) {
       legend: legendSlot,
       activeX,
       crossover,
-    });
+    }));
 
     noteEl.textContent = curve.capValue
       ? `Contactless caps automatically at £${curve.capValue.toFixed(2)} Mon–Sun (${result.outerStation.crs}); paper tickets scale linearly.`

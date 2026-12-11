@@ -1555,11 +1555,18 @@ body.nfd-open {
 }
 
 .nfd-next-meta {
+  flex: 1 1 0;
+  min-width: 6em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--nfd-muted);
   font-size: 0.75em;
 }
 
 .nfd-next-due {
+  flex: none;
+  white-space: nowrap;
   margin-left: auto;
   color: var(--nfd-amber);
   font-size: 1.5em;
@@ -1654,6 +1661,10 @@ body.nfd-open {
 
 .nfd-status.is-late {
   color: #ffb454;
+}
+
+.nfd-arr {
+  white-space: nowrap;
 }
 
 .nfd-arr small {
@@ -1838,6 +1849,15 @@ body.nfd-open {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* Due stays beside the destination; the origin and platform line sits underneath */
+  .nfd-next-meta {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .nfd.is-solari .nfd-arr-mins { display: none; }
+  .nfd.is-solari .sf-word-status { min-width: 0; }
+  .nfd.is-solari .sf-word-due { min-width: 3.6em; }
+  .nfd.is-solari .sf-word-num { min-width: 1.6em; }
 }
 
 /* ==================== Dashboard Themes ==================== */
@@ -2227,6 +2247,79 @@ body.nfd-open {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 
+/* Word and number modules: one wide flap per unit (status, arrival hour and minute, journey
+   time, countdown), set apart from the per-letter tiles by a wider, flatter printed face */
+.nfd.is-solari .sf-word {
+  position: relative;
+  display: inline-block;
+  padding: 1px 0.4em;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #23282f 0 49%, #15191d 51% 100%);
+  color: #ffffff;
+  font-size: 0.82em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.75);
+}
+
+.nfd.is-solari .sf-word::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+
+.nfd.is-solari .sf-word-status { min-width: 7.4em; }
+.nfd.is-solari .sf-word-mins { min-width: 4.4em; color: #c4cad3; }
+.nfd.is-solari .sf-word-due { min-width: 4.2em; color: #f0c430; }
+.nfd.is-solari .sf-word-num { min-width: 1.9em; padding-inline: 0.2em; font-size: 1em; letter-spacing: 0.02em; }
+.nfd.is-solari .nfd-arr-time { display: inline-flex; align-items: center; gap: 1px; }
+.nfd.is-solari .nfd-next-due .sf-word { font-size: 0.7em; }
+
+.nfd.is-solari .nfd-status.is-late .sf-word {
+  background: linear-gradient(180deg, #f3ca3c 0 49%, #e2b522 51% 100%);
+  color: #111417;
+}
+
+.nfd.is-solari .nfd-status.is-cancelled .sf-word {
+  background: linear-gradient(180deg, #d23a32 0 49%, #b82c25 51% 100%);
+  color: #ffffff;
+}
+
+.nfd.is-solari .sf-word.sf-flip::before {
+  content: attr(data-from);
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  border-radius: inherit;
+  background: inherit;
+  color: inherit;
+  line-height: inherit;
+  text-align: center;
+  clip-path: inset(0 0 50% 0);
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+  animation: nfd-sf-fold 0.1s ease-in forwards;
+  pointer-events: none;
+}
+
+.nfd.is-solari .sf-word.sf-flip {
+  animation: nfd-sf-settle 0.12s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nfd.is-solari .sf-word.sf-flip,
+  .nfd.is-solari .sf-word.sf-flip::before { animation: none; content: none; }
+}
+
 @keyframes nfd-sf-tick {
   0%   { transform: perspective(120px) rotateX(0deg); }
   50%  { transform: perspective(120px) rotateX(-68deg); filter: brightness(0.7); }
@@ -2246,8 +2339,10 @@ body.nfd-open {
   transition: opacity 0.4s;
 }
 
+/* The disclaimer lingers 0.5 s after the toolbar fades, and returns with it */
 .nfd.is-idle .nfd-credit {
   opacity: 0;
+  transition-delay: 0.5s;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2349,10 +2444,24 @@ body.nfd-open {
 .nfd[data-nfd-theme="slats"] .nfd-row.is-cancelled .nfd-dest { text-decoration: line-through; opacity: 0.72; }
 .nfd[data-nfd-theme="slats"] .nfd-from .crs-tag { background: rgba(245, 236, 215, 0.16); color: #f5ecd7; }
 
+/* A real slate chalkboard in a wooden frame: grain, chalk dust that was never quite wiped off,
+   and the eraser's sweeping strokes */
 .nfd[data-nfd-theme="slats"] .nfd-next {
-  background: #0f4c35;
-  border: 2px solid rgba(245, 236, 215, 0.55);
-  border-radius: 0;
+  position: relative;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.55 0 0 0 -0.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 38% 60% at 18% 40%, rgba(236, 240, 230, 0.13), transparent 70%),
+    radial-gradient(ellipse 30% 55% at 58% 70%, rgba(236, 240, 230, 0.09), transparent 70%),
+    radial-gradient(ellipse 26% 50% at 86% 30%, rgba(236, 240, 230, 0.1), transparent 70%),
+    repeating-linear-gradient(172deg, rgba(236, 240, 230, 0.035) 0 2px, transparent 2px 26px),
+    linear-gradient(180deg, #2b4a3c 0%, #24402f 55%, #1d3628 100%);
+  border: 7px solid #5b3a22;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55),
+    inset 0 0 22px rgba(0, 0, 0, 0.45),
+    0 0 0 1px #2e1d10,
+    0 3px 8px rgba(0, 0, 0, 0.5);
   color: #f5ecd7;
 }
 
@@ -2375,10 +2484,7 @@ body.nfd-open {
   padding: 0.28em 0.55em;
   border-top: 1px dashed rgba(245, 236, 215, 0.32);
   border-radius: 2px;
-  background:
-    radial-gradient(ellipse 55% 80% at 24% 55%, rgba(245, 240, 226, 0.11), transparent 72%),
-    radial-gradient(ellipse 45% 70% at 72% 45%, rgba(245, 240, 226, 0.08), transparent 72%),
-    rgba(20, 24, 22, 0.42);
+  background: radial-gradient(ellipse 60% 90% at 30% 55%, rgba(245, 240, 226, 0.07), transparent 75%);
 }
 
 .nfd[data-nfd-theme="slats"] .nfd-ticker-text {
@@ -2593,17 +2699,32 @@ body.nfd-open {
 }
 
 .nfd[data-nfd-theme="crt"].is-crt-flicker .nfd-head {
-  animation: nfd-tube-on 0.34s linear;
+  animation: nfd-tube-on 0.8s linear;
 }
 
+/* Timed with the tube start-up sound in nf-sound.js: starter click, quick ignition
+   blinks at 0.14, 0.30, 0.36, 0.47 and 0.58 s, then the arc holds at 0.68 s */
 @keyframes nfd-tube-on {
-  0%   { filter: brightness(0.45); }
-  22%  { filter: brightness(1.08); }
-  38%  { filter: brightness(0.55); }
-  58%  { filter: brightness(1.12); }
-  74%  { filter: brightness(0.85); }
-  100% { filter: brightness(1); }
+  0%     { filter: brightness(0.3); }
+  17.4%  { filter: brightness(0.3); }
+  17.5%  { filter: brightness(1.1); }
+  23.75% { filter: brightness(0.35); }
+  37.4%  { filter: brightness(0.35); }
+  37.5%  { filter: brightness(1.05); }
+  42.5%  { filter: brightness(0.4); }
+  44.9%  { filter: brightness(0.4); }
+  45%    { filter: brightness(0.95); }
+  47.5%  { filter: brightness(0.4); }
+  58.6%  { filter: brightness(0.45); }
+  58.75% { filter: brightness(1.1); }
+  63.75% { filter: brightness(0.55); }
+  72.4%  { filter: brightness(0.55); }
+  72.5%  { filter: brightness(1); }
+  77.5%  { filter: brightness(0.75); }
+  85%    { filter: brightness(1.12); }
+  100%   { filter: brightness(1); }
 }
+
 
 @media (prefers-reduced-motion: reduce) {
   .nfd[data-nfd-theme="crt"].is-crt-flicker .nfd-head { animation: none; }
@@ -3140,5 +3261,212 @@ body.nfd-open {
 @media (min-width: 900px) {
   .planner-shared-controls {
     flex-wrap: nowrap;
+  }
+}
+
+/* ---- TICK-P11-04 (U5): Solari tiles fold. The old letter's top half drops over the new one ---- */
+.nfd.is-solari .sf-ch.sf-flip::before {
+  content: attr(data-from);
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  border-radius: inherit;
+  background: inherit;
+  color: inherit;
+  line-height: inherit;
+  text-align: center;
+  clip-path: inset(0 0 50% 0);
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+  animation: nfd-sf-fold 0.1s ease-in forwards;
+  pointer-events: none;
+}
+
+.nfd.is-solari .sf-ch.sf-flip {
+  animation: nfd-sf-settle 0.12s ease-out;
+}
+
+@keyframes nfd-sf-fold {
+  from { transform: perspective(140px) rotateX(0deg); filter: brightness(1); }
+  to   { transform: perspective(140px) rotateX(-90deg); filter: brightness(0.45); }
+}
+
+/* The new letter's lower half lands with a small bounce on the hinge */
+@keyframes nfd-sf-settle {
+  0%   { box-shadow: inset 0 -0.55em 0 rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.75); }
+  70%  { transform: translateY(0.5px); }
+  100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.75); transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nfd.is-solari .sf-ch.sf-flip,
+  .nfd.is-solari .sf-ch.sf-flip::before { animation: none; content: none; }
+}
+
+/* ---- TICK-P11-04 (U6): TV mode, in full screen or a phone on its side ---- */
+.nfd.is-tv {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  font-size: clamp(1.05rem, 0.55rem + 1.5vw, 2.1rem);
+}
+
+.nfd.is-tv .nfd-toolbar {
+  position: absolute;
+  bottom: clamp(8px, 1.6vmin, 20px);
+  left: 50%;
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(7, 12, 24, 0.92);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  font-size: 1rem;
+  transform: translateX(-50%);
+  transition: opacity 0.4s, transform 0.4s;
+}
+
+.nfd.is-tv .nfd-toolbar .nfd-spacer { display: none; }
+
+.nfd.is-tv.is-idle .nfd-toolbar:not(:focus-within) {
+  transform: translate(-50%, 10px);
+}
+
+/* A phone on its side: everything shrinks to fit the short screen so more rows show */
+@media (orientation: landscape) and (max-height: 540px) {
+  .nfd.is-tv {
+    font-size: clamp(0.8rem, 3.4vh, 1.05rem);
+    gap: 6px;
+    padding: 8px 14px;
+  }
+  .nfd.is-tv .nfd-head { gap: 12px; }
+  .nfd.is-tv .nfd-kicker { display: none; }
+  .nfd.is-tv .nfd-title { font-size: 1.1em; }
+  .nfd.is-tv .nfd-origins { display: none; }
+  .nfd.is-tv .nfd-clock-time { font-size: clamp(1.4rem, 8vh, 2.2rem); }
+  .nfd.is-tv .nfd-date { display: none; }
+  .nfd.is-tv .nfd-credit { display: none; }
+  .nfd.is-tv[data-nfd-theme] .nfd-next { padding: 0.3em 0.8em; gap: 0.15em; }
+  .nfd.is-tv[data-nfd-theme] .nfd-next-main { flex-wrap: nowrap; align-items: center; }
+  .nfd.is-tv[data-nfd-theme] .nfd-next-time,
+  .nfd.is-tv[data-nfd-theme] .nfd-next-dest { font-size: 1.25em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nfd.is-tv[data-nfd-theme] .nfd-next-meta,
+  .nfd.is-tv[data-nfd-theme] .nfd-ticker { display: none; }
+  .nfd.is-tv[data-nfd-theme] .nfd-next-due { font-size: 1.25em; }
+  .nfd.is-tv[data-nfd-theme] .nfd-row { padding-block: 0.3em; }
+  .nfd.is-tv .nfd-toolbar { font-size: 0.85rem; padding: 6px 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .nfd.is-tv .nfd-toolbar > * { flex: 0 0 auto; }
+}
+
+/* ---- TICK-P11-04 (D7): keyboard shortcuts panel ---- */
+.nfd-keys {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: #0a101e;
+  color: #f8fafc;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  font-family: var(--font-head);
+  font-size: 0.95rem;
+}
+
+.nfd-keys[hidden] { display: none; }
+
+.nfd-keys-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.nfd-keys-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.nfd-keys-close {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.nfd-keys-close:hover { background: rgba(255, 255, 255, 0.16); }
+
+.nfd-keys-list { margin: 0; display: grid; gap: 6px; }
+
+.nfd-keys-list > div {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.nfd-keys-list dt { white-space: nowrap; }
+.nfd-keys-list dd { margin: 0; color: #c9d3e6; }
+
+.nfd-keys kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.4);
+  font: 600 0.85em/1.4 var(--font-mono);
+  text-align: center;
+}
+
+/* No keyboard on most touch screens: keep the toolbar to the buttons that matter */
+@media (hover: none) and (pointer: coarse) {
+  .nfd-keys-btn { display: none; }
+}
+
+/* TICK-P11-05 (U3): freshness beside Refresh */
+.nf-updated {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.nf-updated[hidden] { display: none; }
+.nf-icon-btn.is-spinning .icon { animation: nf-spin 0.8s linear infinite; }
+@keyframes nf-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .nf-icon-btn.is-spinning .icon { animation: none; opacity: 0.5; }
+}
+
+/* TICK-P11-06 (D2): board toolbar buttons with icons */
+.nfd-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.nfd-tool .icon { flex: none; }
+.nfd-tool.is-muted .icon { opacity: 0.55; }
+@media (max-width: 700px) {
+  .nfd-toolbar > .nfd-tool { justify-content: center; }
+}
+@media (max-width: 420px) {
+  /* Icons alone on the narrowest phones; the label stays for screen readers */
+  .nfd-toolbar > .nfd-tool .nfd-tool-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
