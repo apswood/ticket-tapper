@@ -89,3 +89,22 @@ test('errorStateHtml is an alert with a Retry button', () => {
   assert.match(html, /is-error" role="alert"/);
   assert.ok(html.includes('data-reload-app>Retry</button>'));
 });
+
+// TICK-P11-07 (P6): page shells open from cache and refresh in the background
+import fs from 'node:fs';
+
+test('sw.js serves page shells cache-first and only keeps shells whose files are cached', async () => {
+  const src = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  const pick = (name) => src.slice(src.indexOf(`function ${name}(`), src.indexOf('\n}\n', src.indexOf(`function ${name}(`)) + 2);
+  const shellKey = new Function(`${pick('shellKey')}; return shellKey;`)();
+  assert.equal(shellKey('/'), '/');
+  assert.equal(shellKey('/index.html'), '/');
+  assert.equal(shellKey('/why-this-price'), '/why-this-price.html');
+  assert.equal(shellKey('/404.html'), null);
+  const shellAssetsCached = new Function(`return async ${pick('shellAssetsCached')};`)();
+  const cache = (have) => ({ match: async (k) => (have.includes(k) ? {} : undefined) });
+  const html = '<script src="./js/app.1a.js"></script><link href="./styles/app.2b.css">';
+  assert.equal(await shellAssetsCached(html, cache(['/js/app.1a.js', '/styles/app.2b.css'])), true);
+  assert.equal(await shellAssetsCached(html, cache(['/js/app.1a.js'])), false);
+  assert.match(src, /event\.waitUntil\(refresh/);
+});
