@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M11 (UI polish)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `feat/m11-ui-declutter`
-- **Status:** In review (11 Dec 2026). Ships as `package.json` 2.8.0; merging deploys and CI tags 2.8.0
+- **Status:** In review on PR #12 (11 Dec 2026). Ships as `package.json` 2.8.0; merging deploys and CI tags 2.8.0
 
 ---
 
