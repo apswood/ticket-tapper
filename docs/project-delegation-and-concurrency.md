@@ -281,7 +281,7 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 10.4 — View
 
-- [ ] **Stream D (`P2`):** `TICK-P10-04` (The /why-this-price view and traffic path)
+- [x] **Stream D (`P2`):** `TICK-P10-04` (The /why-this-price view and traffic path)
 
 #### Wave 10.5 — Coverage and ladder (2-way parallel)
 

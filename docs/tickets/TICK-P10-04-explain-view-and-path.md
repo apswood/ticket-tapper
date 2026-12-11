@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M10 (Convenience Cost explainer)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `feat/m10-phase10-decoder-view`
-- **Status:** Open (logged 11 Dec 2026)
+- **Status:** Done (11 Dec 2026). `public/why-this-price.html`, `public/js/explain-page.js`, `public/styles/explain.css`; check-site, service worker, headers and smoke test updated
 
 ---
 
@@ -32,7 +32,7 @@ Served at `/why-this-price` so the Worker's traffic labels see real page request
 ## 3. Scope Boundaries & Deliverables
 ### In-Scope (Primary Deliverables)
 - `public/js/view-explain.js`, lazy-loaded like `view-planner.js`, with allowlisted URL params, scope banner generated from the shipped corridors, fares-as-of line (feed sequence and date), attribution and non-endorsement footer.
-- Route plumbing: built `dist/why-this-price/index.html` (or a Worker rewrite), service worker navigation and precache entries, an allowed entry in `scripts/check-site.mjs`.
+- Route plumbing: a top-level `why-this-price.html` (Cloudflare Static Assets serves it at `/why-this-price`, no Worker rewrite needed), service worker navigation and precache entries, an allowed entry in `scripts/check-site.mjs`.
 - A check that `traffic.js` records the path and never the query string.
 
 ### Out-of-Scope (Explicit Non-Goals)
@@ -51,9 +51,9 @@ Served at `/why-this-price` so the Worker's traffic labels see real page request
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Works in light and dark, at 390 px with no horizontal scroll, with keyboard and screen reader. `npm run test:ui` covers the view.
-- [ ] Page requests appear in the traffic labels and the query never does.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] Works in light and dark, at 390 px with no horizontal scroll, with keyboard and screen reader. `npm run test:ui` covers the view.
+- [x] Page requests appear in the traffic labels and the query never does.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 

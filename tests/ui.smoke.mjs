@@ -44,7 +44,9 @@ function startStaticServer(rootDir) {
         return;
       }
 
-      const relPath = reqUrl.pathname === '/' ? 'index.html' : reqUrl.pathname.replace(/^\/+/, '');
+      let relPath = reqUrl.pathname === '/' ? 'index.html' : reqUrl.pathname.replace(/^\/+/, '');
+      // Like Cloudflare Static Assets: /why-this-price serves why-this-price.html
+      if (relPath && !path.extname(relPath) && fs.existsSync(path.join(rootDir, `${relPath}.html`))) relPath += '.html';
       const fullPath = path.resolve(rootDir, decodeURIComponent(relPath));
       if (!fullPath.startsWith(rootDir + path.sep) && fullPath !== rootDir) {
         res.writeHead(403);
@@ -876,6 +878,96 @@ async function run() {
       assert.equal(closeState.fxAfter, false, 'Clicking Effects toggles is-fx off');
       assert.equal(closeState.soundPressed, 'true');
       assert.equal(closeState.hidden, true, 'Close button hides the dashboard');
+    });
+
+
+    // Scenario 7: /why-this-price explainer (TICK-P10-04): deep link, answer, URL state, bad params, mobile width, theme, labels
+    await runScenario('7. /why-this-price explainer: deep link, receipt, URL state, 390px and accessibility basics', async () => {
+      await cdp.setViewport(1280, 900, false);
+      const q = 'from=EUS&to=MKC&date=2026-12-12&time=16%3A16&price=18.90&fare=Super+Off-Peak+Return&op=VT&rc=Network+Railcard';
+      await cdp.navigate(`${origin}/why-this-price?${q}`);
+      const page = await cdp.waitFor(`() => {
+        if (document.documentElement.dataset.explainReady !== '1') return null;
+        const pill = document.querySelector('#explain-result .pill');
+        if (!pill) return null;
+        return {
+          pill: pill.textContent,
+          receipt: document.querySelector('#explain-result dl.receipt')?.textContent || '',
+          rows: document.querySelectorAll('#explain-result .explain-table tbody tr').length,
+          h1: document.querySelectorAll('h1').length,
+          scope: document.getElementById('explain-scope').textContent,
+          asOf: document.getElementById('explain-asof').textContent,
+          live: document.getElementById('explain-result').getAttribute('aria-live'),
+          caption: Boolean(document.querySelector('#explain-result .explain-table caption')),
+          title: document.title,
+        };
+      }`, { label: 'explainer result' });
+      assert.equal(page.pill, 'Matched exactly');
+      assert.match(page.receipt, /Super Off-Peak Return \(OPR\)/);
+      assert.match(page.receipt, /Avanti West Coast only/);
+      assert.match(page.receipt, /Network Railcard: £12\.55/);
+      assert.equal(page.rows, 18, 'every published fare for the pair is listed');
+      assert.equal(page.h1, 1);
+      assert.match(page.scope, /Other journeys may be missing or wrong/);
+      assert.match(page.asOf, /fares file 972/);
+      assert.equal(page.live, 'polite');
+      assert.equal(page.caption, true);
+      assert.match(page.title, /Why this price/);
+
+      // every control has a label, and the licence notices are on the page
+      const a11y = await cdp.evaluate(`() => ({
+        unlabelled: [...document.querySelectorAll('#explain-form input, #explain-form select')].filter((el) => !document.querySelector('label[for="' + el.id + '"]')).map((el) => el.id),
+        licence: /National Rail/.test(document.body.textContent) && /Rail Delivery Group/.test(document.body.textContent) && /endorses/.test(document.body.textContent) && /as is/.test(document.body.textContent),
+        skip: Boolean(document.querySelector('a.skip-link[href="#main-content"]')),
+        bannedParams: location.search,
+      })`);
+      assert.deepEqual(a11y.unlabelled, []);
+      assert.equal(a11y.licence, true);
+      assert.equal(a11y.skip, true);
+
+      // changing the form updates the answer and the URL query
+      await cdp.evaluate(`() => {
+        document.getElementById('ex-price').value = '19.20';
+        document.getElementById('ex-op').value = 'LM';
+        document.getElementById('ex-fare').value = '';
+        document.getElementById('ex-rc').value = '';
+        document.getElementById('explain-form').requestSubmit();
+      }`);
+      const second = await cdp.waitFor(`() => {
+        const t = document.querySelector('#explain-result .explain-answer header .meta')?.textContent || '';
+        return /£19\\.20/.test(t) ? { text: t, search: location.search, hasLd: document.body.textContent.includes('SOK') } : null;
+      }`, { label: 'updated answer' });
+      assert.match(second.search, /price=19\.20/);
+      assert.match(second.search, /op=LM/);
+      assert.ok(!/rc=/.test(second.search), 'an empty Railcard is not written to the URL');
+      assert.equal(second.hasLd, true);
+
+      // unknown or malformed parameters are ignored, never echoed
+      await cdp.navigate(`${origin}/why-this-price?from=XXX&to=%3Cimg%20src%3Dx%3E&price=abc&op=ZZ&date=nope`);
+      const bad = await cdp.waitFor(`() => document.documentElement.dataset.explainReady === '1' ? {
+        from: document.getElementById('ex-from').value, to: document.getElementById('ex-to').value, price: document.getElementById('ex-price').value,
+        result: document.getElementById('explain-result').children.length, img: document.querySelectorAll('img[src="x"]').length,
+      } : null`, { label: 'bad params page' });
+      assert.deepEqual(bad, { from: '', to: '', price: '', result: 0, img: 0 });
+
+      // 390px: no horizontal scroll
+      await cdp.setViewport(390, 844, true);
+      await cdp.navigate(`${origin}/why-this-price?${q}`);
+      await cdp.waitFor(`() => document.querySelector('#explain-result .pill') ? true : null`, { label: 'mobile result' });
+      const overflow = await cdp.evaluate(`() => document.documentElement.scrollWidth - window.innerWidth`);
+      assert.ok(overflow <= 1, 'page scrolls sideways by ' + overflow + 'px at 390px');
+
+      // theme toggle works and persists
+      await cdp.setViewport(1280, 900, false);
+      const theme = await cdp.evaluate(`() => {
+        const btn = document.getElementById('theme-toggle');
+        const before = document.documentElement.dataset.theme || '';
+        btn.click();
+        return { before, after: document.documentElement.dataset.theme, stored: localStorage.getItem('ticket-tapper-theme') };
+      }`);
+      assert.ok(theme.after === 'light' || theme.after === 'dark');
+      assert.equal(theme.stored, theme.after);
+      assert.notEqual(theme.after, theme.before);
     });
 
     const totalMs = (performance.now() - suiteStart).toFixed(0);

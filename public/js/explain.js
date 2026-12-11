@@ -41,7 +41,7 @@ function operatorLabel(data, route) {
   if (only?.length) return { text: `${only.map(nameOf).join(' or ')} only`, only, not: null };
   if (not?.length) return { text: `Any operator except ${not.map(nameOf).join(', ')}`, only: null, not };
   const plain = /^(ANY PERMITTED|\.?)$/i.test((name || '').trim());
-  return { text: plain ? 'Any permitted route and operator' : titleCase(name || 'Any permitted'), only: null, not: null, rule: !plain };
+  return { text: plain ? 'Any permitted route' : titleCase(name || 'Any permitted'), only: null, not: null, rule: !plain };
 }
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s/&(-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
 

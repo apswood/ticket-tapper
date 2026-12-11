@@ -23,6 +23,7 @@ for (const rel of [
   'robots.txt',
   'index.html',
   '404.html',
+  'why-this-price.html',
   'manifest.webmanifest',
   'sw.js',
   'apple-touch-icon.png',
@@ -116,7 +117,7 @@ for (const file of files) {
 }
 
 // 2b. Web Analytics beacon: public/ holds a build placeholder, dist/ must hold the real beacon
-for (const page of ['index.html', '404.html']) {
+for (const page of ['index.html', '404.html', 'why-this-price.html']) {
   const pagePath = path.join(targetDir, page);
   if (!fs.existsSync(pagePath)) continue;
   const pageText = fs.readFileSync(pagePath, 'utf8');
@@ -133,6 +134,7 @@ for (const page of ['index.html', '404.html']) {
 // 3. No em dashes in UI markup, stylesheets, or README
 const emDashFiles = [
   path.join(targetDir, 'index.html'),
+  path.join(targetDir, 'why-this-price.html'),
   path.join(root, 'README.md'),
 ];
 const stylesDir = path.join(targetDir, 'styles');
@@ -258,6 +260,15 @@ const rdmChecks = [
 ];
 for (const { re, msg } of rdmChecks) {
   if (!re.test(indexHtml)) fail(msg);
+}
+// The explainer page shows feed data, so it carries the same attribution, non-endorsement and "as is" notices (TICK-P10-04)
+const explainPagePath = path.join(targetDir, 'why-this-price.html');
+if (fs.existsSync(explainPagePath)) {
+  const explainHtml = fs.readFileSync(explainPagePath, 'utf8');
+  for (const { re, msg } of rdmChecks) {
+    if (!re.test(explainHtml)) fail(msg.replaceAll('/index.html', '/why-this-price.html'));
+  }
+  if (/<script\b(?![^>]*\bsrc=)[^>]*>/i.test(explainHtml)) fail(`Inline script in ${targetName}/why-this-price.html (CSP allows script-src 'self' only)`);
 }
 
 const gitignorePath = path.join(root, '.gitignore');

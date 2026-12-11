@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Why this price? The Convenience Cost explainer | Ticket Tapper Fares</title>
+  <meta name="description" content="Paste a rail fare you have seen and see which ticket it is, which trains it is valid on, when it is barred and whether it is a limited-quota fare. Covers journeys to London on the corridors in Ticket Tapper.">
+  <meta name="author" content="Andrew Wood">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://fares.apswood.uk/why-this-price">
+  <script src="/js/theme-init.js"></script>
+  <link rel="preload" href="/fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles/app.css">
+  <link rel="stylesheet" href="/styles/br.css">
+  <link rel="stylesheet" href="/styles/explain.css">
+  <!-- cf-web-analytics -->
+</head>
+<body class="explain-page">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="explain-bar">
+    <a class="explain-brand" href="/">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="0.5" y="0.5" width="31" height="31" rx="8" fill="#0b132b" stroke="#ffffff" stroke-opacity="0.16"/>
+        <path d="M4 15.5h11.5l5-7.5H28" stroke="#0a3fb8" stroke-width="3.4" stroke-linejoin="round"/>
+        <path d="M4 19.5h13.6l5-7.5H28" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M4 23.5h15.7l5-7.5H28" stroke="#d4251f" stroke-width="3.4" stroke-linejoin="round"/>
+      </svg>
+      <span>Ticket Tapper Fares</span>
+    </a>
+    <nav class="explain-bar-links" aria-label="Site">
+      <a class="btn ghost" href="/">Fare calculator</a>
+      <button type="button" class="btn ghost" id="theme-toggle" data-theme-toggle aria-pressed="false">Night service</button>
+    </nav>
+  </header>
+
+  <main id="main-content" class="explain-main" tabindex="-1">
+    <div class="title-row">
+      <div>
+        <p class="eyebrow">The Convenience Cost</p>
+        <h1>Why this price?</h1>
+        <p class="sub">Booking sites show several prices for one journey. Much of the gap between them is the Convenience Cost: what it costs to pick the train, the operator or the time. Enter what you saw to find out which ticket it is and what it asks of you.</p>
+      </div>
+    </div>
+
+    <p class="notice-banner" id="explain-scope" role="note">Loading the fares data.</p>
+
+    <section class="panel" aria-labelledby="explain-form-title">
+      <header>
+        <div>
+          <h2 id="explain-form-title">What did you see?</h2>
+          <p class="meta">Station pair, date and time are enough. A price makes the answer exact.</p>
+        </div>
+      </header>
+      <form id="explain-form" class="explain-form" novalidate>
+        <div class="field">
+          <label for="ex-from">From</label>
+          <select id="ex-from" class="input" required></select>
+        </div>
+        <div class="field">
+          <label for="ex-to">To</label>
+          <select id="ex-to" class="input" required></select>
+        </div>
+        <div class="field">
+          <label for="ex-date">Date of travel</label>
+          <input type="date" id="ex-date" class="input" required>
+        </div>
+        <div class="field">
+          <label for="ex-time">Departure time</label>
+          <input type="time" id="ex-time" class="input" required>
+        </div>
+        <div class="field">
+          <label for="ex-price">Price you saw (optional)</label>
+          <input type="text" inputmode="decimal" id="ex-price" class="input" placeholder="e.g. 17.90" autocomplete="off" aria-describedby="ex-price-hint">
+          <span class="hint" id="ex-price-hint">In pounds, for one adult.</span>
+        </div>
+        <div class="field">
+          <label for="ex-fare">Fare name (optional)</label>
+          <input type="text" id="ex-fare" class="input" maxlength="40" placeholder="e.g. Off-Peak Day Return" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="ex-op">Train operator (optional)</label>
+          <select id="ex-op" class="input"></select>
+        </div>
+        <div class="field">
+          <label for="ex-rc">Railcard (optional)</label>
+          <select id="ex-rc" class="input"></select>
+        </div>
+        <div class="explain-actions">
+          <button type="submit" class="btn primary" id="ex-go">Explain this price</button>
+          <button type="button" class="btn" id="ex-clear">Clear</button>
+        </div>
+      </form>
+      <p class="form-error" id="ex-error" role="alert" hidden></p>
+    </section>
+
+    <div id="explain-result" aria-live="polite" aria-atomic="false"></div>
+
+    <section class="panel explain-notes" aria-label="About this explainer">
+      <p class="meta" id="explain-asof"></p>
+      <p class="meta">Quota fares such as Advance and Lumo fixed-train fares are not in the published fares. They are shown as seen and never predicted. This page does not sell tickets or show live availability. Always check the conditions before you buy.</p>
+      <p class="meta">Powered by <strong>National Rail</strong> fares data via the Rail Data Marketplace, published by <strong>Rail Delivery Group</strong> under the RDM Open Data Sharing Agreement. Neither Rail Delivery Group nor National Rail endorses Ticket Tapper or its use of the data. Licensed data is provided on an &ldquo;as is&rdquo; basis without warranty of accuracy or fitness for purpose, and all liability for loss arising from reliance on it is excluded to the fullest extent permitted by law. <a href="/#disclaimer">Disclaimer &amp; licences</a>.</p>
+    </section>
+  </main>
+
+  <script type="module" src="/js/explain-page.js"></script>
+</body>
+</html>

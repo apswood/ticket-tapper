@@ -7,8 +7,8 @@ import path from 'node:path';
 import { loadFares } from './miner/fares.mjs';
 import { loadValidity } from './miner/validity.mjs';
 import { MINE_DATE, RAILCARD_FEED_CODES, appStations, tfl } from './miner/app-context.mjs';
-import { STATIONS } from '../public/js/data.js';
-import { explainPairs, explainSourceHash } from './explain/scope.mjs';
+import { ROUTE_META, STATIONS } from '../public/js/data.js';
+import { THROUGH_LINES, explainPairs, explainSourceHash } from './explain/scope.mjs';
 
 // The three day types the restriction bars are given for (a weekday, a Saturday and a Sunday)
 const DAY_DATES = { wd: MINE_DATE, sa: process.env.TT_WEEKEND_DATE || '2027-01-16', su: process.env.TT_SUNDAY_DATE || '2027-01-17' };
@@ -108,6 +108,8 @@ const meta = {
   dayDates: DAY_DATES,
   faresSequence: sequence(dirs.fares),
   feedGenerated: generated(dirs.fares),
+  corridors: [...new Set(appStations.filter((x) => stationsUsed.has(x.crs)).flatMap((x) => x.routes))].map((id) => [id, ROUTE_META[id]?.long || id]),
+  throughLines: THROUGH_LINES.map((t) => [t.id, t.id === 'TL' ? 'Thameslink' : 'Elizabeth line']),
   railcards: railcardCodes,
   railcardNames: Object.keys(RAILCARD_FEED_CODES),
   outsideNetworkArea: STATIONS.filter((x) => x.networkRcArea === false && stationsUsed.has(x.crs)).map((x) => x.crs).sort(),

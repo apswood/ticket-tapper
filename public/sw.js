@@ -1,9 +1,10 @@
-const CACHE_NAME = 'ticket-tapper-v35';
+const CACHE_NAME = 'ticket-tapper-v36';
 
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/404.html',
+  '/why-this-price.html',
   '/favicon.svg',
   '/icon-192.png',
   '/icon-512.png',
@@ -12,6 +13,7 @@ const PRECACHE_ASSETS = [
   '/styles/app.css',
   '/styles/br.css',
   '/styles/planner.css',
+  '/styles/explain.css',
   '/js/theme-init.js',
   '/js/charts.js',
   '/js/app.js',
@@ -24,6 +26,7 @@ const PRECACHE_ASSETS = [
   '/js/anomalies.js',
   '/js/explain-data.js',
   '/js/explain.js',
+  '/js/explain-page.js',
   '/js/mined-anomalies-data.js',
   '/js/mined-anomalies.js',
   '/js/rail-splits-data.js',
@@ -106,6 +109,7 @@ self.addEventListener('fetch', (event) => {
         .catch(() =>
           caches
             .match(request)
+            .then((cached) => cached || (url.pathname === '/why-this-price' ? caches.match('/why-this-price.html') : null))
             .then((cached) => cached || caches.match('/index.html'))
             .then((cached) => cached || caches.match('/'))
         )

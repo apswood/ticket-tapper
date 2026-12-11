@@ -105,6 +105,25 @@ test('writes exactly one data point per request in the documented field order', 
   assert.deepEqual(p.doubles, [1, 200, 0]);
 });
 
+test('/why-this-price is labelled by path only: the journey in the query string is never recorded', async () => {
+  const { e, points } = env();
+  const url = 'https://fares.apswood.uk/why-this-price?from=EUS&to=MKC&date=2026-12-12&time=16%3A16&price=17.90&fare=Off-Peak&rc=Network+Railcard';
+  let served = null;
+  e.ASSETS.fetch = async (request) => {
+    served = new URL(request.url).pathname;
+    return new Response('<html>explain</html>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+  };
+  const res = await worker.fetch(req(HUMANS.chrome, { country: 'GB' }, url), e, {});
+  assert.equal(res.status, 200);
+  assert.equal(served, '/why-this-price', 'the Worker passes the page request on to the static assets');
+  assert.equal(points.length, 1);
+  assert.equal(points[0].blobs[3], '/why-this-price');
+  const everything = JSON.stringify(points[0]);
+  for (const secret of ['EUS', 'MKC', '17.90', '2026-12-12', 'Railcard', 'from=', 'price=']) {
+    assert.ok(!everything.includes(secret), `data point leaks ${secret}`);
+  }
+});
+
 test('user agent blob is cut to 256 characters', async () => {
   const { e, points } = env();
   await worker.fetch(req('Mozilla/5.0 ' + 'x'.repeat(500)), e, {});
