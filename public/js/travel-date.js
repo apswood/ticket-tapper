@@ -38,6 +38,50 @@ const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 /** 'weekday' or 'weekend' for a Date (bank holidays are not known here). Shared with the fare explainer (M10). */
 export const dayType = (d) => (isWeekend(d) ? 'weekend' : 'weekday');
 
+// Easter Sunday (Gregorian), for Good Friday and Easter Monday
+function easterSunday(year) {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(year, month - 1, day);
+}
+
+/** Bank holidays in England and Wales as 'YYYY-MM-DD' strings (substitute days included). */
+export function bankHolidays(year) {
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const nextMon = (d) => (d.getDay() === 6 ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 2) : d.getDay() === 0 ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) : d);
+  const nthMonday = (month, n) => {
+    const first = new Date(year, month, 1);
+    return new Date(year, month, 1 + ((8 - first.getDay()) % 7) + 7 * (n - 1));
+  };
+  const lastMonday = (month) => {
+    const last = new Date(year, month + 1, 0);
+    return new Date(year, month, last.getDate() - ((last.getDay() + 6) % 7));
+  };
+  const easter = easterSunday(year);
+  const offset = (n) => new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() + n);
+  const christmas = new Date(year, 11, 25);
+  const boxing = new Date(year, 11, 26);
+  // Christmas and Boxing Day: when one falls on a weekend the substitute goes to the next free weekday
+  const xmas = nextMon(christmas);
+  let box = nextMon(boxing);
+  if (box.getTime() === xmas.getTime()) box = new Date(box.getFullYear(), box.getMonth(), box.getDate() + 1);
+  return new Set([
+    ymd(nextMon(new Date(year, 0, 1))), ymd(offset(-2)), ymd(offset(1)), ymd(nthMonday(4, 1)), ymd(lastMonday(4)),
+    ymd(lastMonday(7)), ymd(xmas), ymd(box),
+  ]);
+}
+
+export const isBankHoliday = (d) => bankHolidays(d.getFullYear()).has(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+
+/** 'wd', 'sa', 'su' or 'bh' for a Date: the day types fare restrictions are written for (M10 explainer). */
+export function restrictionDay(d) {
+  if (isBankHoliday(d)) return 'bh';
+  return d.getDay() === 6 ? 'sa' : d.getDay() === 0 ? 'su' : 'wd';
+}
+
 /** Minutes after midnight, as the miner and timetable use them (08:30 is 510). */
 export const minutesOfDay = (d) => d.getHours() * 60 + d.getMinutes();
 

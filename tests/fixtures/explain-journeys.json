@@ -972,7 +972,8 @@
         "fare": "LUMOFIXED",
         "pence": 690,
         "match": "quota",
-        "minerCheck": "Timetable has a LF (Lumo) 16:19 EUS-MKC 16:56 train; route 01476 (LUMO STG ONLY) is valid for it and for no other train in the 15:30-17:30 window."
+        "minerCheck": "Timetable has a LF (Lumo) 16:19 EUS-MKC 16:56 train; route 01476 (LUMO STG ONLY) is valid for it and for no other train in the 15:30-17:30 window.",
+        "operator": "LF"
       }
     },
     "singlesSeen": [
@@ -1070,29 +1071,75 @@
       ],
       "trainLists": {
         "avantiOnlyOut": [
-          "16:16",
-          "16:43",
-          "16:53"
+          {
+            "dep": "16:16",
+            "operator": "VT"
+          },
+          {
+            "dep": "16:43",
+            "operator": "VT"
+          },
+          {
+            "dep": "16:53",
+            "operator": "VT"
+          }
         ],
         "avantiOnlyBack": [
-          "18:17",
-          "18:29",
-          "18:55"
+          {
+            "dep": "18:17",
+            "operator": "VT"
+          },
+          {
+            "dep": "18:29",
+            "operator": "VT"
+          },
+          {
+            "dep": "18:55",
+            "operator": "VT"
+          }
         ],
         "anyPermittedOut": [
-          "16:23",
-          "16:39",
-          "16:46",
-          "16:56"
+          {
+            "dep": "16:23",
+            "operator": "LM"
+          },
+          {
+            "dep": "16:39",
+            "operator": "LM"
+          },
+          {
+            "dep": "16:46",
+            "operator": "LM"
+          },
+          {
+            "dep": "16:56",
+            "operator": "LM"
+          }
         ],
         "anyPermittedBack": [
-          "18:30",
-          "18:35",
-          "18:49",
-          "19:00",
-          "19:05"
+          {
+            "dep": "18:30",
+            "operator": "LM"
+          },
+          {
+            "dep": "18:35",
+            "operator": "LM"
+          },
+          {
+            "dep": "18:49",
+            "operator": "LM"
+          },
+          {
+            "dep": "19:00",
+            "operator": "LM"
+          },
+          {
+            "dep": "19:05",
+            "operator": "LM"
+          }
         ],
-        "minerCheck": "Route 00043 is valid on exactly the Avanti trains in the window and 00023 on exactly the London Northwestern trains, for all four lists, using loadTrains and routeValid on the dated Saturdays."
+        "minerCheck": "Route 00043 is valid on exactly the Avanti trains in the window and 00023 on exactly the London Northwestern trains, for all four lists, using loadTrains and routeValid on the dated Saturdays.",
+        "anyPermittedNote": "The booking site labels the 00023 fare \"any permitted\". In the feed route 00023 is \"LNR ONLY\" (London Northwestern, operator LM), and the trains on that list are all London Northwestern."
       }
     }
   },

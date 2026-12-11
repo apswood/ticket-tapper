@@ -277,7 +277,7 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 10.3 — Decoder engine
 
-- [ ] **Stream A (`P2`):** `TICK-P10-03` (Decoder engine with match states, restriction bars and railcards)
+- [x] **Stream A (`P2`):** `TICK-P10-03` (Decoder engine with match states, restriction bars and railcards)
 
 #### Wave 10.4 — View
 

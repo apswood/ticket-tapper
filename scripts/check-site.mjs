@@ -233,8 +233,8 @@ const findJsBudgetFile = (baseName) => {
 const sizeBudgets = [
   { full: findJsBudgetFile('charts'), label: `${targetName}/js/charts.js`, maxBytes: 40 * 1024 },
   { full: findJsBudgetFile('app'), label: `${targetName}/js/app.js`, maxBytes: 95 * 1024 },
-  // Generated fare explainer data (TICK-P10-02): 0.39 MB for the 93 core stations, so 450 KB leaves a little room
-  { full: findJsBudgetFile('explain-data'), label: `${targetName}/js/explain-data.js`, maxBytes: 450 * 1024 },
+  // Generated fare explainer data (TICK-P10-02): 0.42 MB for the 93 core stations, so 500 KB leaves a little room
+  { full: findJsBudgetFile('explain-data'), label: `${targetName}/js/explain-data.js`, maxBytes: 500 * 1024 },
 ];
 for (const { full, label, maxBytes } of sizeBudgets) {
   if (!fs.existsSync(full)) {

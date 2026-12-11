@@ -23,6 +23,7 @@ const PRECACHE_ASSETS = [
   '/js/anomalies-data.js',
   '/js/anomalies.js',
   '/js/explain-data.js',
+  '/js/explain.js',
   '/js/mined-anomalies-data.js',
   '/js/mined-anomalies.js',
   '/js/rail-splits-data.js',

@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M10 (Convenience Cost explainer)
 - **Stream Classification:** Stream A (Core/Engine)
 - **Target Branch:** `feat/m10-phase10-decoder-engine`
-- **Status:** Open (logged 11 Dec 2026)
+- **Status:** Done (11 Dec 2026). `public/js/explain.js`, `restrictionDay` and bank holidays in `public/js/travel-date.js`, `tests/explain.test.mjs`
 
 ---
 
@@ -31,7 +31,7 @@ Match states: `exact`, `ambiguous` (several fares at one price, for example £25
 ## 3. Scope Boundaries & Deliverables
 ### In-Scope (Primary Deliverables)
 - Pure module, no DOM, no new dependencies. Reuse `calcEffectiveFare`, `floorTo5p` and `TOC_NAMES`. Prices in pence at the boundary.
-- Map the entered date to weekday, Saturday, Sunday or bank holiday through the M9 `travel-date.js` helper (add exported `dayType` and `minutesOfDay` there rather than a second copy).
+- Map the entered date to weekday, Saturday, Sunday or bank holiday through `travel-date.js` (`restrictionDay` and `bankHolidays` added there, next to the existing `dayType` and `minutesOfDay`; bank holidays use the Sunday bars).
 - Scope check: both stations have flows in the explain data, otherwise a clear message and no guess.
 - Warn when the date is outside the feed's validity.
 
@@ -51,8 +51,8 @@ Match states: `exact`, `ambiguous` (several fares at one price, for example £25
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Fixtures pass offline: the six Euston to Milton Keynes Saturday fares, both train lists from the Network Railcard screenshot, the £12.55 and £26.75 Network cases, the pinned £6.90 quota case, an `ambiguous` case at £25.30, a Lumo-only `LSO` case, a weekday evening peak with restriction bars, the Network £13 and 16-25 £12 minimums, an out-of-scope pair and an unknown fare name.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] Fixtures pass offline: the six Euston to Milton Keynes Saturday fares, both train lists from the Network Railcard screenshot, the £12.55 and £26.75 Network cases, the pinned £6.90 quota case, an `ambiguous` case at £25.30, a Lumo-only `LSO` case, a weekday evening peak with restriction bars, the Network £13 and 16-25 £12 minimums, an out-of-scope pair and an unknown fare name.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 

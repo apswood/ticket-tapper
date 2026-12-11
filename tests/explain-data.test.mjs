@@ -28,7 +28,8 @@ test('explain data covers the in-scope pairs and nothing else', () => {
 test('every fare points at known tickets, routes, restrictions and operators', () => {
   for (const [k, list] of Object.entries(D.fares)) {
     for (let i = 1; i < list.length; i++) assert.ok(list[i][1] >= list[i - 1][1], `${k} is not cheapest first`);
-    for (const [ticket, pence, restriction, route, toc, boj] of list) {
+    for (const [ticket, pence, restriction, route, toc, boj, cards] of list) {
+      assert.ok(Number.isInteger(cards) && cards >= 0 && cards < 1 << D.meta.railcards.length);
       assert.ok(D.tickets[ticket], `${k}: ticket ${ticket}`);
       assert.ok(Number.isInteger(pence) && pence > 0 && pence < 99900);
       assert.ok(!restriction || D.restrictions[restriction], `${k}: restriction ${restriction}`);
