@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M10 (Convenience Cost explainer)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `release/v2.7.0-m10`
-- **Status:** Open (logged 11 Dec 2026)
+- **Status:** Ready to merge (11 Dec 2026). Sidebar link added, `package.json` 2.7.0, shipped on PR #9; merging deploys and CI tags 2.7.0. Links from apswood.uk (separate repo) are not done
 
 ---
 
