@@ -1,2 +1,3 @@
-# Dummy RDM key used only by the mocked fetch in tests/worker.test.mjs (not a real credential)
-eb3f2eddbef3b75c30fcabe5bc4aa13cba3d1ec7:tests/worker.test.mjs:generic-api-key:84
+# Dummy RDM key used only by the mocked fetch in tests/worker.test.mjs (not a real credential).
+# Fingerprints include the commit SHA, so they change whenever history is rewritten.
+73b6f46249d6ffab95ec3ae326439cdc18ab14c9:tests/worker.test.mjs:generic-api-key:84
