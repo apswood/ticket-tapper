@@ -130,3 +130,23 @@ test('rankStationOptions ranks code, then prefix, then word, then anywhere; skip
   assert.deepEqual(rankStationOptions(opts, ''), []);
   assert.deepEqual(rankStationOptions(opts, 'add'), []);
 });
+
+// TICK-P11-07 (U7): line colours for route strips
+import { lineKeysFor, stripWidth } from '../public/js/line-colours.js';
+
+test('lineKeysFor maps line names to TfL colour keys in order', () => {
+  assert.deepEqual(lineKeysFor('Victoria / Piccadilly line', 'LU'), ['victoria', 'piccadilly']);
+  assert.deepEqual(lineKeysFor('Circle / Hammersmith & City line', 'LU'), ['circle', 'hc']);
+  assert.deepEqual(lineKeysFor('Mildmay line (Overground)', 'LO'), ['mildmay']);
+  assert.deepEqual(lineKeysFor('South Western Railway', 'NR'), ['nr']);
+  assert.deepEqual(lineKeysFor('Walk (5 min to East Putney)', 'WALK'), ['walk']);
+  assert.deepEqual(lineKeysFor('', 'LO'), ['overground']);
+  assert.deepEqual(lineKeysFor('Southern', 'NR'), ['nr'], 'Southern is not the Central line');
+});
+
+test('stripWidth keeps short legs visible and caps long ones', () => {
+  assert.equal(stripWidth(2), 1);
+  assert.equal(stripWidth(28), 7);
+  assert.equal(stripWidth(120), 12);
+  assert.equal(stripWidth('x'), 1);
+});

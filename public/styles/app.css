@@ -53,6 +53,29 @@
 
   /* Signals */
   --positive: light-dark(#137a4b, #34d399);
+  /* TfL line colours (digital colour standard 2022; Overground lines 2024) for route strips */
+  --line-bakerloo: #B26300;
+  --line-central: #DC241F;
+  --line-circle: #FFC80A;
+  --line-district: #007D32;
+  --line-hc: #F589A6;
+  --line-jubilee: #838D93;
+  --line-met: #9B0058;
+  --line-northern: light-dark(#000000, #d1d5db);
+  --line-piccadilly: light-dark(#0019A8, #4a63e0);
+  --line-victoria: #039BE5;
+  --line-waterloo: #76D0BD;
+  --line-elizabeth: #60399E;
+  --line-dlr: #00AFAD;
+  --line-overground: #FA7B05;
+  --line-lioness: #FFA600;
+  --line-mildmay: #006FE6;
+  --line-windrush: #DC241F;
+  --line-weaver: #9B0058;
+  --line-suffragette: #18A95D;
+  --line-liberty: #61686B;
+  --line-nr: light-dark(#475569, #94a3b8);
+  --line-walk: var(--muted);
   --negative: light-dark(#b91c1c, #f87171);
   --warning: light-dark(#92400e, #fbbf24);
   --pill-positive-bg: light-dark(#e3f6ec, rgba(16, 185, 129, 0.16));

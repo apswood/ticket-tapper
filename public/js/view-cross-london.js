@@ -7,6 +7,7 @@
  */
 import { findCrossLondonRoutes } from './pathfinder.js';
 import { emptyStateHtml } from './ui-utils.js';
+import { lineKeysFor, stripWidth } from './line-colours.js';
 import { LONDON_NODES } from './london-graph.js';
 import { OSI_RULES, OSI_META, expandOsiRule } from './osi-data.js';
 
@@ -184,6 +185,32 @@ function syncCrossControls() {
   }
 }
 
+// U7: line colour classes for a leg; a second line on a shared section adds ln2-*
+function lineClasses(leg) {
+  const [a, b] = lineKeysFor(leg.line, leg.mode);
+  return `ln-${a}${b ? ` ln2-${b} is-dual` : ''}`;
+}
+
+// U7: the route as a small line strip, a coloured segment per leg with a stop at each change.
+// Decorative: the leg list below carries the same information as text.
+function routeStripHtml(route) {
+  const legs = route?.legs || [];
+  if (!legs.length) return '';
+  const segs = legs
+    .map((leg) => {
+      const title = `${leg.fromName} to ${leg.toName}: ${leg.line}`;
+      return `<span class="rs-seg rs-w${stripWidth(leg.mins)} ${lineClasses(leg)}" title="${escapeHtml(title)}"><i class="rs-stop"></i></span>`;
+    })
+    .join('');
+  const first = legs[0].fromName;
+  const last = legs[legs.length - 1].toName;
+  return `
+    <div class="route-strip" aria-hidden="true">
+      <div class="rs-track">${segs}<i class="rs-stop rs-end"></i></div>
+      <div class="rs-ends"><span>${escapeHtml(first)}</span><span>${escapeHtml(last)}</span></div>
+    </div>`;
+}
+
 function renderRouteCardHtml(title, badgeCls, route) {
   if (!route) {
     return emptyStateHtml('No route found between these stations.');
@@ -231,7 +258,7 @@ function renderRouteCardHtml(title, badgeCls, route) {
           const mb = MODE_BADGES[leg.mode] || { label: leg.mode, cls: 'mode-nr' };
           const stopsText = leg.mode !== 'WALK' && leg.stops > 1 ? ` · ${leg.stops} stops` : '';
           return `
-            <li class="route-leg-item">
+            <li class="route-leg-item ${lineClasses(leg)}">
               <div class="route-leg-top">
                 <span class="route-leg-stations">${escapeHtml(leg.fromName)} → ${escapeHtml(leg.toName)}</span>
                 <span class="route-leg-mins num">${escapeHtml(String(leg.mins))} min</span>
@@ -264,6 +291,7 @@ function renderRouteCardHtml(title, badgeCls, route) {
         <strong class="pathfinder-metric-val num ${badgeCls}">${escapeHtml(formatGbp(route.fareGbp))}</strong>
       </div>
     </div>
+    ${routeStripHtml(route)}
     ${osiHtml}
     ${pinkHtml}
     <ol class="route-legs">${legsHtml}</ol>

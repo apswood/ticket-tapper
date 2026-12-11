@@ -53,6 +53,7 @@ const PRECACHE_ASSETS = [
   '/js/nf-sound.js',
   '/js/recent-searches.js',
   '/js/station-picker.js',
+  '/js/line-colours.js',
   '/js/view-cross-london.js',
 ];
 
