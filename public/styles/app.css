@@ -1962,3 +1962,11 @@ select.input {
 .zone-postcode { margin-top: 2px; }
 .zone-lines { font-size: var(--fs-small); color: var(--muted); }
 .zone-tariff { font-size: var(--fs-small); }
+
+/* D6: an empty state inside a sideways-scrolling table stays in view on phones */
+td > .empty-state {
+  position: sticky;
+  left: 0;
+  max-width: calc(100vw - 48px);
+  box-sizing: border-box;
+}
