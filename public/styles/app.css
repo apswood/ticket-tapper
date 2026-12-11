@@ -86,7 +86,7 @@
   --chart-1: light-dark(#1463c9, #3b82f6);
   --chart-2: light-dark(#64748b, #94a3b8);
   --chart-3: light-dark(#94a3b8, #64748b);
-  --chart-muted: light-dark(#cbd5e1, #334155);
+  --chart-muted: light-dark(#cbd5e1, #5a6d8c);
   --chart-mark: light-dark(#111827, #eef2f9);
   --chart-span: 0.07;
   --grid: light-dark(#e2e8f0, #1e2d48);
@@ -1669,3 +1669,207 @@ select.input {
 .fare-notes-main { color: var(--text); }
 .fare-notes-main.is-clamped { color: var(--warning); }
 .fare-notes-sub { margin-top: 2px; }
+
+/* ---------- Results jump links (TICK-P11-05 U1) ---------- */
+/* One line of links to each part of the results; scrolls sideways on phones, never wraps. */
+.calc-jump {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding: 2px;
+}
+.calc-jump::-webkit-scrollbar { display: none; }
+.calc-jump a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out);
+}
+.calc-jump a:hover { background: var(--accent-wash); border-color: var(--accent); }
+.calc-jump a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.calc-jump a[hidden] { display: none; }
+#calc-kpis, #season-callout, #rail-split, #strategies-panel, #details-corridor-charts, #details-rules-notes { scroll-margin-top: 16px; }
+@media (max-width: 900px) {
+  #calc-kpis, #season-callout, #rail-split, #strategies-panel, #details-corridor-charts, #details-rules-notes { scroll-margin-top: 72px; }
+}
+
+/* ---------- Recent searches (TICK-P11-05 U2) ---------- */
+.calc-recent[hidden] { display: none; }
+#view-calculator[data-searched="true"] .calc-recent:not([hidden]) {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 0;
+  margin-bottom: 12px;
+}
+
+/* ---------- Shimmer placeholders (TICK-P11-06 D4) ---------- */
+/* Stand-ins while content loads: soft bars with a slow sheen; still bars with reduced motion. */
+.skel { padding: 14px 4px; }
+.skel-lines { display: grid; gap: 12px; }
+.skel-line {
+  display: block;
+  height: 14px;
+  width: 92%;
+  border-radius: var(--radius-tag);
+  background: linear-gradient(90deg, var(--rule) 0%, var(--raised) 40%, var(--rule) 80%);
+  background-size: 300% 100%;
+  animation: skel-sheen 1.4s var(--ease-in-out) infinite;
+}
+.skel-line:nth-child(6n + 2) { width: 78%; }
+.skel-line:nth-child(6n + 3) { width: 86%; }
+.skel-line:nth-child(6n + 4) { width: 64%; }
+.skel-line:nth-child(6n + 5) { width: 88%; }
+.skel-line:nth-child(6n + 6) { width: 72%; }
+@keyframes skel-sheen {
+  from { background-position: 100% 0; }
+  to { background-position: -50% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel-line { animation: none; }
+}
+
+/* ---------- Saving bars (TICK-P11-05 U9) ---------- */
+.saving-bar {
+  display: block;
+  width: 64px;
+  height: 4px;
+  margin: 4px 0 2px auto;
+  border-radius: var(--radius-pill);
+  background: var(--rule);
+  overflow: hidden;
+}
+.saving-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--positive);
+  transform-origin: left center;
+  animation: saving-grow var(--t-calm) var(--ease-out) both;
+}
+.saving-bar-fill.sb-1 { width: 10%; }
+.saving-bar-fill.sb-2 { width: 20%; }
+.saving-bar-fill.sb-3 { width: 30%; }
+.saving-bar-fill.sb-4 { width: 40%; }
+.saving-bar-fill.sb-5 { width: 50%; }
+.saving-bar-fill.sb-6 { width: 60%; }
+.saving-bar-fill.sb-7 { width: 70%; }
+.saving-bar-fill.sb-8 { width: 80%; }
+.saving-bar-fill.sb-9 { width: 90%; }
+.saving-bar-fill.sb-10 { width: 100%; }
+@keyframes saving-grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .saving-bar-fill { animation: none; } }
+
+/* ---------- Fares database (TICK-P11-05 U10) ---------- */
+/* Railcard notes fold into a Details line; on wider screens the table scrolls inside the panel so
+   the filter bar above it and the column heads stay in view. */
+.empty-state-action { margin-top: 8px; }
+.fare-notes-more { margin-top: 2px; }
+.fare-notes-more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.fare-notes-more > summary::-webkit-details-marker { display: none; }
+.fare-notes-more > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform var(--t-quick) var(--ease-out);
+}
+.fare-notes-more[open] > summary::after { transform: rotate(-135deg) translateY(-1px); }
+.fare-notes-more > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-tag); }
+@media (min-width: 900px) {
+  .fares-table-wrap {
+    max-height: calc(100svh - 240px);
+    min-height: 320px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .fares-table-wrap thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: inset 0 -1px 0 var(--border);
+  }
+}
+
+/* ---------- Card tables on phones (TICK-P11-05 U12) ---------- */
+/* Stations and TfL zones rows become cards: the station name leads, the other cells sit
+   two to a row under their column label (data-label, set by initResponsiveTables). */
+@media (max-width: 640px) {
+  .card-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .card-table,
+  .card-table tbody,
+  .card-table td {
+    display: block;
+    width: 100%;
+  }
+  .card-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .card-table tr:last-child { border-bottom: 0; }
+  .card-table tbody tr:hover td { background: transparent; }
+  .card-table td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    height: auto;
+    text-align: left;
+  }
+  .card-table td.n { text-align: left; }
+  .card-table td[colspan] { grid-column: 1 / -1; }
+  .card-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--faint);
+    font-family: var(--font-head);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  /* The title cell: station name, full width, no label */
+  .stations-table td:nth-child(2),
+  .zones-table td:nth-child(1) {
+    grid-column: 1 / -1;
+    font-weight: 600;
+    font-size: 1rem;
+  }
+  .stations-table td:nth-child(2)::before,
+  .zones-table td:nth-child(1)::before { content: none; }
+  .stations-table td:nth-child(1) { display: none; }
+  .zones-table td:last-child { grid-column: 1 / -1; }
+  .zones-table td:last-child::before { content: none; }
+  #view-stations .table-wrap, #view-zones .table-wrap { padding-right: 0; background: none; }
+}

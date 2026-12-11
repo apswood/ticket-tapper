@@ -196,7 +196,7 @@ export function renderFaresDb(state) {
   $('fares-count').textContent = `${rows.length} of ${res.pricedFares.length} fares`;
 
   if (rows.length === 0) {
-    $('fares-tbody').innerHTML = `<tr><td colspan="8"><div class="empty-state"><p>No fares match your current search and filter criteria.</p><button type="button" class="btn compact" data-fares-reset style="margin-top:8px;">Reset filters</button></div></td></tr>`;
+    $('fares-tbody').innerHTML = `<tr><td colspan="8"><div class="empty-state"><p>No fares match your current search and filter criteria.</p><button type="button" class="btn compact empty-state-action" data-fares-reset>Reset filters</button></div></td></tr>`;
     return;
   }
 
@@ -228,7 +228,7 @@ export function renderFaresDb(state) {
           <td class="n num money fare-eff${f.discounted ? ' is-discounted' : ''}">${formatGBP(f.effectivePrice)}</td>
           <td class="fare-notes">
             <div class="fare-notes-main${f.clamped ? ' is-clamped' : ''}">${escapeHtml(f.effectiveNote)}</div>
-            <div class="fare-notes-sub">${escapeHtml(f.notes)}</div>
+            ${f.notes ? `<details class="fare-notes-more"><summary>Details</summary><div class="fare-notes-sub">${escapeHtml(f.notes)}</div></details>` : ''}
           </td>
         </tr>
       `;
@@ -544,7 +544,21 @@ function toggleMinedRows(btn) {
   else btn.scrollIntoView({ block: 'nearest' });
 }
 
+// TICK-P11-05 (U8): the subtitle says what the open tab shows
+export const ANOMALY_TAB_SUBTITLES = {
+  'anomaly-tab-savings': 'The five biggest savings over the obvious ticket.',
+  'anomaly-tab-zones': 'Where a Zones 1-2 ticket costs less than tapping in and out.',
+  'anomaly-tab-routes': 'Where a restricted-route ticket costs less for the same journey.',
+  'anomaly-tab-further-out': 'Where starting from a station further out costs less.',
+  'anomaly-tab-splits': 'Where splitting the ticket on the same train costs less.',
+  'anomaly-tab-operator': 'Where a ticket for one train company costs less than Any Permitted.',
+  'anomaly-tab-combination': 'The cheapest mix of split tickets and contactless for each journey.',
+  'anomaly-tab-open-return': 'Where one open return covers a trip across two days for less.',
+};
+
 function selectAnomalyTab(tab) {
+  const sub = $('anomalies-sub');
+  if (sub && ANOMALY_TAB_SUBTITLES[tab.id]) sub.textContent = ANOMALY_TAB_SUBTITLES[tab.id];
   const list = $('anomaly-tabs');
   list.querySelectorAll('[role="tab"]').forEach((t) => {
     const on = t === tab;

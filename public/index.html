@@ -340,6 +340,8 @@
           </form>
         </section>
 
+        <div class="calc-quick-picks calc-recent" id="calc-recent" role="group" aria-label="Your recent searches" hidden></div>
+
         <div class="calc-quick-picks" id="calc-quick-picks" role="group" aria-label="Popular corridor quick picks">
           <span class="calc-quick-picks-label">Popular corridors</span>
           <button type="button" class="btn compact calc-quick-chip" data-quick-from="Hemel Hempstead" data-quick-to="London Euston" data-quick-win="Weekday Super Off-Peak" data-quick-rc="None">Hemel → Euston (WCML)</button>
@@ -363,6 +365,14 @@
 
           <!-- Clean results flow -->
           <div class="calc-results">
+            <nav class="calc-jump" id="calc-jump" aria-label="Jump to part of the results">
+              <a href="#calc-kpis" data-jump="calc-kpis">Best fare</a>
+              <a href="#season-callout" data-jump="season-callout">Season</a>
+              <a href="#rail-split" data-jump="rail-split">Split tickets</a>
+              <a href="#strategies-panel" data-jump="strategies-panel">Compare</a>
+              <a href="#details-corridor-charts" data-jump="details-corridor-charts">Charts</a>
+              <a href="#details-rules-notes" data-jump="details-rules-notes">Rules</a>
+            </nav>
             <div id="calc-special-banner" hidden></div>
             <section class="season-callout" id="season-callout" aria-label="Season and Flexi Season comparison" hidden></section>
 
@@ -609,6 +619,11 @@
             </div>
             <div class="nf-head-actions">
               <span class="pill neutral" id="nf-status-badge">Ready</span>
+              <span class="nf-updated" id="nf-updated" aria-live="off" hidden></span>
+              <button type="button" class="btn nf-icon-btn" id="nf-refresh-btn" title="Refresh now">
+                <svg class="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>
+                <span>Refresh</span>
+              </button>
               <button type="button" class="btn nf-icon-btn" id="nf-expand-btn" aria-pressed="false" title="Expand board (Esc to restore)">
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"/></svg>
                 <span id="nf-expand-label">Expand</span>
@@ -906,7 +921,7 @@
             <span class="meta num" id="fares-count"></span>
           </div>
 
-          <div class="table-wrap">
+          <div class="table-wrap fares-table-wrap">
             <table>
               <thead>
                 <tr>
@@ -966,7 +981,7 @@
               <span class="meta num" id="stations-count">13 stations</span>
             </header>
             <div class="table-wrap">
-              <table>
+              <table class="card-table stations-table">
                 <thead>
                   <tr>
                     <th class="n">Stop</th>
@@ -992,8 +1007,8 @@
         <div class="title-row">
           <div>
             <p class="eyebrow">Fare oddities</p>
-            <h1>Top 5 fare anomalies</h1>
-            <p class="sub" id="anomalies-sub">Where the obvious ticket isn't the cheapest one.</p>
+            <h1>Fare anomalies</h1>
+            <p class="sub" id="anomalies-sub" aria-live="polite">The five biggest savings over the obvious ticket.</p>
           </div>
           <div class="segmented" id="anomalies-corridor-filter" role="group" aria-label="Filter anomalies by corridor">
             <button type="button" data-corridor="ALL" aria-pressed="true">All routes</button>
@@ -1041,7 +1056,7 @@
                 </tr>
               </thead>
               <tbody id="anomalies-tbody">
-                <tr><td colspan="6"><div class="empty-state">Loading fare anomalies…</div></td></tr>
+                <tr><td colspan="6"><div class="skel" role="status"><span class="sr-only">Loading fare anomalies…</span><span class="skel-lines" aria-hidden="true"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></span></div></td></tr>
               </tbody>
             </table>
           </div>
@@ -1108,7 +1123,7 @@
                 </tr>
               </thead>
               <tbody role="rowgroup" id="mined-short-starts-tbody">
-                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="skel" role="status"><span class="sr-only">Loading…</span><span class="skel-lines" aria-hidden="true"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></span></div></td></tr>
               </tbody>
             </table>
           </div>
@@ -1135,7 +1150,7 @@
                 </tr>
               </thead>
               <tbody role="rowgroup" id="mined-splits-tbody">
-                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="skel" role="status"><span class="sr-only">Loading…</span><span class="skel-lines" aria-hidden="true"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></span></div></td></tr>
               </tbody>
             </table>
           </div>
@@ -1162,7 +1177,7 @@
                 </tr>
               </thead>
               <tbody role="rowgroup" id="mined-operator-gaps-tbody">
-                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="skel" role="status"><span class="sr-only">Loading…</span><span class="skel-lines" aria-hidden="true"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></span></div></td></tr>
               </tbody>
             </table>
           </div>
@@ -1189,7 +1204,7 @@
                 </tr>
               </thead>
               <tbody role="rowgroup" id="mined-super-splits-tbody">
-                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="skel" role="status"><span class="sr-only">Loading…</span><span class="skel-lines" aria-hidden="true"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></span></div></td></tr>
               </tbody>
             </table>
           </div>
@@ -1216,7 +1231,7 @@
                 </tr>
               </thead>
               <tbody role="rowgroup" id="mined-open-returns-tbody">
-                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">Loading…</div></td></tr>
+                <tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="skel" role="status"><span class="sr-only">Loading…</span><span class="skel-lines" aria-hidden="true"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></span></div></td></tr>
               </tbody>
             </table>
           </div>
@@ -1268,7 +1283,7 @@
           </div>
 
           <div class="table-wrap">
-            <table>
+            <table class="card-table zones-table">
               <thead>
                 <tr>
                   <th>Station</th>

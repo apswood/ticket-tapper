@@ -23,6 +23,7 @@ import { STATIONS } from './data.js';
 import { stationNameFor, allPatternStations } from './line-patterns.js';
 import { routeDiagram, renderRouteRow } from './planner-route.js';
 import { createNfDashboard, filterRows } from './nf-dashboard.js';
+import { skeletonHtml } from './ui-utils.js';
 
 const MAX_ORIGINS = 6;
 const GROUP_ORDER = PLANNER_LINE_GROUPS;
@@ -518,7 +519,7 @@ function renderMultiTerminusLoading() {
   renderStatusBadge('neutral', 'Checking live boards...');
   const tbody = byId('planner-departures-tbody');
   if (tbody) {
-    tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state">Fetching multi-terminus departures...</div></td></tr>';
+    tbody.innerHTML = `<tr><td colspan="7">${skeletonHtml(5, 'Fetching departures')}</td></tr>`;
   }
 }
 
@@ -1167,6 +1168,9 @@ async function renderNextFastestPanel({ quiet = false } = {}) {
   let note = '';
   if (plannerState.mode === 'live') {
     if (badge && !quiet) { badge.className = 'pill neutral'; badge.textContent = 'Checking live boards...'; }
+    // TICK-P11-05 (U4): shimmer rows until the first board arrives
+    const boardEl = byId('nf-board');
+    if (!quiet && boardEl && !boardEl.querySelector('.nf-board-inner')) boardEl.innerHTML = skeletonHtml(6, 'Loading departures');
     const live = await fetchLiveStationBoards({ origins, rows: 20 });
     if (seq !== nfState.fetchSeq) return;
     if (live.ok && live.boards?.length) {
@@ -1196,10 +1200,41 @@ async function renderNextFastestPanel({ quiet = false } = {}) {
   }
   renderNextFastestBoardHtml(result, { isLive });
   refreshDashboard();
+  syncNfUpdated();
+}
+
+// TICK-P11-05 (U3): "Updated 20 s ago" beside Refresh while the board is live
+export function updatedAgoLabel(lastOkMs, nowMs) {
+  if (!lastOkMs) return '';
+  const sec = Math.max(0, Math.round((nowMs - lastOkMs) / 1000));
+  if (sec < 10) return 'Updated just now';
+  if (sec < 60) return `Updated ${Math.floor(sec / 5) * 5} s ago`;
+  return `Updated ${Math.floor(sec / 60)} min ago`;
+}
+
+let nfUpdatedTimer = null;
+function syncNfUpdated() {
+  const el = byId('nf-updated');
+  if (!el) return;
+  const live = plannerState.mode === 'live' && nfState.lastResult?.isLive;
+  el.hidden = !live;
+  el.textContent = live ? updatedAgoLabel(nfState.lastOkMs, Date.now()) : '';
+  if (live && !nfUpdatedTimer && typeof setInterval === 'function') {
+    nfUpdatedTimer = setInterval(() => {
+      if (plannerViewVisible() && plannerState.tab === 'nf') syncNfUpdated();
+    }, 5000);
+  }
 }
 
 function bindNextFastestEvents() {
   bindDashboardEvents();
+  const refreshBtn = byId('nf-refresh-btn');
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', async () => {
+      refreshBtn.classList.add('is-spinning');
+      try { await renderNextFastestPanel({ quiet: true }); } finally { refreshBtn.classList.remove('is-spinning'); }
+    });
+  }
   const presetsEl = byId('nf-presets');
   if (presetsEl) {
     presetsEl.addEventListener('click', (e) => {

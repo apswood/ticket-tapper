@@ -3311,3 +3311,17 @@ body.nfd-open {
 @media (hover: none) and (pointer: coarse) {
   .nfd-keys-btn { display: none; }
 }
+
+/* TICK-P11-05 (U3): freshness beside Refresh */
+.nf-updated {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.nf-updated[hidden] { display: none; }
+.nf-icon-btn.is-spinning .icon { animation: nf-spin 0.8s linear infinite; }
+@keyframes nf-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .nf-icon-btn.is-spinning .icon { animation: none; opacity: 0.5; }
+}

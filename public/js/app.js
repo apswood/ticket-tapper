@@ -55,6 +55,7 @@ function loadLazyView(name) {
   return lazyViewModules.get(name);
 }
 import { registerServiceWorker } from './sw-register.js';
+import { addRecent, loadRecent, saveRecent, renderRecentChips } from './recent-searches.js';
 import { parseInputValue } from './travel-date.js';
 
 // ---------- Application State ----------
@@ -465,6 +466,69 @@ function openCalculatorWithSearch(nextInput = null) {
 function onCalculatorInputChange() {
   updateHash();
   renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
+  rememberSearch();
+}
+
+// ---------- Recent searches (TICK-P11-05 U2) ----------
+const storageOrNull = () => { try { return window.localStorage; } catch { return null; } };
+let recentSearches = loadRecent(storageOrNull());
+
+function selectedLabel(id) {
+  const sel = $(id);
+  return sel?.selectedOptions?.[0]?.textContent?.trim() || '';
+}
+
+function rememberSearch() {
+  if (!state.hasSearched) return;
+  const { from, to, travelWindow, railcard, fromTflName, toTflName } = state.input;
+  const next = addRecent(recentSearches, {
+    from,
+    to,
+    win: travelWindow,
+    rc: railcard,
+    fromLabel: fromTflName || selectedLabel('in-from') || from,
+    toLabel: toTflName || selectedLabel('in-to') || to,
+  });
+  if (JSON.stringify(next) === JSON.stringify(recentSearches)) return;
+  recentSearches = next;
+  saveRecent(storageOrNull(), recentSearches);
+  renderRecentChips($('calc-recent'), recentSearches);
+}
+
+// ---------- Results jump links (TICK-P11-05 U1) ----------
+function syncJumpLinks() {
+  const nav = $('calc-jump');
+  if (!nav) return;
+  nav.querySelectorAll('a[data-jump]').forEach((a) => {
+    const target = $(a.dataset.jump);
+    a.hidden = !target || target.hidden;
+  });
+}
+
+function initJumpLinks() {
+  const nav = $('calc-jump');
+  if (!nav) return;
+  nav.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-jump]');
+    if (!a) return;
+    e.preventDefault(); // the URL hash is the router's, not a page anchor
+    const target = $(a.dataset.jump);
+    if (!target) return;
+    if (target.tagName === 'DETAILS') target.open = true;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    const focusEl = target.tagName === 'DETAILS' ? target.querySelector('summary') : target;
+    if (focusEl && !focusEl.hasAttribute('tabindex') && focusEl.tagName !== 'SUMMARY') focusEl.setAttribute('tabindex', '-1');
+    focusEl?.focus({ preventScroll: true });
+  });
+  if (typeof MutationObserver === 'function') {
+    const mo = new MutationObserver(syncJumpLinks);
+    for (const id of ['season-callout', 'rail-split', 'calc-kpis']) {
+      const el = $(id);
+      if (el) mo.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+    }
+  }
+  syncJumpLinks();
 }
 
 // ---------- Event Listeners ----------
@@ -620,6 +684,7 @@ function bindEvents() {
     setCalculatorSearched(state, true);
     updateHash();
     renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
+    rememberSearch();
     announceStatus('Fare comparison updated.');
   };
   const calcSearchForm = $('calc-search-form');
@@ -633,15 +698,16 @@ function bindEvents() {
     if (btnSearchFares) btnSearchFares.addEventListener('click', submitCalculatorSearch);
   }
 
-  const calcQuickPicks = $('calc-quick-picks');
-  if (calcQuickPicks) {
+  initJumpLinks();
+  renderRecentChips($('calc-recent'), recentSearches);
+  for (const calcQuickPicks of [$('calc-quick-picks'), $('calc-recent')].filter(Boolean)) {
     calcQuickPicks.addEventListener('click', (e) => {
       const chip = e.target.closest('button[data-quick-from]');
       if (!chip) return;
       const from = chip.dataset.quickFrom;
       const to = chip.dataset.quickTo;
       if (!from || !to) return;
-      openCalculatorWithSearch({
+      const opened = openCalculatorWithSearch({
         ...DEFAULT_INPUT,
         from,
         to,
@@ -650,6 +716,7 @@ function bindEvents() {
         fromTflName: null,
         toTflName: null,
       });
+      Promise.resolve(opened).then(rememberSearch, () => {});
       announceStatus(`Loaded ${from} to ${to}.`);
     });
   }
@@ -875,7 +942,7 @@ registerServiceWorker();
 populateChrome();
 initThemeToggle();
 initScrollFades();
-initResponsiveTables();
+initResponsiveTables(document, '.anomalies-table, .card-table');
 bindEvents();
 (async () => {
   await readUrlState();
