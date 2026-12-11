@@ -46,7 +46,8 @@ export function populateSecondaryControls() {
   if (faresCount) faresCount.textContent = `${FARES_META.fareCount} fares`;
   const stationsSub = $('stations-sub');
   if (stationsSub) {
-    stationsSub.textContent = `${FARES_META.stationCount} stations across WCML, ECML, MML, BML, SWML, PDL, WRL and TfL Zones 1–6 with Oyster boundaries (Watford Junction, Potters Bar, Radlett, Gatwick Airport, Surbiton, Feltham) and Contactless boundaries (Bletchley, Hitchin, Harlington, Gatwick Airport, Surbiton, Virginia Water, Reading).`;
+    // One-sentence lede (docs/design-rules.md §4): the boundary stations show in the chart and table below.
+    stationsSub.textContent = `${FARES_META.stationCount} stations. Pick a route to see where Oyster and contactless stop working, and the daily and weekly caps at each station.`;
   }
   const stationsAllBtn = $('stations-all-btn');
   if (stationsAllBtn) stationsAllBtn.textContent = `All ${FARES_META.stationCount}`;

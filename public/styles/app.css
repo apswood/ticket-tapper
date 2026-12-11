@@ -596,6 +596,16 @@ main.canvas:focus {
   border-bottom: 1px solid var(--border);
 }
 
+/* A filter with many options never squeezes the title: it gets its own row under the header (design rules 5). */
+.title-row:has(> .segmented) {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.title-row:has(> .segmented) > .segmented {
+  align-self: flex-start;
+}
+
 .title-row h1 {
   font-size: var(--fs-title);
   line-height: 1.08;
@@ -974,6 +984,37 @@ select.input {
   -webkit-user-select: none;
 }
 
+/* Scroll mode: a long pill row stays on one line and scrolls sideways (design rules 6). */
+.segmented:not(.full-row) {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.segmented:not(.full-row)::-webkit-scrollbar {
+  display: none;
+}
+
+.segmented:not(.full-row) button {
+  flex: none;
+}
+
+/* Edge fade where a scroller's content is cut off; data-fade is set by initScrollFades() */
+[data-fade="end"] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+
+[data-fade="start"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 36px);
+  mask-image: linear-gradient(to right, transparent, #000 36px);
+}
+
+[data-fade="both"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+}
+
 .segmented.is-draggable {
   touch-action: pan-y;
   cursor: grab;
@@ -1246,18 +1287,6 @@ select.input {
 @media (max-width: 640px) {
   .segmented:not(.full-row) {
     display: flex;
-    max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-
-  .segmented:not(.full-row)::-webkit-scrollbar {
-    display: none;
-  }
-
-  .segmented:not(.full-row) button {
-    flex: none;
   }
 }
 
@@ -1313,8 +1342,10 @@ select.input {
   gap: 4px;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
+.anomaly-tabs::-webkit-scrollbar { display: none; }
 .anomaly-tab {
   flex: none;
   min-height: 44px;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ticket-tapper-v37';
+const CACHE_NAME = 'ticket-tapper-v38';
 
 const PRECACHE_ASSETS = [
   '/',
