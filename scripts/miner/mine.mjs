@@ -22,6 +22,8 @@ export const CALCULATOR_WINDOW = {};
 export const RETURN = 'Return (Same Day)';
 export const SINGLE = 'Single (One-Way)';
 const U12 = '0790';
+const ZONES_1_6 = '0035'; // London Zones 1-6, the Day Travelcard destination
+const EXTRA_TRIPS = 2; // TICK-P09-12: 'and two more Tube trips that day'
 const MIN_SAVING = 10; // pence
 const MAX_LEGS = 4;
 const TIME_THRESHOLDS = [570, 600, 1141]; // 09:30, 10:00, 19:01
@@ -1041,10 +1043,18 @@ export function mineAnomalies(ctx) {
                     };
                   };
                   const options = [];
-                  const add = (rail, legs, pence, rules) => options.push({
+                  // Extra Tube trips in Zones 1-2 later that day (TICK-P09-12). A Day Travelcard covers them. For anything else
+                  // this is the least they could cost: pay as you go already spent counts towards the Zones 1-2 daily cap
+                  // (a wider-zone cap is never lower), so a Travelcard is only suggested when it beats even that.
+                  const tubeTrip = tfl.tube(1, 1, peakOut, 1);
+                  const cap = tfl.cap12 ? tfl.cap12(peakOut || peakRet) : Infinity;
+                  const extraAtLeast = (spent) => (n) => Math.min(n * tubeTrip, Math.max(0, cap - spent));
+                  const add = (rail, legs, pence, rules, extra = extraAtLeast(pence), travelcard = false) => options.push({
                     pence: rail.pence + pence,
                     legs: [...splitLegsFrom(o.crs, rail.legs), ...legs],
                     rules: rail.legs.length > 1 ? [...rules, 'The train must call at each split station.'] : rules,
+                    extra,
+                    travelcard,
                   });
                   const payg = (from, pence, ticket) => ({
                     from, to: target, ticket, price: pounds(pence), kind: 'payg', restriction: '', routeName: 'Contactless or Oyster',
@@ -1058,15 +1068,41 @@ export function mineAnomalies(ctx) {
                     const hub = tfl.hubs[c.crs];
                     // TICK-P09-06: a Zones 1-2 ticket (rail to London plus Tube) as the last part, from any station the train calls at
                     const zonalLast = pricer.cheapest(k, j, { journeyType, dest: U12 });
-                    if (!hub && !zonalLast) continue;
+                    // TICK-P09-12: a Day Travelcard (Zones 1-6) as the last part, valid on these trains both ways
+                    const bd = back ? callIdx(back, d.crs) : -1;
+                    const bk = back ? callIdx(back, c.crs) : -1;
+                    const travelcard = ds.book.fares(c.crs, d.crs, { dest: ZONES_1_6 })
+                      .filter((f) => f.type === 'R' && /Travelcard/i.test(f.name) && pricer.okOn(f, 'O', out, k, j) &&
+                        (!back || (bd >= 0 && bk > bd && pricer.okOn(f, 'R', back, bd, bk))))
+                      .reduce((m, f) => (!m || f.pence < m.pence ? f : m), null);
+                    // TICK-P09-12: contactless from a station outside the zones where it is accepted
+                    const kStn = app.get(c.crs);
+                    const paygFrom = kStn && kStn.order > 1 && !hub
+                      ? paygPriceFor({ ...base(target, 0, '', [], [], 0).input, from: kStn.name, to: target })
+                      : null;
+                    if (!hub && !zonalLast && !travelcard && !(paygFrom > 0)) continue;
                     const rail = railTo(k);
                     if (!rail) continue;
                     const stn = nameOf(c.crs);
+                    if (travelcard) {
+                      add(rail, [{
+                        ...railLeg(stn, target, { pence: travelcard.pence, fares: [travelcard] }),
+                        ticket: `${ticketText([travelcard])}, Zones 1-6`,
+                      }], travelcard.pence, [
+                        `Your train must call at ${stn}. From there a Day Travelcard covers the rest of the way and any Tube or bus in Zones 1-6 that day.`,
+                      ], () => 0, true);
+                    }
+                    if (paygFrom > 0) {
+                      add(rail, [payg(stn, paygFrom, 'Contactless pay as you go, rail and Tube')], paygFrom, [
+                        `Get off at ${stn} and touch in with contactless (you have to leave the train to reach a reader), then take the next train to ${d.name}${back ? ', and touch out there on the way back' : ''}.`,
+                        'Touching out and into the Tube in time keeps it one pay as you go journey.',
+                      ]);
+                    }
                     if (zonalLast) {
                       add(rail, [{
                         ...railLeg(stn, 'Zones 1-2 Tube/DLR', zonalLast),
                         ticket: `${ticketText(zonalLast.fares)} incl. Zones 1-2`,
-                      }], zonalLast.pence, [`Your train must call at ${stn}. From there one ticket covers the rest of the way to London and the Tube in Zones 1-2.`]);
+                      }], zonalLast.pence, [`Your train must call at ${stn}. From there one ticket covers the rest of the way to London and the Tube in Zones 1-2.`], () => 0);
                     }
                     if (!hub) continue;
                     if (hub.tube) {
@@ -1099,6 +1135,17 @@ export function mineAnomalies(ctx) {
                       : []),
                     'If you miss the train you planned, check each ticket is still valid on the next one: some have time limits.',
                   ];
+                  // Several London trips in a day (TICK-P09-12): with two more Tube trips, does a Travelcard option win?
+                  // Least the ordinary options could cost with those trips: direct ticket + Tube counts its Tube fares to the cap;
+                  // a ticket including Zones 1-2 is taken as covering them
+                  const normalAtLeast = Math.min(...normal.map((n) => n.pence + (/incl\. Zones/.test(n.text) ? 0 : extraAtLeast(tube(1))(EXTRA_TRIPS))));
+                  const card = options.filter((opt) => opt.travelcard).reduce((a, opt) => (!a || opt.pence < a.pence ? opt : a), null);
+                  if (card && card !== best && card.pence < best.pence + best.extra(EXTRA_TRIPS) - MIN_SAVING &&
+                      card.pence < normalAtLeast - MIN_SAVING) {
+                    rules.push(
+                      `Making ${EXTRA_TRIPS} more Tube trips that day? Then ${card.legs.map((l) => l.ticket).join(' + ')} works out cheaper at £${pounds(card.pence).toFixed(2)} in all, as the Travelcard covers them.`
+                    );
+                  }
                   const row = base(target, normal[0].pence, normal[0].text, best.legs, rules, best.pence);
                   const calc = calculatorBest(row.input);
                   if (calc != null && best.pence >= calc) continue; // the calculator already knows something as cheap

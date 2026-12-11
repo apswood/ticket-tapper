@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M9 (Super-Split)
 - **Stream Classification:** Stream A (Core/Engine)
 - **Target Branch:** `feat/m9-phase9-full-super-split`
-- **Status:** Done in part (v2.5.0, 10 Dec 2026). Remaining parts moved to TICK-P09-12.
+- **Status:** Done (v2.5.0 and, for the parts moved to TICK-P09-12, v2.6.0)
 
 ---
 

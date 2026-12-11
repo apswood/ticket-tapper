@@ -1309,6 +1309,7 @@ body.nfd-open {
 }
 
 .nfd {
+  --nfd-gap: clamp(8px, 1.4vh, 16px);
   --nfd-bg: #07122b;
   --nfd-band: #1d3fb8;
   --nfd-yellow: #f4e27a;
@@ -1321,7 +1322,7 @@ body.nfd-open {
   z-index: 400;
   display: grid;
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-  gap: clamp(8px, 1.4vh, 16px);
+  gap: var(--nfd-gap);
   padding: clamp(12px, 2.2vmin, 32px);
   background: var(--nfd-bg);
   color: var(--nfd-ink);
@@ -1893,6 +1894,7 @@ body.nfd-open {
   position: relative;
   background: #0a0806;
   border: 2px solid #1e1e1e;
+  border-top: 2px solid #050505;
   border-radius: 0;
   padding: 4px 0;
 }
@@ -1960,10 +1962,21 @@ body.nfd-open {
 
 .nfd[data-nfd-theme="dotmatrix"] .nfd-next {
   position: relative;
+  margin-bottom: calc(-1 * var(--nfd-gap));
   background: #1b150b;
-  border: 2px solid rgba(255, 176, 0, 0.45);
+  border: 2px solid #1e1e1e;
+  border-bottom: 0;
   border-radius: 0;
   color: #ffb000;
+}
+
+.nfd[data-nfd-theme="dotmatrix"] .nfd-next::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle, transparent 0 1px, #000 1.4px) 0 0 / 3px 3px;
+  opacity: 0.48;
 }
 
 .nfd[data-nfd-theme="dotmatrix"] .nfd-next-label,
@@ -2727,8 +2740,14 @@ body.nfd-open {
   position: relative;
   background: #000000;
   border: 6px solid #0b1329;
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  box-shadow: inset 0 -18px 34px rgba(29, 62, 255, 0.14), 0 0 0 2px rgba(255, 255, 255, 0.12);
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-next[hidden] + .nfd-board {
+  border-top: 6px solid #0b1329;
   border-radius: 14px;
-  box-shadow: inset 0 0 34px rgba(29, 62, 255, 0.14), 0 0 0 2px rgba(255, 255, 255, 0.12);
 }
 
 .nfd[data-nfd-theme="crt"] .nfd-board::after {
@@ -2791,14 +2810,31 @@ body.nfd-open {
 .nfd[data-nfd-theme="crt"] .nfd-row.is-cancelled .nfd-dest { text-decoration: line-through; opacity: 0.72; }
 .nfd[data-nfd-theme="crt"] .nfd-from .crs-tag { background: #1d3eff; color: #ffffff; }
 
-/* Next to go: Teletext blue top banner + yellow destination + crisp white/green calling points on pure black */
+/* Next to go: top half of the same continuous CRT tube */
 .nfd[data-nfd-theme="crt"] .nfd-next {
+  position: relative;
+  margin-bottom: calc(-1 * var(--nfd-gap));
   background: #000000;
-  border: 4px solid #0b1329;
-  border-left: 4px solid #0b1329;
-  border-radius: 10px;
+  border: 6px solid #0b1329;
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 -2px 0 0 rgba(255, 255, 255, 0.12), -2px 0 0 0 rgba(255, 255, 255, 0.12), 2px 0 0 0 rgba(255, 255, 255, 0.12);
   padding: 0;
   overflow: hidden;
+}
+
+.nfd[data-nfd-theme="crt"] .nfd-next::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.045) 0px,
+    rgba(255, 255, 255, 0.045) 1px,
+    transparent 1px,
+    transparent 3px
+  );
 }
 
 .nfd[data-nfd-theme="crt"] .nfd-next-main {
@@ -2834,14 +2870,24 @@ body.nfd-open {
 
 /* ==================== Toggleable Era Visual Effects (.nfd.is-fx) ==================== */
 
-/* CRT: vintage curved phosphor tube, chromatic RGB bloom, glass glare & rolling scanline */
+/* CRT: vintage curved phosphor tube, chromatic RGB bloom, glass glare & rolling scanline across both .nfd-next and .nfd-board */
 .nfd.is-crt.is-fx .nfd-board {
   box-shadow:
-    inset 0 0 60px rgba(0, 0, 0, 0.85),
+    inset 0 -36px 54px rgba(0, 0, 0, 0.85),
     inset 0 0 22px rgba(29, 62, 255, 0.25),
-    0 0 24px rgba(29, 62, 255, 0.22);
+    0 8px 24px rgba(29, 62, 255, 0.22);
 }
 
+.nfd.is-crt.is-fx .nfd-next {
+  box-shadow:
+    inset 0 28px 46px rgba(0, 0, 0, 0.72),
+    inset 0 0 18px rgba(29, 62, 255, 0.22),
+    0 -2px 0 0 rgba(255, 255, 255, 0.12),
+    -2px 0 0 0 rgba(255, 255, 255, 0.12),
+    2px 0 0 0 rgba(255, 255, 255, 0.12);
+}
+
+.nfd.is-crt.is-fx .nfd-next::before,
 .nfd.is-crt.is-fx .nfd-board::before {
   content: "";
   position: absolute;
@@ -2849,12 +2895,23 @@ body.nfd-open {
   border-radius: inherit;
   pointer-events: none;
   z-index: 1;
-  background:
-    linear-gradient(128deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 26%, transparent 48%),
-    radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.55) 100%);
 }
 
+.nfd.is-crt.is-fx .nfd-next::before {
+  background:
+    linear-gradient(128deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.03) 34%, transparent 62%),
+    radial-gradient(ellipse 110% 140% at 50% 100%, transparent 56%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+.nfd.is-crt.is-fx .nfd-board::before {
+  background:
+    linear-gradient(128deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 24%, transparent 46%),
+    radial-gradient(ellipse 110% 120% at 50% 0%, transparent 58%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+.nfd.is-crt.is-fx .nfd-next::after,
 .nfd.is-crt.is-fx .nfd-board::after {
+  z-index: 2;
   background:
     linear-gradient(to bottom, transparent 0%, rgba(120, 180, 255, 0.06) 50%, transparent 100%) 0 -100% / 100% 24% no-repeat,
     repeating-linear-gradient(
@@ -2980,6 +3037,7 @@ body.nfd-open {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .nfd.is-crt.is-fx .nfd-next::after,
   .nfd.is-crt.is-fx .nfd-board::after,
   .nfd.is-lightboxes.is-fx .nfd-row[data-dep],
   .nfd.is-lightboxes.is-fx .nfd-next {
