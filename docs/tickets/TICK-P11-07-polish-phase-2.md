@@ -1,0 +1,59 @@
+# Ticket TICK-P11-07: Polish phase 2 (held back by Andrew)
+
+## Metadata
+- **Ticket ID:** `TICK-P11-07`
+- **Priority:** `P4`
+- **Task Plan / Design Reference:** [Design rules](../design-rules.md); [P11 polish ideas](https://claude.ai/artifact/NbzmJ9xA5JCAS9rJYbFvoH) (Andrew's picks, 11 Dec 2026)
+- **Phase:** Phase 11 (UI polish and design system)
+- **Milestone:** Milestone M11 (UI polish)
+- **Stream Classification:** Stream D (UI/Routing)
+- **Target Branch:** `feat/m11-polish-phase2`
+- **Status:** Open (backlog). Not started
+
+---
+
+## 1. Context & Objectives
+Ideas Andrew marked Later on 11 Dec 2026, to do after phase 1 (`TICK-P11-02` to `TICK-P11-06`).
+
+---
+
+## 2. Dependencies & Execution Order
+- **Input Prerequisites (Must be fulfilled before start):**
+  - `TICK-P11-02`, `TICK-P11-03`, `TICK-P11-04`, `TICK-P11-05`, `TICK-P11-06`
+- **Blocks (Downstream tickets waiting on this):**
+  - None
+
+---
+
+## 3. Scope Boundaries & Deliverables
+### In-Scope (Primary Deliverables)
+- **P5** Trim the heading font to the characters the site uses (46 KB today).
+- **P6** Instant repeat visits: the service worker serves the page shell from cache first and refreshes in the background.
+- **U7** Cross-London: draw each route as a small line strip with coloured stops; colours should match the lines they represent.
+- **U13** Why this price?: use the main site's sidebar and top bar; cut the coverage note to one line.
+- **D1** One type-ahead station search used everywhere.
+- **D6** Friendlier empty and error states, each with a short line and a Retry button.
+
+### Out-of-Scope (Explicit Non-Goals)
+- Anything in phase 1.
+
+---
+
+## 4. Technical Constraints & Governance Alignment
+- Zero runtime dependencies, vanilla ES modules, strict CSP (`script-src 'self'`).
+- Follows `docs/design-rules.md`: tokens only, reduced-motion fallbacks, no sideways page scroll from 320 to 1440 px.
+
+---
+
+## 5. Acceptance Criteria
+- [ ] Each item done or re-planned with Andrew.
+- [ ] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
+
+---
+
+## 6. Verification Method & Commands
+```bash
+npm test
+npm run check
+npm run test:ui
+```
