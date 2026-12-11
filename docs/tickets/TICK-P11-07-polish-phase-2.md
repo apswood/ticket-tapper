@@ -1,9 +1,9 @@
-# Ticket TICK-P11-07: Polish phase 2 (held back by Andrew)
+# Ticket TICK-P11-07: Polish phase 2 (deferred)
 
 ## Metadata
 - **Ticket ID:** `TICK-P11-07`
 - **Priority:** `P4`
-- **Task Plan / Design Reference:** [Design rules](../design-rules.md); [P11 polish ideas](https://claude.ai/artifact/NbzmJ9xA5JCAS9rJYbFvoH) (Andrew's picks, 11 Dec 2026)
+- **Task Plan / Design Reference:** [Design rules](../design-rules.md)
 - **Phase:** Phase 11 (UI polish and design system)
 - **Milestone:** Milestone M11 (UI polish)
 - **Stream Classification:** Stream D (UI/Routing)
@@ -13,7 +13,7 @@
 ---
 
 ## 1. Context & Objectives
-Ideas Andrew marked Later on 11 Dec 2026, to do after phase 1 (`TICK-P11-02` to `TICK-P11-06`).
+Audit items deferred on 11 Dec 2026, to do after phase 1 (`TICK-P11-02` to `TICK-P11-06`).
 
 ---
 
@@ -46,7 +46,7 @@ Ideas Andrew marked Later on 11 Dec 2026, to do after phase 1 (`TICK-P11-02` to 
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Each item done or re-planned with Andrew.
+- [ ] Each item done or re-planned.
 - [ ] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
 
 ---

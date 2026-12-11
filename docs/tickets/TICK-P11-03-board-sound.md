@@ -3,7 +3,7 @@
 ## Metadata
 - **Ticket ID:** `TICK-P11-03`
 - **Priority:** `P3`
-- **Task Plan / Design Reference:** [Design rules](../design-rules.md); [P11 polish ideas](https://claude.ai/artifact/NbzmJ9xA5JCAS9rJYbFvoH) (Andrew's picks, 11 Dec 2026)
+- **Task Plan / Design Reference:** [Design rules](../design-rules.md)
 - **Phase:** Phase 11 (UI polish and design system)
 - **Milestone:** Milestone M11 (UI polish)
 - **Stream Classification:** Stream D (UI/Routing)
@@ -33,7 +33,7 @@ The Solari era played the same burst of 6 clicks on every page turn, whatever te
 - **S3** Page-turn sound per era: Slats wooden clack, Lightboxes relay click with a flicker of hum, CRT soft blip, Dot-matrix quiet relay tick, Modern a gentler chime.
 - **S4** A two-tone station ding-dong when the next train to go changes or turns to Due.
 - **S6** Sound on/off is remembered; audio starts on the first tap after load, as browsers require.
-- **S7** CRT backlit sign: switching it on plays fluorescent-tube start-up, a rapid run of metallic ticks and a faint crackle, then a hum, timed with the sign's switch-on effect (Andrew's addition).
+- **S7** CRT backlit sign: switching it on plays fluorescent-tube start-up, a rapid run of metallic ticks and a faint crackle, then a hum, timed with the sign's switch-on effect.
 
 ### Out-of-Scope (Explicit Non-Goals)
 - Recorded audio samples.

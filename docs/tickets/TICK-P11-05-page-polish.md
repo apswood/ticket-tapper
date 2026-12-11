@@ -3,7 +3,7 @@
 ## Metadata
 - **Ticket ID:** `TICK-P11-05`
 - **Priority:** `P3`
-- **Task Plan / Design Reference:** [Design rules](../design-rules.md); [P11 polish ideas](https://claude.ai/artifact/NbzmJ9xA5JCAS9rJYbFvoH) (Andrew's picks, 11 Dec 2026)
+- **Task Plan / Design Reference:** [Design rules](../design-rules.md)
 - **Phase:** Phase 11 (UI polish and design system)
 - **Milestone:** Milestone M11 (UI polish)
 - **Stream Classification:** Stream D (UI/Routing)
@@ -13,7 +13,7 @@
 ---
 
 ## 1. Context & Objectives
-Andrew's picks from the page-by-page audit of 11 Dec 2026.
+Items chosen from the page-by-page audit of 11 Dec 2026.
 
 ---
 
