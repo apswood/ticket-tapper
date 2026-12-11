@@ -50,6 +50,7 @@ const PRECACHE_ASSETS = [
   '/js/view-planner.js',
   '/js/planner-route.js',
   '/js/nf-dashboard.js',
+  '/js/nf-sound.js',
   '/js/view-cross-london.js',
 ];
 

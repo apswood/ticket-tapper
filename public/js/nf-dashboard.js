@@ -7,6 +7,7 @@
  * It never fetches: view-planner.js owns the data and calls update().
  */
 import { escapeHtml } from './ui-utils.js';
+import { createBoardSound } from './nf-sound.js';
 
 export const PAGE_SECONDS = 12;
 export const STALE_AFTER_MS = 3 * 60 * 1000;
@@ -192,7 +193,7 @@ export function normalizeBoardTheme(value) {
  * `reducedMotion` is true. Skips work if `el` already displays `target` (cell diffing).
  * Returns true if a flap animation was started.
  */
-export function flapCell(el, target, { reducedMotion = false, timers = [], prevText } = {}) {
+export function flapCell(el, target, { reducedMotion = false, timers = [], prevText, schedule = null } = {}) {
   if (!el) return false;
   const next = String(target ?? '');
   const prev = prevText !== undefined
@@ -256,6 +257,8 @@ export function flapCell(el, target, { reducedMotion = false, timers = [], prevT
     const baseDelay = idx * 30;
     for (let k = 1; k <= steps; k++) {
       const isLast = k === steps;
+      // TICK-P11-03 (S1): report each flip so the sound can follow the animation
+      if (schedule) schedule.push({ at: baseDelay + k * 60, settle: isLast });
       const id = setTimeout(() => {
         sp.textContent = isLast
           ? goal
@@ -497,9 +500,9 @@ export function createNfDashboard({ root, getState, onClose }) {
   let paused = false;
   let manualPause = false;
   let crtSignLit = true;
-  let soundOn = false;
-  let audioCtx = null;
-  let noiseBuf = null;
+  const sound = createBoardSound();
+  let lastNextKey = '';
+  let lastNextDue = '';
   let tickTimer = null;
   let pageTimer = null;
   let hideTimer = null;
@@ -615,76 +618,25 @@ export function createNfDashboard({ root, getState, onClose }) {
     }
   }
 
-  function ensureAudio() {
-    if (audioCtx) return true;
-    const Ctx = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
-    if (!Ctx) return false;
-    try {
-      audioCtx = new Ctx();
-      const len = Math.floor(audioCtx.sampleRate * 0.04);
-      noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-      const ch = noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
-      return true;
-    } catch {
-      audioCtx = null;
-      return false;
-    }
-  }
-
-  function playFlapBurst() {
-    if (!soundOn || !ensureAudio() || !audioCtx || !noiseBuf) return;
-    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const count = reduced ? 1 : 6;
-    const t = audioCtx.currentTime + 0.01;
-    for (let k = 0; k < count; k++) {
-      const at = t + k * 0.05;
-      const src = audioCtx.createBufferSource();
-      src.buffer = noiseBuf;
-      const bp = audioCtx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(2100, at);
-      bp.Q.value = 2.0;
-      const g = audioCtx.createGain();
-      g.gain.setValueAtTime(0.001, at);
-      g.gain.linearRampToValueAtTime(k === count - 1 ? 0.14 : 0.09, at + 0.002);
-      g.gain.exponentialRampToValueAtTime(0.001, at + 0.016);
-      src.connect(bp);
-      bp.connect(g);
-      g.connect(audioCtx.destination);
-      src.start(at);
-      src.stop(at + 0.022);
-    }
-  }
-
-  function playConcourseChime() {
-    if (!soundOn || !ensureAudio() || !audioCtx) return;
-    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-    const t = audioCtx.currentTime + 0.01;
-    [392.0, 493.88, 587.33].forEach((hz, idx) => {
-      const at = t + idx * 0.145;
-      const osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(hz, at);
-      g.gain.setValueAtTime(0.001, at);
-      g.gain.linearRampToValueAtTime(0.11, at + 0.014);
-      g.gain.exponentialRampToValueAtTime(0.001, at + 0.48);
-      osc.connect(g);
-      g.connect(audioCtx.destination);
-      osc.start(at);
-      osc.stop(at + 0.52);
-    });
-  }
-
   function toggleSound() {
-    soundOn = !soundOn;
-    if (soundOn) {
-      if (theme === 'solari') playFlapBurst();
-      else playConcourseChime();
-    }
+    sound.setOn(!sound.isOn());
+    if (sound.isOn()) sound.ping();
     syncToolbar(getState());
+  }
+
+  // S6: browsers only start audio after a tap, so a remembered Sound on waits for the first one
+  function armSoundUnlock() {
+    if (!sound.isOn()) return;
+    sound.unlock();
+    if (sound.isRunning()) return;
+    const go = () => {
+      root.removeEventListener('pointerdown', go, true);
+      root.removeEventListener('keydown', go, true);
+      const wasRunning = sound.isRunning();
+      if (open && sound.unlock() && !wasRunning) sound.ping();
+    };
+    root.addEventListener('pointerdown', go, true);
+    root.addEventListener('keydown', go, true);
   }
 
   function syncGraphicClock(c, colonDim) {
@@ -709,6 +661,7 @@ export function createNfDashboard({ root, getState, onClose }) {
     if (crtSignLit) {
       void root.offsetWidth;
       root.classList.add('is-crt-flicker');
+      sound.tubeOn();
     }
   }
 
@@ -728,6 +681,7 @@ export function createNfDashboard({ root, getState, onClose }) {
 
   function flapVisibleRows({ forceAll = false } = {}) {
     if (theme !== 'solari') return;
+    const schedule = [];
     const sel = '.nfd-dest, .nfd-time, .nfd-plat, .nfd-status';
     el.board.querySelectorAll('.nfd-row[data-dep]:not([hidden])').forEach((row) => {
       const key = row.dataset.key || '';
@@ -757,10 +711,12 @@ export function createNfDashboard({ root, getState, onClose }) {
           cell.dataset.flapRendered = '1';
           return;
         }
-        flapCell(cell, nextText, { timers: flapTimers, prevText });
+        flapCell(cell, nextText, { timers: flapTimers, prevText, schedule });
         prevCells.set(mapKey, nextText);
       });
     });
+    if (schedule.length) sound.flips(schedule);
+    return schedule.length;
   }
 
   function restoreAllStaticCells() {
@@ -785,8 +741,7 @@ export function createNfDashboard({ root, getState, onClose }) {
     }
     if (theme === 'solari') {
       clearFlapTimers();
-      flapVisibleRows({ forceAll: true });
-      playFlapBurst();
+      if (!flapVisibleRows({ forceAll: true })) sound.pageTurn('solari');
     } else {
       restoreAllStaticCells();
     }
@@ -843,6 +798,9 @@ export function createNfDashboard({ root, getState, onClose }) {
     const key = r ? rowKey(r) : '';
     if (key === nextKey && el.next.dataset.filled) return;
     nextKey = key;
+    // S4: ding-dong when the next train to go changes (not when the board first fills)
+    if (key && lastNextKey && key !== lastNextKey) sound.dingDong();
+    if (key) lastNextKey = key;
     el.next.dataset.filled = '1';
     if (!r) {
       clearNextTimers();
@@ -899,7 +857,11 @@ export function createNfDashboard({ root, getState, onClose }) {
     const nextDue = el.next.querySelector('[data-next-due]');
     if (nextDue) {
       const r = nextToGo(rows, nowSec);
-      nextDue.textContent = live && r ? countdownLabel(secondsUntil(r.depMin, nowSec)) : '';
+      const label = live && r ? countdownLabel(secondsUntil(r.depMin, nowSec)) : '';
+      nextDue.textContent = label;
+      // S4: and when it turns Due
+      if (label === 'Due' && lastNextDue && lastNextDue !== 'Due') sound.dingDong();
+      lastNextDue = label;
     }
     const head = el.board.querySelector('.nfd-due-h');
     if (head) head.textContent = live ? 'Due' : '';
@@ -970,10 +932,10 @@ export function createNfDashboard({ root, getState, onClose }) {
     for (const r of pages[page] || []) r.hidden = false;
     if (theme === 'solari') {
       clearFlapTimers();
-      flapVisibleRows({ forceAll: didTurn });
-      if (didTurn) playFlapBurst();
+      const flipped = flapVisibleRows({ forceAll: didTurn });
+      if (didTurn && !flipped) sound.pageTurn('solari');
     } else if (didTurn) {
-      playConcourseChime();
+      sound.pageTurn(theme);
     }
     const pauseNote = manualPause ? ' · Paused' : '';
     el.dots.innerHTML = pages.length > 1
@@ -995,8 +957,8 @@ export function createNfDashboard({ root, getState, onClose }) {
       el.fx.textContent = fxOn ? 'Effects on' : 'Effects off';
     }
     if (el.sound) {
-      el.sound.setAttribute('aria-pressed', String(soundOn));
-      el.sound.textContent = soundOn ? 'Sound on' : 'Sound off';
+      el.sound.setAttribute('aria-pressed', String(sound.isOn()));
+      el.sound.textContent = sound.isOn() ? 'Sound on' : 'Sound off';
     }
     const supportsFs = typeof (root.requestFullscreen || root.webkitRequestFullscreen) === 'function';
     el.fs.hidden = !supportsFs;
@@ -1187,11 +1149,15 @@ export function createNfDashboard({ root, getState, onClose }) {
     document.addEventListener('webkitfullscreenchange', onFullscreenChange);
     page = 0;
     prevCells.clear();
+    lastNextKey = '';
+    lastNextDue = '';
     applyThemeClasses();
     update();
     schedulePaging();
     showControls();
     acquireWake();
+    armSoundUnlock();
+    if (sound.isRunning()) sound.ping();
     root.focus?.({ preventScroll: true });
     if (fullscreen) {
       requestFs().then((ok) => {
