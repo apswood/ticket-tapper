@@ -381,7 +381,7 @@ export function renderZonesLookup(state) {
           </div>`
         : `<span class="strategy-na" title="Calculator covers TfL Zones 1–6, WCML, ECML, MML, BML, SWML, PDL and WRL">Zone ${escapeHtml(s.zone)}</span>`;
 
-      return `<tr><td><div style="font-weight:500;">${escapeHtml(s.name)}</div>${s.postcode ? `<div style="margin-top:2px;"><span class="crs-tag">${escapeHtml(s.postcode)}</span></div>` : ''}</td><td><span class="${pillClass}">${escapeHtml(zoneLabel)}</span></td><td style="font-size:13px; color:var(--muted);">${s.linesText ? escapeHtml(s.linesText) : '—'}</td><td style="font-size:13px;"><div class="num">${escapeHtml(tariff.summary)}</div><div class="strategy-route num">${escapeHtml(tariff.cap)}</div></td><td class="n">${actionHtml}</td></tr>`;
+      return `<tr><td><div class="zone-name">${escapeHtml(s.name)}</div>${s.postcode ? `<div class="zone-postcode"><span class="crs-tag">${escapeHtml(s.postcode)}</span></div>` : ''}</td><td><span class="${pillClass}">${escapeHtml(zoneLabel)}</span></td><td class="zone-lines">${s.linesText ? escapeHtml(s.linesText) : '—'}</td><td class="zone-tariff"><div class="num">${escapeHtml(tariff.summary)}</div><div class="strategy-route num">${escapeHtml(tariff.cap)}</div></td><td class="n">${actionHtml}</td></tr>`;
     })
     .join('');
 }

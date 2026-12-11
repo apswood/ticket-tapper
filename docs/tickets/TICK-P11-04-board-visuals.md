@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M11 (UI polish)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `feat/m11-polish-phase1`
-- **Status:** In progress (11 Dec 2026). Ships in 2.9.0 on `feat/m11-polish-phase1`
+- **Status:** In review (11 Dec 2026). Ships in 2.9.0 from `feat/m11-polish-phase1`
 
 ---
 
@@ -43,9 +43,9 @@ Solari tiles swapped letters with a quick tick animation rather than folding lik
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Tiles fold in Solari; reduced motion shows letters without movement.
-- [ ] `?` opens and Esc closes the shortcuts panel; focus is trapped while open.
-- [ ] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
+- [x] Tiles fold in Solari; reduced motion shows letters without movement.
+- [x] `?` opens and Esc closes the shortcuts panel; focus is trapped while open.
+- [x] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
 
 ---
 

@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M11 (UI polish)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `feat/m11-polish-phase1`
-- **Status:** In progress (11 Dec 2026). Ships in 2.9.0 on `feat/m11-polish-phase1`
+- **Status:** In review (11 Dec 2026). Ships in 2.9.0 from `feat/m11-polish-phase1`
 
 ---
 
@@ -45,9 +45,9 @@ Andrew's picks from the site-wide audit of 11 Dec 2026.
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Light theme panels read as separate from the page; faint text passes AA.
-- [ ] Page fades respect `prefers-reduced-motion`.
-- [ ] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
+- [x] Light theme panels read as separate from the page; faint text passes AA.
+- [x] Page fades respect `prefers-reduced-motion`.
+- [x] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
 
 ---
 

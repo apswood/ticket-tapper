@@ -1256,8 +1256,8 @@ select.input {
       radial-gradient(farthest-side at 100% 50%, rgba(11, 19, 43, 0.14), transparent) right center / 14px 100% no-repeat scroll;
   }
 
-  .view:not(#view-anomalies):not(#view-stations) .table-wrap table th:first-child,
-  .view:not(#view-anomalies):not(#view-stations) .table-wrap table td:first-child:not([colspan]) {
+  .view:not(#view-anomalies):not(#view-stations):not(#view-zones) .table-wrap table th:first-child,
+  .view:not(#view-anomalies):not(#view-stations):not(#view-zones) .table-wrap table td:first-child:not([colspan]) {
     position: sticky;
     left: 0;
     z-index: 2;
@@ -1267,15 +1267,15 @@ select.input {
     box-shadow: 1px 0 0 var(--rule);
   }
 
-  .view:not(#view-anomalies):not(#view-stations) .table-wrap table th:first-child {
+  .view:not(#view-anomalies):not(#view-stations):not(#view-zones) .table-wrap table th:first-child {
     z-index: 3;
   }
 
-  .view:not(#view-anomalies):not(#view-stations) .table-wrap table td:first-child[colspan] {
+  .view:not(#view-anomalies):not(#view-stations):not(#view-zones) .table-wrap table td:first-child[colspan] {
     padding-left: var(--card-pad);
   }
 
-  .view:not(#view-anomalies):not(#view-stations) .table-wrap table tbody tr:hover td:first-child:not([colspan]) {
+  .view:not(#view-anomalies):not(#view-stations):not(#view-zones) .table-wrap table tbody tr:hover td:first-child:not([colspan]) {
     background: var(--paper);
   }
 
@@ -1656,6 +1656,8 @@ select.input {
   .anomalies-table td:nth-child(5) .strategy-route { display: inline; margin-left: 6px; }
   .anomalies-table td:last-child:not([colspan]) { grid-column: 1 / -1; }
   #view-anomalies .table-wrap { padding-right: 0; background: none; }
+  /* Saving bar sits on the saving's line in card layout (TICK-P11-05 U9) */
+  #view-anomalies .saving-bar { display: inline-block; vertical-align: middle; margin: 0 8px; }
 }
 
 /* Fares database rows: classes instead of inline styles (design rules 2) */
@@ -1840,7 +1842,10 @@ select.input {
   .card-table tr:last-child { border-bottom: 0; }
   .card-table tbody tr:hover td { background: transparent; }
   .card-table td {
+    position: static;
     min-width: 0;
+    background: transparent;
+    box-shadow: none;
     padding: 0;
     border: 0;
     height: auto;
@@ -1851,6 +1856,8 @@ select.input {
   .card-table td[data-label]::before {
     content: attr(data-label);
     display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
     margin-bottom: 2px;
     color: var(--faint);
     font-family: var(--font-head);
@@ -1869,9 +1876,11 @@ select.input {
   .stations-table td:nth-child(2)::before,
   .zones-table td:nth-child(1)::before { content: none; }
   .stations-table td:nth-child(1) { display: none; }
+  .stations-table tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
+  .stations-table td[data-label]::before { font-size: 0.66rem; letter-spacing: 0.04em; }
   .zones-table td:last-child { grid-column: 1 / -1; }
   .zones-table td:last-child::before { content: none; }
-  #view-stations .table-wrap, #view-zones .table-wrap { padding-right: 0; background: none; }
+  #view-stations .table-wrap, #view-zones .table-wrap { padding: 0 var(--card-pad); background: none; }
 }
 
 /* ---------- Page transitions (TICK-P11-06 D3) ---------- */
@@ -1887,3 +1896,9 @@ select.input {
   ::view-transition-old(page),
   ::view-transition-new(page) { animation: none; }
 }
+
+/* TfL zones rows: classes instead of inline styles (design rules) */
+.zone-name { font-weight: 500; }
+.zone-postcode { margin-top: 2px; }
+.zone-lines { font-size: var(--fs-small); color: var(--muted); }
+.zone-tariff { font-size: var(--fs-small); }

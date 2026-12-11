@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M11 (UI polish)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `feat/m11-polish-phase1`
-- **Status:** In progress (11 Dec 2026). Ships in 2.9.0 on `feat/m11-polish-phase1`
+- **Status:** In review (11 Dec 2026). Ships in 2.9.0 from `feat/m11-polish-phase1`
 
 ---
 
@@ -46,9 +46,9 @@ A cold load of the calculator on a throttled phone (1.6 Mbps, 150 ms latency, CP
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Calculator cold load on the same throttled phone: fewer requests and bytes than 36 / 259 KB, with numbers recorded in the PR.
-- [ ] Opening Next train, the board and Cross-London still works from a cold load and from a deep link.
-- [ ] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
+- [x] Calculator cold load on the same throttled phone: fewer requests and bytes than 36 / 259 KB, with numbers recorded in the PR.
+- [x] Opening Next train, the board and Cross-London still works from a cold load and from a deep link.
+- [x] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
 
 ---
 

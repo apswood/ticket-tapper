@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M11 (UI polish)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `feat/m11-polish-phase1`
-- **Status:** In progress (11 Dec 2026). Ships in 2.9.0 on `feat/m11-polish-phase1`
+- **Status:** In review (11 Dec 2026). Ships in 2.9.0 from `feat/m11-polish-phase1`
 
 ---
 
@@ -49,9 +49,9 @@ Andrew's picks from the page-by-page audit of 11 Dec 2026.
 ---
 
 ## 5. Acceptance Criteria
-- [ ] No table is cut off at 412 px on Stations or TfL zones.
-- [ ] Before and after screenshots at 412 and 1440 px in the PR.
-- [ ] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
+- [x] No table is cut off at 412 px on Stations or TfL zones.
+- [x] Before and after screenshots at 412 and 1440 px in the PR.
+- [x] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
 
 ---
 

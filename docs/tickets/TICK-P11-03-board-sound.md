@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M11 (UI polish)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `feat/m11-polish-phase1`
-- **Status:** In progress (11 Dec 2026). Ships in 2.9.0 on `feat/m11-polish-phase1`
+- **Status:** In review (11 Dec 2026). Ships in 2.9.0 from `feat/m11-polish-phase1`
 
 ---
 
@@ -48,10 +48,10 @@ The Solari era played the same burst of 6 clicks on every page turn, whatever te
 ---
 
 ## 5. Acceptance Criteria
-- [ ] On Solari, a short word sounds short and a full page ripples; nothing distorts.
-- [ ] Each era has its own page-turn sound; the CRT sign switch-on sound matches its flicker.
-- [ ] Unit tests cover flip grouping and the remembered setting.
-- [ ] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
+- [x] On Solari, a short word sounds short and a full page ripples; nothing distorts.
+- [x] Each era has its own page-turn sound; the CRT sign switch-on sound matches its flicker.
+- [x] Unit tests cover flip grouping and the remembered setting.
+- [x] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
 
 ---
 
