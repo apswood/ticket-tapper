@@ -35,3 +35,26 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4.171.1"
+
+  release:
+    name: Tag and publish GitHub Release
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Create the release for the package.json version if missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Tags are major.minor.patch, matching package.json (2.6.0, 2.6.1).
+          version=$(node -p "require('./package.json').version")
+          tag=$version
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists, nothing to do."
+            exit 0
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" \
+            --generate-notes --latest
