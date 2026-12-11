@@ -436,6 +436,8 @@ function withViewTransition(update) {
     result = update();
     return Promise.resolve(result).catch(() => {});
   });
+  // A newer transition skips this one; ready and finished then reject, which is expected
+  vt.ready?.catch(() => {});
   vt.finished?.catch(() => {});
   return vt.updateCallbackDone.then(() => result, () => result);
 }
