@@ -264,3 +264,34 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 #### Wave 9.4 — Full super-split
 
 - [ ] **Stream A (`P2`):** `TICK-P09-06` (One search for the full super-split)
+
+### Queue Batch 10 — Milestone M10: Convenience Cost explainer
+
+#### Wave 10.1 — Spike
+
+- [ ] **Stream F (`P2`):** `TICK-P10-01` (ADR-0008, fixtures and data sizing)
+
+#### Wave 10.2 — Explain data
+
+- [ ] **Stream B (`P2`):** `TICK-P10-02` (Explain data build: feed fares, routes and restrictions per pair, including Lumo-only fares)
+
+#### Wave 10.3 — Decoder engine
+
+- [ ] **Stream A (`P2`):** `TICK-P10-03` (Decoder engine with match states, restriction bars and railcards)
+
+#### Wave 10.4 — View
+
+- [ ] **Stream D (`P2`):** `TICK-P10-04` (The /why-this-price view and traffic path)
+
+#### Wave 10.5 — Coverage and ladder (2-way parallel)
+
+- [ ] **Stream B (`P2`):** `TICK-P10-05` (All-pairs coverage across the 95 core stations)
+- [ ] **Stream A (`P2`):** `TICK-P10-06` (Savings ladder)
+
+#### Wave 10.6 — Refresh runbook and write-up
+
+- [ ] **Stream B (`P3`):** `TICK-P10-07` (Refresh runbook and Convenience Cost write-up)
+
+#### Wave 10.7 — Launch
+
+- [ ] **Stream D (`P3`):** `TICK-P10-08` (Launch)
