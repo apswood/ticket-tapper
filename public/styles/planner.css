@@ -940,11 +940,39 @@
   margin-top: 16px;
 }
 
+/* Quick picks: one labelled row that scrolls sideways, not a wall of chips (design rules 6). */
+.nf-quick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 4px 0 12px;
+}
+
+.nf-quick-label {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
 .nf-presets {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
-  margin: 4px 0 12px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.nf-presets::-webkit-scrollbar {
+  display: none;
+}
+
+.nf-presets .btn {
+  flex: none;
+  white-space: nowrap;
 }
 
 .nf-controls {
@@ -1047,6 +1075,10 @@
   color: var(--nf-muted);
 }
 
+.nf-arr {
+  white-space: nowrap;
+}
+
 .nf-arr small {
   color: var(--nf-muted);
   margin-left: 4px;
@@ -1084,7 +1116,7 @@
   }
   .nf-board-inner,
   .nf-board-inner.is-multi {
-    --nf-cols: minmax(0, 1fr) 52px 70px;
+    --nf-cols: minmax(0, 1fr) 48px 96px;
   }
   .nf-op,
   .nf-plat,
@@ -1272,7 +1304,7 @@ body.nf-expanded .app {
 
 body.nf-expanded .sidebar,
 body.nf-expanded #view-planner .title-row,
-body.nf-expanded .nf-presets,
+body.nf-expanded .nf-quick,
 body.nf-expanded #planner-next-fastest-panel > header .meta {
   display: none;
 }
@@ -1322,6 +1354,8 @@ body.nfd-open {
   z-index: 400;
   display: grid;
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  /* minmax(0, 1fr): long content (clock, era pills) can't widen the overlay past the screen */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--nfd-gap);
   padding: clamp(12px, 2.2vmin, 32px);
   background: var(--nfd-bg);
@@ -1750,6 +1784,54 @@ body.nfd-open {
   .nfd-credit {
     margin-left: 0;
     text-align: left;
+  }
+}
+
+/* Phone: header, toolbar and next-to-go fit the screen (TICK-P11-01) */
+@media (max-width: 700px) {
+  .nfd-head {
+    gap: 12px;
+  }
+  .nfd-title-block {
+    min-width: 0;
+  }
+  .nfd-title {
+    font-size: 1.25em;
+  }
+  .nfd-clock-time {
+    font-size: clamp(2rem, 11vw, 3rem);
+  }
+  .nfd-clock-sec {
+    font-size: clamp(1rem, 4.5vw, 1.4rem);
+  }
+  .nfd-toolbar {
+    gap: 8px;
+  }
+  .nfd-era {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .nfd .nfd-era .segmented {
+    min-width: 0;
+  }
+  .nfd-spacer {
+    display: none;
+  }
+  .nfd-toolbar > .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+  .nfd-next-time,
+  .nfd-next-dest {
+    font-size: 1.25em;
+  }
+  .nfd-next-dest {
+    flex: 1 1 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

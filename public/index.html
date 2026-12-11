@@ -499,7 +499,7 @@
           <div>
             <p class="eyebrow">Live &amp; timetable departures</p>
             <h1>Next train &amp; termini</h1>
-            <p class="sub">Use <strong>Going to</strong> to compare the quickest arrival and cheapest valid walk-up ticket to one station from several London origins. Use <strong>Next fastest from</strong> to see the first train to every stop from the stations you pick.</p>
+            <p class="sub">Compare the quickest train and cheapest walk-up ticket to one station, or see the first train to every stop.</p>
           </div>
         </div>
 
@@ -605,7 +605,7 @@
           <header>
             <div>
               <h2>Fastest train to every stop</h2>
-              <p class="meta">Every station the trains call at, with the train that gets you there first. Add several termini to compare them, or pick a station along the line to see both directions. The departure source, time and day are set above the tabs.</p>
+              <p class="meta">The first train to every stop from the stations you pick. Add a station along the line to see both directions.</p>
             </div>
             <div class="nf-head-actions">
               <span class="pill neutral" id="nf-status-badge">Ready</span>
@@ -615,7 +615,10 @@
               </button>
             </div>
           </header>
-          <div class="nf-presets" id="nf-presets" role="group" aria-label="Quick picks"></div>
+          <div class="nf-quick">
+            <span class="nf-quick-label" id="nf-presets-label">Quick picks</span>
+            <div class="nf-presets" id="nf-presets" role="group" aria-labelledby="nf-presets-label"></div>
+          </div>
           <div class="nf-controls">
             <div class="planner-origin-row">
               <div class="origin-chips" id="nf-origin-chips" role="group" aria-label="Boarding stations (tap to remove)"></div>
@@ -911,7 +914,7 @@
           <div>
             <p class="eyebrow">Station guide</p>
             <h1>Stations and PAYG caps</h1>
-            <p class="sub" id="stations-sub">73 stations across WCML, ECML, MML, BML, SWML, PDL, WRL and TfL Zones 1–6 with Oyster boundaries (Watford Junction, Potters Bar, Radlett, Gatwick Airport, Surbiton, Feltham) and Contactless boundaries (Bletchley, Hitchin, Harlington, Gatwick Airport, Surbiton, Virginia Water, Reading).</p>
+            <p class="sub" id="stations-sub">Pick a route to see where Oyster and contactless stop working, and the daily and weekly caps at each station.</p>
           </div>
           <div class="segmented" id="stations-route-filter" role="group" aria-label="Filter corridor">
             <button type="button" data-route="WCML" aria-pressed="true">WCML</button>
