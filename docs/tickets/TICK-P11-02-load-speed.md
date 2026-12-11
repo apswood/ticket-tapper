@@ -29,7 +29,7 @@ A cold load of the calculator on a throttled phone (1.6 Mbps, 150 ms latency, CP
 ### In-Scope (Primary Deliverables)
 - **P1** Hashed JS and CSS in `dist/` are cached for a year (`immutable`) via `_headers`; HTML and `sw.js` stay `max-age=0`.
 - **P2** `build-dist.mjs` adds `<link rel="modulepreload">` for the boot module graph to each built HTML page.
-- **P3** The planner, departure board and cross-London views (and `planner.css`) load the first time their page is opened.
+- **P3** The planner and cross-London views load the first time their page is opened (warmed in idle time after first paint). `planner.css` stays eager because the calculator uses its context-link styles. The departure board was already lazy.
 - **P4** `charts.js` loads only when a chart is about to be drawn.
 - **P7** One import URL per module (no mixed `?v=` queries), so local runs don't load `data.js` several times.
 - **P8** A load budget check in `scripts/check-site.mjs --dist` (boot requests and compressed bytes) so this can't quietly regress.

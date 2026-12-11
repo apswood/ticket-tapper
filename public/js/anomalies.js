@@ -4,8 +4,8 @@
 // short), a PAYG + rail split, a Day Travelcard or Contactless beating a plain return.
 // Pure and deterministic: scripts/build-anomalies.mjs writes the result to anomalies-data.js, and the tests
 // check that file is up to date.
-import { STATIONS, STATION_BY_NAME, FARES_DB, TRAVEL_WINDOWS, ROUTE_META } from './data.js?v=7';
-import { evaluateJourney, round2 } from './engine.js?v=8';
+import { STATIONS, STATION_BY_NAME, FARES_DB, TRAVEL_WINDOWS, ROUTE_META } from './data.js';
+import { evaluateJourney, round2 } from './engine.js';
 
 const KIND_LABELS = {
   'start-short': 'Cheaper longer journey',

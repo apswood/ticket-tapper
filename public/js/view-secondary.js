@@ -7,8 +7,8 @@ import {
   buildMkcBaselines,
   buildMkcComparisons,
   stationRoutes,
-} from './data.js?v=7';
-import { evaluateJourney, calcEffectiveFare, formatGBP } from './engine.js?v=8';
+} from './data.js';
+import { evaluateJourney, calcEffectiveFare, formatGBP } from './engine.js';
 import {
   ensureTflZonesLoaded,
   isTflZonesLoaded,
@@ -20,9 +20,9 @@ import {
   mapTflStationToCalculator,
   getZoneChartCounts,
   isSelectableNrStation,
-} from './tfl-lookup.js?v=5';
-import { $, tok, escapeHtml, announceStatus, initSegmentedKeyboard } from './ui-utils.js';
-import { cleanTflName } from './view-calculator.js?v=2';
+} from './tfl-lookup.js';
+import { $, tok, escapeHtml, announceStatus, initSegmentedKeyboard, withCharts } from './ui-utils.js';
+import { cleanTflName } from './view-calculator.js';
 
 let zonesControlsPopulated = false;
 let anomaliesData = null;
@@ -265,7 +265,7 @@ export function renderStations(state) {
     const maxCap = Math.max(...values);
     const maxIdx = values.indexOf(maxCap);
 
-    window.Charts.bars(stage, {
+    withCharts((C) => C.bars(stage, {
       labels,
       values,
       highlight: maxIdx,
@@ -282,7 +282,7 @@ export function renderStations(state) {
           colour: tok('--chart-1', '#1463c9'),
         },
       ],
-    });
+    }));
   }
 
   $('stations-tbody').innerHTML = rows
@@ -322,7 +322,7 @@ export function renderZonesLookup(state) {
     const hiIdx = { 1: 0, 2: 1, '2/3': 2, 3: 3, '4-6': [4, 5, 6], '7+': 7 }[zoneGroup] ?? [0, 1, 2, 3, 4, 5, 6];
     const bucketToGroup = ['1', '2', '2/3', '3', '4-6', '4-6', '4-6', '7+'];
 
-    window.Charts.bars($('zones-dist-chart'), {
+    withCharts((C) => C.bars($('zones-dist-chart'), {
       labels,
       values,
       highlight: hiIdx,
@@ -346,7 +346,7 @@ export function renderZonesLookup(state) {
             : `Filtered TfL Zone Lookup to TfL Zone ${state.zonesLookup.zoneGroup}.`
         );
       },
-    });
+    }));
   }
 
   const shown = matches.slice(0, limit);
@@ -423,7 +423,7 @@ export function renderAnomalies(state = null, opts = {}) {
 async function renderTopAnomalies(
   corridor = 'ALL',
   {
-    loadTop = () => Promise.all([import('./anomalies-data.js?v=3'), import('./anomalies.js?v=4')]),
+    loadTop = () => Promise.all([import('./anomalies-data.js'), import('./anomalies.js')]),
     logger = console,
   } = {}
 ) {
@@ -461,7 +461,7 @@ async function renderMinedAnomalies(
   corridor = 'ALL',
   {
     loadMined = () =>
-      Promise.all([import('./mined-anomalies-data.js?v=1'), import('./mined-anomalies.js?v=1')]),
+      Promise.all([import('./mined-anomalies-data.js'), import('./mined-anomalies.js')]),
     logger = console,
   } = {}
 ) {

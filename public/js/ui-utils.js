@@ -263,3 +263,35 @@ export function initResponsiveTables(root = document, selector = '.anomalies-tab
     t.querySelectorAll('tbody').forEach((tb) => mo?.observe(tb, { childList: true }));
   });
 }
+
+// TICK-P11-02 (P4): charts.js is a classic script that defines window.Charts.
+// It is loaded on first use instead of on every page load. The path is relative
+// to the document; build-dist rewrites the literal to the hashed file name.
+let chartsPromise = null;
+export function loadCharts() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('no window'));
+  if (window.Charts) return Promise.resolve(window.Charts);
+  if (!chartsPromise) {
+    chartsPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = './js/charts.js';
+      s.async = true;
+      s.onload = () => (window.Charts ? resolve(window.Charts) : reject(new Error('Charts missing')));
+      s.onerror = () => {
+        chartsPromise = null;
+        reject(new Error('Could not load charts'));
+      };
+      document.head.appendChild(s);
+    });
+  }
+  return chartsPromise;
+}
+
+// Draw with the chart library once it is ready. Draws straight away when loaded.
+export function withCharts(draw) {
+  if (typeof window !== 'undefined' && window.Charts) {
+    draw(window.Charts);
+    return Promise.resolve();
+  }
+  return loadCharts().then(draw, (err) => console.warn(err.message));
+}

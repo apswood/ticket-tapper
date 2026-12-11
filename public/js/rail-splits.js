@@ -1,8 +1,8 @@
 // "Split tickets" card in the calculator: two or more train tickets that together cost less than one.
 // The splits are mined at build time (rail-splits-data.js) and loaded the first time a journey is priced.
-import { formatGBP, round2 } from './engine.js?v=8';
+import { formatGBP, round2 } from './engine.js';
 import { $, escapeHtml } from './ui-utils.js';
-import { formatTimetableDay } from './mined-anomalies.js?v=1';
+import { formatTimetableDay } from './mined-anomalies.js';
 import { buildRailcardSplitHtml, priceSplitWithRailcard } from './railcard-splits.js';
 
 const MIN_SAVING = 0.1;

@@ -1,4 +1,4 @@
-import { formatGBP, round2 } from './engine.js?v=8';
+import { formatGBP, round2 } from './engine.js';
 import { escapeHtml } from './ui-utils.js';
 
 /**

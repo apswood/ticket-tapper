@@ -1,4 +1,4 @@
-import { ROUTE_META } from './data.js?v=7';
+import { ROUTE_META } from './data.js';
 import { $, escapeHtml } from './ui-utils.js';
 
 // ---------- Render Route Corridor SVG ----------

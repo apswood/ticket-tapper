@@ -1,7 +1,7 @@
 // Railcard-aware pricing and HTML rendering for split tickets.
 // Pure ESM with zero runtime dependencies outside the app's own data, engine, and UI helpers.
-import { STATION_BY_NAME, pricingWindow } from './data.js?v=7';
-import { calcEffectiveFare, formatGBP, round2 } from './engine.js?v=8';
+import { STATION_BY_NAME, pricingWindow } from './data.js';
+import { calcEffectiveFare, formatGBP, round2 } from './engine.js';
 import { escapeHtml } from './ui-utils.js';
 import { resolveTravelMonth } from './travel-date.js';
 
