@@ -59,6 +59,8 @@ export const tfl = {
     const t = NR_MIXED_TARIFFS[String(zone)];
     return t ? pence(peak ? t.peakSingle : t.offPeakSingle) * trips : null;
   },
+  /** Zones 1-2 contactless daily cap in pence (TICK-P09-12: several London trips in a day). */
+  cap12: (peak) => pence(STATION_BY_NAME.get('London Euston')[peak ? 'paygDailyPeakCap' : 'paygDailyOffPeakCap']),
   osi: (crs) => {
     const n = OSI_NAMES[crs];
     const rule = n && findOsiBetween(n[0], n[1]);

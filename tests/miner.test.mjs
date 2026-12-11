@@ -28,7 +28,7 @@ const fare = (pence, over = {}) => ({
 function run(fares, { trains, boj = {}, unsure = [], payg = () => null, ticketValid, stations, windows, weekend, mustPass } = {}) {
   const ok = { ok: true };
   return mineAnomalies({
-    book: { fares: (a, b) => fares[`${a}-${b}`] || [] },
+    book: { fares: (a, b, opt) => fares[`${a}-${opt?.dest || b}`] || [] },
     validity: {
       ticketValid: ticketValid || (({ restriction }) => (unsure.includes(restriction) ? { ok: false, unsure: true } : ok)),
       routeValid: ({ route, train: t }) => (route === 'ONLYA' ? { ok: t.toc === 'AA' } : route === 'ONLYB' ? { ok: t.toc === 'BB' } : ok),
@@ -104,6 +104,34 @@ test('Miner (TICK-P09-06): the fewest tickets within 50p of the cheapest is offe
   // 60p dearer is not offered
   const far = { ...fares, 'OUT-BBB': [fare(1060)] };
   assert.equal(run(far, { trains: [t] }).splits.find((r) => r.from === 'Out' && r.to === 'London').simpler, undefined);
+});
+
+test('Miner (TICK-P09-12): a Day Travelcard as the last part, and contactless from outside the zones', () => {
+  const tc = (pence) => fare(pence, { ticket: 'ADT', name: 'Anytime Day Travelcard', type: 'R' });
+  const fares = { 'OUT-LON': [fare(3000)], 'OUT-MID': [fare(500)], 'MID-0035': [tc(1200)] };
+  const zone1 = (rows) => rows.superSplits.find((r) => r.from === 'Out' && r.to === 'TfL Zone 1' && r.journeyType === SINGLE);
+  const card = zone1(run(fares));
+  assert.equal(card.best.price, 17);
+  assert.match(card.best.legs[1].ticket, /Anytime Day Travelcard \(ADT\), Zones 1-6/);
+  assert.ok(card.rules.some((r) => /Day Travelcard covers the rest of the way and any Tube or bus in Zones 1-6/.test(r)));
+  // Contactless from Mid (outside the zones, but it takes contactless): rail to Mid, then touch in
+  const payg = (input) => (input.from === 'Mid' && input.to === 'TfL Zone 1' ? 900 : null);
+  const tap = zone1(run({ 'OUT-LON': [fare(3000)], 'OUT-MID': [fare(500)] }, { payg }));
+  assert.equal(tap.best.price, 14);
+  assert.equal(tap.best.legs[1].kind, 'payg');
+  assert.ok(tap.rules.some((r) => /Get off at MID and touch in with contactless \(you have to leave the train/.test(r)));
+});
+
+test('Miner (TICK-P09-12): a Travelcard is suggested for more Tube trips only when it beats the daily cap', () => {
+  const tc = (pence) => fare(pence, { ticket: 'ADT', name: 'Anytime Day Travelcard', type: 'R' });
+  // Cheapest for one trip: rail to Mid + rail to London + Tube. With two more Tube trips the Travelcard from Mid wins.
+  const base = { 'OUT-LON': [fare(3000)], 'OUT-MID': [fare(500)], 'MID-LON': [fare(600)] };
+  const zone1 = (rows) => rows.superSplits.find((r) => r.from === 'Out' && r.to === 'TfL Zone 1' && r.journeyType === SINGLE);
+  const near = zone1(run({ ...base, 'MID-0035': [tc(1000)] }));
+  assert.ok(near.rules.some((r) => /^Making 2 more Tube trips that day\? Then .*Travelcard.* works out cheaper at £15\.00 in all/.test(r)), near.rules.join(' | '));
+  // A dear Travelcard is not suggested
+  const dear = zone1(run({ ...base, 'MID-0035': [tc(2500)] }));
+  assert.ok(!dear.rules.some((r) => /more Tube trips/.test(r)));
 });
 
 test('Miner: a return split needs both trains to call there', () => {
