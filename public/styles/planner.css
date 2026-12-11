@@ -3142,3 +3142,172 @@ body.nfd-open {
     flex-wrap: nowrap;
   }
 }
+
+/* ---- TICK-P11-04 (U5): Solari tiles fold. The old letter's top half drops over the new one ---- */
+.nfd.is-solari .sf-ch.sf-flip::before {
+  content: attr(data-from);
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  border-radius: inherit;
+  background: inherit;
+  color: inherit;
+  line-height: inherit;
+  text-align: center;
+  clip-path: inset(0 0 50% 0);
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+  animation: nfd-sf-fold 0.1s ease-in forwards;
+  pointer-events: none;
+}
+
+.nfd.is-solari .sf-ch.sf-flip {
+  animation: nfd-sf-settle 0.12s ease-out;
+}
+
+@keyframes nfd-sf-fold {
+  from { transform: perspective(140px) rotateX(0deg); filter: brightness(1); }
+  to   { transform: perspective(140px) rotateX(-90deg); filter: brightness(0.45); }
+}
+
+/* The new letter's lower half lands with a small bounce on the hinge */
+@keyframes nfd-sf-settle {
+  0%   { box-shadow: inset 0 -0.55em 0 rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.75); }
+  70%  { transform: translateY(0.5px); }
+  100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.75); transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nfd.is-solari .sf-ch.sf-flip,
+  .nfd.is-solari .sf-ch.sf-flip::before { animation: none; content: none; }
+}
+
+/* ---- TICK-P11-04 (U6): TV mode, in full screen or a phone on its side ---- */
+.nfd.is-tv {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  font-size: clamp(1.05rem, 0.55rem + 1.5vw, 2.1rem);
+}
+
+.nfd.is-tv .nfd-toolbar {
+  position: absolute;
+  bottom: clamp(8px, 1.6vmin, 20px);
+  left: 50%;
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(7, 12, 24, 0.92);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  font-size: 1rem;
+  transform: translateX(-50%);
+  transition: opacity 0.4s, transform 0.4s;
+}
+
+.nfd.is-tv .nfd-toolbar .nfd-spacer { display: none; }
+
+.nfd.is-tv.is-idle .nfd-toolbar:not(:focus-within) {
+  transform: translate(-50%, 10px);
+}
+
+/* A phone on its side: everything shrinks to fit the short screen so more rows show */
+@media (orientation: landscape) and (max-height: 540px) {
+  .nfd.is-tv {
+    font-size: clamp(0.8rem, 3.4vh, 1.05rem);
+    gap: 6px;
+    padding: 8px 14px;
+  }
+  .nfd.is-tv .nfd-head { gap: 12px; }
+  .nfd.is-tv .nfd-kicker { display: none; }
+  .nfd.is-tv .nfd-title { font-size: 1.1em; }
+  .nfd.is-tv .nfd-origins { display: none; }
+  .nfd.is-tv .nfd-clock-time { font-size: clamp(1.4rem, 8vh, 2.2rem); }
+  .nfd.is-tv .nfd-date { display: none; }
+  .nfd.is-tv .nfd-credit { display: none; }
+  .nfd.is-tv[data-nfd-theme] .nfd-next { padding: 0.3em 0.8em; gap: 0.15em; }
+  .nfd.is-tv[data-nfd-theme] .nfd-next-main { flex-wrap: nowrap; align-items: center; }
+  .nfd.is-tv[data-nfd-theme] .nfd-next-time,
+  .nfd.is-tv[data-nfd-theme] .nfd-next-dest { font-size: 1.25em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nfd.is-tv[data-nfd-theme] .nfd-next-meta,
+  .nfd.is-tv[data-nfd-theme] .nfd-ticker { display: none; }
+  .nfd.is-tv[data-nfd-theme] .nfd-next-due { font-size: 1.25em; }
+  .nfd.is-tv[data-nfd-theme] .nfd-row { padding-block: 0.3em; }
+  .nfd.is-tv .nfd-toolbar { font-size: 0.85rem; padding: 6px 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .nfd.is-tv .nfd-toolbar > * { flex: 0 0 auto; }
+}
+
+/* ---- TICK-P11-04 (D7): keyboard shortcuts panel ---- */
+.nfd-keys {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: #0a101e;
+  color: #f8fafc;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  font-family: var(--font-head);
+  font-size: 0.95rem;
+}
+
+.nfd-keys[hidden] { display: none; }
+
+.nfd-keys-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.nfd-keys-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.nfd-keys-close {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.nfd-keys-close:hover { background: rgba(255, 255, 255, 0.16); }
+
+.nfd-keys-list { margin: 0; display: grid; gap: 6px; }
+
+.nfd-keys-list > div {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.nfd-keys-list dt { white-space: nowrap; }
+.nfd-keys-list dd { margin: 0; color: #c9d3e6; }
+
+.nfd-keys kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.4);
+  font: 600 0.85em/1.4 var(--font-mono);
+  text-align: center;
+}
+
+/* No keyboard on most touch screens: keep the toolbar to the buttons that matter */
+@media (hover: none) and (pointer: coarse) {
+  .nfd-keys-btn { display: none; }
+}

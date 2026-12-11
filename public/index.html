@@ -663,7 +663,25 @@
             <button type="button" class="btn" id="nfd-fx" aria-pressed="true" title="Toggle vintage visual effects (CRT scanlines, LED bleed, bulb fade)">Effects on</button>
             <button type="button" class="btn" id="nfd-sound" aria-pressed="false" title="Toggle station chime and Solari flap sound">Sound off</button>
             <button type="button" class="btn" id="nfd-fullscreen">Full screen</button>
+            <button type="button" class="btn nfd-keys-btn" id="nfd-keys-btn" aria-expanded="false" aria-controls="nfd-keys" title="Keyboard shortcuts (?)">Keys</button>
             <button type="button" class="btn" id="nfd-close">Close</button>
+          </div>
+          <div class="nfd-keys" id="nfd-keys" role="region" aria-label="Keyboard shortcuts" hidden>
+            <div class="nfd-keys-head">
+              <h3 class="nfd-keys-title">Keyboard shortcuts</h3>
+              <button type="button" class="nfd-keys-close" id="nfd-keys-close" aria-label="Close shortcuts">&times;</button>
+            </div>
+            <dl class="nfd-keys-list">
+              <div><dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Previous or next page</dd></div>
+              <div><dt><kbd>Space</kbd></dt><dd>Pause or resume paging</dd></div>
+              <div><dt><kbd>1</kbd>&ndash;<kbd>6</kbd></dt><dd>Change era</dd></div>
+              <div><dt><kbd>S</kbd></dt><dd>Sound on or off</dd></div>
+              <div><dt><kbd>E</kbd></dt><dd>Effects on or off</dd></div>
+              <div><dt><kbd>L</kbd></dt><dd>CRT backlit sign on or off</dd></div>
+              <div><dt><kbd>F</kbd></dt><dd>Full screen</dd></div>
+              <div><dt><kbd>?</kbd></dt><dd>Show or hide this list</dd></div>
+              <div><dt><kbd>Esc</kbd></dt><dd>Close the board</dd></div>
+            </dl>
           </div>
           <section class="nfd-next" id="nfd-next" aria-label="Next to go" hidden></section>
           <div class="nfd-board" id="nfd-board" aria-label="Departures board"></div>

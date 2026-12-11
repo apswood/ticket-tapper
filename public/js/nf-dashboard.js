@@ -260,6 +260,8 @@ export function flapCell(el, target, { reducedMotion = false, timers = [], prevT
       // TICK-P11-03 (S1): report each flip so the sound can follow the animation
       if (schedule) schedule.push({ at: baseDelay + k * 60, settle: isLast });
       const id = setTimeout(() => {
+        // TICK-P11-04 (U5): the old letter's top half folds down over the new one
+        if (sp.dataset) sp.dataset.from = sp.textContent;
         sp.textContent = isLast
           ? goal
           : FLAP_ALPHABET[Math.floor(Math.random() * (FLAP_ALPHABET.length - 1))];
@@ -653,6 +655,27 @@ export function createNfDashboard({ root, getState, onClose }) {
     }
   }
 
+  // TICK-P11-04 (U6): TV mode in full screen, or a phone turned on its side
+  const tvQuery = typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(orientation: landscape) and (max-height: 540px)')
+    : null;
+  function syncTvMode() {
+    root.classList.toggle('is-tv', Boolean(open && (fullscreenEl() === root || tvQuery?.matches)));
+  }
+
+  // TICK-P11-04 (D7): keyboard shortcuts panel on "?"
+  function keysPanel() {
+    return root.querySelector('#nfd-keys');
+  }
+  function toggleKeys(force) {
+    const panel = keysPanel();
+    if (!panel) return;
+    const show = force ?? panel.hidden;
+    panel.hidden = !show;
+    root.querySelector('#nfd-keys-btn')?.setAttribute('aria-expanded', String(show));
+    if (show) showControls();
+  }
+
   function toggleCrtSign() {
     crtSignLit = !crtSignLit;
     root.classList.toggle('is-crt-unlit', !crtSignLit);
@@ -1034,6 +1057,7 @@ export function createNfDashboard({ root, getState, onClose }) {
       close();
       return;
     }
+    syncTvMode();
     syncToolbar(getState());
   }
 
@@ -1058,8 +1082,18 @@ export function createNfDashboard({ root, getState, onClose }) {
     showControls();
     if (e.key === 'Escape') {
       e.preventDefault();
+      if (keysPanel() && !keysPanel().hidden) { toggleKeys(false); return; }
       close();
       return;
+    }
+    const typing = ['input', 'select', 'textarea'].includes(String(e.target?.tagName || '').toLowerCase());
+    if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === '?') { e.preventDefault(); toggleKeys(); return; }
+      const k = e.key.toLowerCase();
+      if (k === 's') { e.preventDefault(); toggleSound(); return; }
+      if (k === 'f') { e.preventDefault(); toggleFullscreen(); return; }
+      if (k === 'e') { e.preventDefault(); toggleFx(); return; }
+      if (k === 'l' && theme === 'crt') { e.preventDefault(); toggleCrtSign(); return; }
     }
     if (e.key === 'ArrowRight') {
       e.preventDefault();
@@ -1110,6 +1144,8 @@ export function createNfDashboard({ root, getState, onClose }) {
     if (target.closest('#nfd-fx')) { toggleFx(); return; }
     if (target.closest('#nfd-sound')) { toggleSound(); return; }
     if (target.closest('#nfd-fullscreen')) { toggleFullscreen(); return; }
+    if (target.closest('#nfd-keys-btn')) { toggleKeys(); return; }
+    if (target.closest('#nfd-keys-close')) { toggleKeys(false); return; }
     if (theme === 'crt' && target.closest('.nfd-head')) {
       toggleCrtSign();
     }
@@ -1152,6 +1188,8 @@ export function createNfDashboard({ root, getState, onClose }) {
     lastNextKey = '';
     lastNextDue = '';
     applyThemeClasses();
+    tvQuery?.addEventListener?.('change', syncTvMode);
+    syncTvMode();
     update();
     schedulePaging();
     showControls();
@@ -1187,6 +1225,9 @@ export function createNfDashboard({ root, getState, onClose }) {
     document.removeEventListener('fullscreenchange', onFullscreenChange);
     document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
     if (fullscreenEl()) exitFs();
+    tvQuery?.removeEventListener?.('change', syncTvMode);
+    toggleKeys(false);
+    root.classList.remove('is-tv');
     root.hidden = true;
     root.classList.remove('is-idle');
     document.body.classList.remove('nfd-open');
