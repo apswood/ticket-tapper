@@ -34,7 +34,7 @@ Builds on the M9 miner work (TICK-P09-05 stations and TICK-P09-11 mined stations
 ### In-Scope (Primary Deliverables)
 - `scripts/build-explain-data.mjs` using `scripts/miner/fares.mjs`, `validity.mjs` and `timetable.mjs`, with a `--terminus-only` flag for the first test release.
 - `public/js/explain-data.js` generated and committed with a `sourceHash` freshness test (ADR-0003).
-- Keep Lumo-only flows, and check a real Lumo train passes the miner's route validity.
+- Keep Lumo-only flows (the miner already returns them). Route validity was checked in TICK-P10-01: `01476` is valid for Lumo (LF) trains on 2026-12-12, but the pinned January days have no Lumo trains, so the route table must carry operator lists and validity must follow the entered train's operator (ADR-0008).
 - Route table (code, plain name, operators or any permitted) and restriction table (bar times by weekday, Saturday, Sunday, bank-holiday behaviour), reusing `routeInfo` and `restrictionInfo`.
 - Feed sequence, generated date and the RDM attribution strings in the output `meta`.
 

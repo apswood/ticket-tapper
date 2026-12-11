@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M10 (Convenience Cost explainer)
 - **Stream Classification:** Stream F (QA/Testing)
 - **Target Branch:** `test/m10-phase10-explainer-spike`
-- **Status:** Open (logged 11 Dec 2026)
+- **Status:** Done (11 Dec 2026). ADR-0008, `tests/fixtures/explain-journeys.json` and `tests/explain-fixtures.test.mjs`
 
 ---
 
@@ -51,9 +51,9 @@ Inputs from Andrew (9 Dec 2026): station pair, date and time with an optional pr
 ---
 
 ## 5. Acceptance Criteria
-- [ ] ADR-0008 is merged and the size estimates are recorded in it.
-- [ ] 10 journeys and their expected feed fares are listed in `tests/fixtures/`.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] ADR-0008 is merged and the size estimates are recorded in it.
+- [x] 10 journeys and their expected feed fares are listed in `tests/fixtures/`.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 

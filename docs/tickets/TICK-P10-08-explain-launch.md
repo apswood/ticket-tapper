@@ -7,7 +7,7 @@
 - **Phase:** Phase 10 (Convenience Cost explainer)
 - **Milestone:** Milestone M10 (Convenience Cost explainer)
 - **Stream Classification:** Stream D (UI/Routing)
-- **Target Branch:** `release/v2.6.0-m10`
+- **Target Branch:** `release/v2.7.0-m10`
 - **Status:** Open (logged 11 Dec 2026)
 
 ---

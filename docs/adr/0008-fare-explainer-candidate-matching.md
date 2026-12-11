@@ -1,0 +1,32 @@
+# ADR-0008: "Why this price?" explainer: candidate matching against real feed fares
+
+- **Status:** Accepted (spike, `TICK-P10-01`)
+- **Date:** 2026-12-11
+- **Decision ID:** `D9`
+- **Extends:** [ADR-0003](./0003-static-generated-data-modules-and-freshness-gates.md), [ADR-0004](./0004-strict-self-hosted-csp-and-privacy-by-construction.md), [ADR-0007](./0007-rdm-data-integration-and-licence-compliance.md)
+
+## Context
+People see a price on a booking site and want to know why it is that price. Milestone M10 builds a decoder at `/why-this-price`, framed as "the Convenience Cost". The plan is [docs/fare-explainer-plan.md](../fare-explainer-plan.md). Andrew confirmed on 11 Dec 2026 that first-release scope is the core stations on the shipped corridors plus Thameslink and Elizabeth line through fares.
+
+## Decision
+1. **Match against real flows, not an alias table.** For a station pair the feed lists every walk-up fare with ticket code, name, restriction code and route code. The decoder filters those by pair and direction, then operator or train, then the entered price. Only quota fare names (for example LUMOFIXED) need a small alias list.
+2. **Match states:** `exact`, `ambiguous` (several fares at one price), `type-only`, `quota` and `unknown`. A quota fare is shown as seen and never predicted.
+3. **Generated data module** `public/js/explain-data.js` from a new build script, with a `sourceHash` freshness test (ADR-0003). Per pair: tuples of ticket, pence, restriction, route. Plus a route table, a restriction table, the feed sequence and date, and the attribution strings.
+4. **Path:** the view is served at `/why-this-price`. Only the path is recorded in traffic labels. The query string carries the user's journey and must never be recorded (ADR-0004).
+5. **Valid-on by operator, not by pinned train.** Route codes name operators (`00043` Avanti only, `00023` any permitted except Avanti, `01476` Lumo only). The explainer reports validity from the operator of the entered train. The generated timetable day must not decide it (see Findings 2).
+6. **Size:** one module, no per-corridor sharding for the first release (see Findings 1). Keep a size budget in `check-site.mjs` anyway.
+
+## Findings from the spike (feed RJFAF 972, timetable 024)
+1. **Size is much smaller than the plan estimated.** `appStations` holds 93 stations with CRS codes (the plan said 95). Pairs on a shared corridor: 529. Adding Thameslink (MML with BML) and Elizabeth line (GWML with GEML) pairs that have feed fares gives 662 pairs, 111 KB raw and 14 KB gzipped, as tuples without the route and restriction tables. The tables are 76 routes and 101 restriction codes, 16.5 KB raw and 3 KB gzipped. The worst case is every one of the 4,278 pairs: 801 KB raw, 79 KB gzipped. Terminus-only is 140 pairs, 35 KB raw. Cross-corridor pairs such as Euston to Finsbury Park have feed fares through London groups, so scope must be defined by corridor and through line, not by "has a fare".
+2. **Lumo is in the timetable for December but not for the pinned January day.** The pinned weekday and Saturday (2027-01-12 and 2027-01-16) have no Lumo (LF) trains between Euston and Milton Keynes at all. On Sat 12 Dec 2026 there are LF trains at 06:10, 10:19, 13:19 and 16:19. Route validity maps them correctly: `01476` ("LUMO STG ONLY", TOC LF) is valid for exactly those trains. So Lumo-only fares are in the feed and in the miner's fare set already, but data built only at the pinned January dates would show them as valid on no trains. Hence decision 5.
+3. **The second screenshot's train lists match the miner exactly.** On Sat 12 Dec, route `00043` is valid on 16:16, 16:43 and 16:53 and `00023` on 16:23, 16:39, 16:46 and 16:56. On Sat 19 Dec, back: `00043` on 18:17, 18:29, 18:55 and `00023` on 18:30, 18:35, 18:49, 19:00, 19:05. The 16:19 Lumo train is valid only for `01476`.
+4. **Railcard maths agrees.** `calcEffectiveFare` reproduces all five Network Railcard prices on screen (£12.55, £13.10, £26.70, £26.75, £12.75).
+5. **The £6.80 return leg stays `unknown`.** Lumo (LF) trains on Sat 19 Dec leave Milton Keynes at 11:22, 14:22 and 19:24. None can be assumed to be the one Andrew saw.
+
+## Licence check (ADR-0007)
+Restriction text and operator names are RDM fares and routeing data, so the same rules apply as for other RDM data: show National Rail and Rail Delivery Group attribution, the non-endorsement line and the "as is" notice on the page, and use plain-text operator names with no logos. I read ADR-0007 and the existing disclaimer page, not the agreement itself, so Andrew should confirm once against the agreement that showing restriction text and operator names is covered.
+
+## Consequences
+- P10-05 does not need sharding. It needs a precise definition of "in scope" (corridor pairs plus defined through pairs), exported once from the miner.
+- P10-02 must carry a route table with operator lists so validity can be decided from the train's operator on any date.
+- Fixtures live in `tests/fixtures/explain-journeys.json`.

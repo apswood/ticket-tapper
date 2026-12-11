@@ -1,4 +1,4 @@
-# Ticket TICK-P10-05: All-pairs coverage across the 95 core stations, sharded per corridor
+# Ticket TICK-P10-05: All-pairs coverage across the 95 core stations, one module
 
 ## Metadata
 - **Ticket ID:** `TICK-P10-05`
@@ -13,7 +13,7 @@
 ---
 
 ## 1. Context & Objectives
-The first release must cover every station pair in current scope: the 95 core stations on the 11 shipped corridors, with pairs on the same corridor plus Thameslink and Elizabeth line through fares. Estimated at 3,000 to 5,000 pairs, 0.5 to 1 MB raw (to be measured in TICK-P10-01).
+The first release must cover every station pair in current scope: the 95 core stations on the 11 shipped corridors, with pairs on the same corridor plus Thameslink and Elizabeth line through fares. Measured in TICK-P10-01 (ADR-0008): 93 stations with CRS codes, 529 same-corridor pairs plus through pairs, about 660 pairs in all, 111 KB raw and 14 KB gzipped. The 3,000 to 5,000 pair estimate in the plan was the all-pairs upper bound.
 
 Scope confirmed by Andrew on 11 Dec 2026: the 95 core stations on the shipped corridors, not the wider mined set.
 
@@ -31,7 +31,7 @@ Scope confirmed by Andrew on 11 Dec 2026: the 95 core stations on the shipped co
 
 ## 3. Scope Boundaries & Deliverables
 ### In-Scope (Primary Deliverables)
-- Extend the build to every in-scope pair, sharded per corridor and lazy-loaded by the entered stations.
+- Extend the build to every in-scope pair as one module (sharding is not needed at this size; ADR-0008).
 - Export one station-universe list from the miner (stations, `extra-stations.mjs`, `interchange.mjs`) as the definition of scope.
 - Size budget for the explain data in `scripts/check-site.mjs`.
 

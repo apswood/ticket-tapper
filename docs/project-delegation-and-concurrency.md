@@ -269,7 +269,7 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 10.1 — Spike
 
-- [ ] **Stream F (`P2`):** `TICK-P10-01` (ADR-0008, fixtures and data sizing)
+- [x] **Stream F (`P2`):** `TICK-P10-01` (ADR-0008, fixtures and data sizing)
 
 #### Wave 10.2 — Explain data
 

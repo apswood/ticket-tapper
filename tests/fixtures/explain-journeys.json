@@ -1,0 +1,1117 @@
+{
+  "meta": {
+    "description": "Fare explainer fixtures (TICK-P10-01): 10 journeys with expected feed fares, the two Euston to Milton Keynes screenshots, and cases still unknown. Same row shape as split-benchmark.json where it overlaps.",
+    "feedSequence": "972",
+    "feedFaresGenerated": "RJFAF972",
+    "timetableSequence": "024",
+    "pinnedWeekday": "2027-01-12",
+    "pinnedSaturday": "2027-01-16",
+    "checkedDate": "2026-12-11",
+    "note": "feedFares are the adult walk-up fares from scripts/miner/fares.mjs at the pinned date; the same fares apply on the dated screenshot days. Train lists were checked with the miner timetable and validity code on the dated Saturdays."
+  },
+  "journeys": [
+    {
+      "id": "wcml-eus-mkc-sat-quota",
+      "corridor": "WCML",
+      "from": "London Euston",
+      "fromCrs": "EUS",
+      "to": "Milton Keynes Central",
+      "toCrs": "MKC",
+      "date": "2026-12-12",
+      "time": "16:19",
+      "railcard": "None",
+      "notes": "Screenshot 1: out leg Sat 12 Dec 2026, LUMOFIXED £6.90 (quota, not in feed)",
+      "feedFares": [
+        {
+          "ticket": "LSO",
+          "name": "Off-Peak Single",
+          "type": "S",
+          "pence": 1750,
+          "restriction": "MB",
+          "route": "01476",
+          "toc": "FRS"
+        },
+        {
+          "ticket": "SOK",
+          "name": "Super Off-Peak Day Single",
+          "type": "S",
+          "pence": 1790,
+          "restriction": "KM",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "OPR",
+          "name": "Super Off-Peak Return",
+          "type": "R",
+          "pence": 1890,
+          "restriction": "KM",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "SOK",
+          "name": "Super Off-Peak Day Single",
+          "type": "S",
+          "pence": 1920,
+          "restriction": "KM",
+          "route": "00000",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "OPR",
+          "name": "Super Off-Peak Return",
+          "type": "R",
+          "pence": 1970,
+          "restriction": "KM",
+          "route": "00023",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "SVS",
+          "name": "Off-Peak Single",
+          "type": "S",
+          "pence": 2350,
+          "restriction": "JD",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "CDS",
+          "name": "Off-Peak Day Single",
+          "type": "S",
+          "pence": 2420,
+          "restriction": "JD",
+          "route": "00000",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "LRO",
+          "name": "Off-Peak Return",
+          "type": "R",
+          "pence": 2500,
+          "restriction": "MB",
+          "route": "01476",
+          "toc": "FRS"
+        },
+        {
+          "ticket": "LSA",
+          "name": "Anytime Single",
+          "type": "S",
+          "pence": 2500,
+          "restriction": "",
+          "route": "01476",
+          "toc": "FRS"
+        },
+        {
+          "ticket": "CDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 2530,
+          "restriction": "JD",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 2530,
+          "restriction": "",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "CDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 2580,
+          "restriction": "JD",
+          "route": "00000",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 2590,
+          "restriction": "",
+          "route": "00000",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "SVR",
+          "name": "Off-Peak Return",
+          "type": "R",
+          "pence": 4010,
+          "restriction": "JD",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "SVR",
+          "name": "Off-Peak Return",
+          "type": "R",
+          "pence": 4020,
+          "restriction": "JD",
+          "route": "00000",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "LRA",
+          "name": "Anytime Return",
+          "type": "R",
+          "pence": 4200,
+          "restriction": "",
+          "route": "01476",
+          "toc": "FRS"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 5070,
+          "restriction": "",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 5180,
+          "restriction": "",
+          "route": "00000",
+          "toc": "LBR"
+        }
+      ]
+    },
+    {
+      "id": "wcml-eus-mkc-sat-returns-network",
+      "corridor": "WCML",
+      "from": "London Euston",
+      "fromCrs": "EUS",
+      "to": "Milton Keynes Central",
+      "toCrs": "MKC",
+      "date": "2026-12-12",
+      "time": "16:16",
+      "railcard": "Network Railcard",
+      "notes": "Screenshot 2: returns Sat 12 to Sat 19 Dec with a Network Railcard",
+      "feedFares": [
+        {
+          "ticket": "LSO",
+          "name": "Off-Peak Single",
+          "type": "S",
+          "pence": 1750,
+          "restriction": "MB",
+          "route": "01476",
+          "toc": "FRS"
+        },
+        {
+          "ticket": "SOK",
+          "name": "Super Off-Peak Day Single",
+          "type": "S",
+          "pence": 1790,
+          "restriction": "KM",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "OPR",
+          "name": "Super Off-Peak Return",
+          "type": "R",
+          "pence": 1890,
+          "restriction": "KM",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "SOK",
+          "name": "Super Off-Peak Day Single",
+          "type": "S",
+          "pence": 1920,
+          "restriction": "KM",
+          "route": "00000",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "OPR",
+          "name": "Super Off-Peak Return",
+          "type": "R",
+          "pence": 1970,
+          "restriction": "KM",
+          "route": "00023",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "SVS",
+          "name": "Off-Peak Single",
+          "type": "S",
+          "pence": 2350,
+          "restriction": "JD",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "CDS",
+          "name": "Off-Peak Day Single",
+          "type": "S",
+          "pence": 2420,
+          "restriction": "JD",
+          "route": "00000",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "LRO",
+          "name": "Off-Peak Return",
+          "type": "R",
+          "pence": 2500,
+          "restriction": "MB",
+          "route": "01476",
+          "toc": "FRS"
+        },
+        {
+          "ticket": "LSA",
+          "name": "Anytime Single",
+          "type": "S",
+          "pence": 2500,
+          "restriction": "",
+          "route": "01476",
+          "toc": "FRS"
+        },
+        {
+          "ticket": "CDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 2530,
+          "restriction": "JD",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 2530,
+          "restriction": "",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "CDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 2580,
+          "restriction": "JD",
+          "route": "00000",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 2590,
+          "restriction": "",
+          "route": "00000",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "SVR",
+          "name": "Off-Peak Return",
+          "type": "R",
+          "pence": 4010,
+          "restriction": "JD",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "SVR",
+          "name": "Off-Peak Return",
+          "type": "R",
+          "pence": 4020,
+          "restriction": "JD",
+          "route": "00000",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "LRA",
+          "name": "Anytime Return",
+          "type": "R",
+          "pence": 4200,
+          "restriction": "",
+          "route": "01476",
+          "toc": "FRS"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 5070,
+          "restriction": "",
+          "route": "00043",
+          "toc": "IWC"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 5180,
+          "restriction": "",
+          "route": "00000",
+          "toc": "LBR"
+        }
+      ]
+    },
+    {
+      "id": "wcml-eus-hml-weekday-peak-network",
+      "corridor": "WCML",
+      "from": "London Euston",
+      "fromCrs": "EUS",
+      "to": "Hemel Hempstead",
+      "toCrs": "HML",
+      "date": "2027-01-12",
+      "time": "17:30",
+      "railcard": "Network Railcard",
+      "notes": "Weekday evening peak with Network Railcard (£13 minimum case)",
+      "feedFares": [
+        {
+          "ticket": "DOS",
+          "name": "Off-Peak Day Single",
+          "type": "S",
+          "pence": 1000,
+          "restriction": "PY",
+          "route": "00000",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 1400,
+          "restriction": "",
+          "route": "00000",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "DDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 2000,
+          "restriction": "PZ",
+          "route": "00000",
+          "toc": "LBR"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 2800,
+          "restriction": "",
+          "route": "00000",
+          "toc": "LBR"
+        }
+      ]
+    },
+    {
+      "id": "ecml-kgx-wgc",
+      "corridor": "ECML",
+      "from": "London King's Cross",
+      "fromCrs": "KGX",
+      "to": "Welwyn Garden City",
+      "toCrs": "WGC",
+      "date": "2027-01-12",
+      "time": "17:30",
+      "railcard": "None",
+      "notes": "Weekday evening, stopping station",
+      "feedFares": [
+        {
+          "ticket": "CBB",
+          "name": "Super Off-Peak Day Single",
+          "type": "S",
+          "pence": 1270,
+          "restriction": "FB",
+          "route": "01000",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "CBA",
+          "name": "Super Off-Peak Day Return",
+          "type": "R",
+          "pence": 1280,
+          "restriction": "FB",
+          "route": "01000",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 1520,
+          "restriction": "",
+          "route": "01000",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "CDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 1670,
+          "restriction": "B1",
+          "route": "01000",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 1970,
+          "restriction": "",
+          "route": "01000",
+          "toc": "FCC"
+        }
+      ]
+    },
+    {
+      "id": "mml-stp-lut",
+      "corridor": "MML",
+      "from": "London St Pancras",
+      "fromCrs": "STP",
+      "to": "Luton",
+      "toCrs": "LUT",
+      "date": "2027-01-12",
+      "time": "08:10",
+      "railcard": "None",
+      "notes": "Weekday morning peak",
+      "feedFares": [
+        {
+          "ticket": "DOS",
+          "name": "Off-Peak Day Single",
+          "type": "S",
+          "pence": 990,
+          "restriction": "PY",
+          "route": "01000",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "DOS",
+          "name": "Off-Peak Day Single",
+          "type": "S",
+          "pence": 1050,
+          "restriction": "PY",
+          "route": "01000",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 1900,
+          "restriction": "",
+          "route": "01000",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 1900,
+          "restriction": "",
+          "route": "01000",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "DDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 1980,
+          "restriction": "PZ",
+          "route": "01000",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "DDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 2100,
+          "restriction": "PZ",
+          "route": "01000",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 3800,
+          "restriction": "",
+          "route": "01000",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 3800,
+          "restriction": "",
+          "route": "01000",
+          "toc": "FCC"
+        }
+      ]
+    },
+    {
+      "id": "bml-vic-btn",
+      "corridor": "BML",
+      "from": "London Victoria",
+      "fromCrs": "VIC",
+      "to": "Brighton",
+      "toCrs": "BTN",
+      "date": "2027-01-12",
+      "time": "17:30",
+      "railcard": "None",
+      "notes": "Weekday evening peak, Brighton",
+      "feedFares": [
+        {
+          "ticket": "CBB",
+          "name": "Super Off-Peak Day Single",
+          "type": "S",
+          "pence": 1810,
+          "restriction": "FB",
+          "route": "00789",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "CBA",
+          "name": "Super Off-Peak Day Return",
+          "type": "R",
+          "pence": 1820,
+          "restriction": "FB",
+          "route": "00789",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "CDS",
+          "name": "Off-Peak Day Single",
+          "type": "S",
+          "pence": 2370,
+          "restriction": "B1",
+          "route": "00789",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "CDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 2380,
+          "restriction": "B1",
+          "route": "00789",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 3180,
+          "restriction": "",
+          "route": "00789",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 3430,
+          "restriction": "",
+          "route": "00789",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "CDS",
+          "name": "Off-Peak Day Single",
+          "type": "S",
+          "pence": 3740,
+          "restriction": "B1",
+          "route": "00000",
+          "toc": "NSC"
+        },
+        {
+          "ticket": "CDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 3750,
+          "restriction": "B1",
+          "route": "00000",
+          "toc": "NSC"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 3780,
+          "restriction": "",
+          "route": "00000",
+          "toc": "NSC"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 4270,
+          "restriction": "",
+          "route": "00000",
+          "toc": "NSC"
+        },
+        {
+          "ticket": "SVR",
+          "name": "Off-Peak Return",
+          "type": "R",
+          "pence": 4340,
+          "restriction": "B1",
+          "route": "00789",
+          "toc": "FCC"
+        },
+        {
+          "ticket": "SVR",
+          "name": "Off-Peak Return",
+          "type": "R",
+          "pence": 4770,
+          "restriction": "B1",
+          "route": "00000",
+          "toc": "NSC"
+        }
+      ]
+    },
+    {
+      "id": "swml-wat-wok",
+      "corridor": "SWML",
+      "from": "London Waterloo",
+      "fromCrs": "WAT",
+      "to": "Woking",
+      "toCrs": "WOK",
+      "date": "2027-01-12",
+      "time": "17:30",
+      "railcard": "16-25 Railcard",
+      "notes": "Weekday evening peak, 16-25 Railcard minimum",
+      "feedFares": [
+        {
+          "ticket": "EVA",
+          "name": "Evening Single",
+          "type": "S",
+          "pence": 1490,
+          "restriction": "UR",
+          "route": "00000",
+          "toc": "SWT"
+        },
+        {
+          "ticket": "SUA",
+          "name": "Sunday Single",
+          "type": "S",
+          "pence": 1490,
+          "restriction": "SU",
+          "route": "00000",
+          "toc": "SWT"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 1520,
+          "restriction": "",
+          "route": "00000",
+          "toc": "SWT"
+        },
+        {
+          "ticket": "EVB",
+          "name": "Evening Return",
+          "type": "R",
+          "pence": 1590,
+          "restriction": "UR",
+          "route": "00000",
+          "toc": "SWT"
+        },
+        {
+          "ticket": "SUB",
+          "name": "Sunday Return",
+          "type": "R",
+          "pence": 1590,
+          "restriction": "SU",
+          "route": "00000",
+          "toc": "SWT"
+        },
+        {
+          "ticket": "CDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 1940,
+          "restriction": "B3",
+          "route": "00000",
+          "toc": "SWT"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 2600,
+          "restriction": "",
+          "route": "00000",
+          "toc": "SWT"
+        }
+      ]
+    },
+    {
+      "id": "gwml-pad-oxf",
+      "corridor": "GWML",
+      "from": "London Paddington",
+      "fromCrs": "PAD",
+      "to": "Oxford",
+      "toCrs": "OXF",
+      "date": "2027-01-16",
+      "time": "11:00",
+      "railcard": "None",
+      "notes": "Saturday off-peak",
+      "feedFares": [
+        {
+          "ticket": "CDS",
+          "name": "Off-Peak Day Single",
+          "type": "S",
+          "pence": 3760,
+          "restriction": "J9",
+          "route": "00000",
+          "toc": "GWR"
+        },
+        {
+          "ticket": "CDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 3770,
+          "restriction": "J9",
+          "route": "00000",
+          "toc": "GWR"
+        },
+        {
+          "ticket": "SVR",
+          "name": "Off-Peak Return",
+          "type": "R",
+          "pence": 3780,
+          "restriction": "FP",
+          "route": "00000",
+          "toc": "GWR"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 4720,
+          "restriction": "",
+          "route": "00000",
+          "toc": "GWR"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 9320,
+          "restriction": "",
+          "route": "00000",
+          "toc": "GWR"
+        }
+      ]
+    },
+    {
+      "id": "geml-lst-chm",
+      "corridor": "GEML",
+      "from": "London Liverpool Street",
+      "fromCrs": "LST",
+      "to": "Chelmsford",
+      "toCrs": "CHM",
+      "date": "2027-01-12",
+      "time": "17:30",
+      "railcard": "None",
+      "notes": "Weekday evening peak",
+      "feedFares": [
+        {
+          "ticket": "DOS",
+          "name": "Off-Peak Day Single",
+          "type": "S",
+          "pence": 1290,
+          "restriction": "PY",
+          "route": "00000",
+          "toc": "LER"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 1900,
+          "restriction": "",
+          "route": "00000",
+          "toc": "LER"
+        },
+        {
+          "ticket": "DDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 2580,
+          "restriction": "PZ",
+          "route": "00000",
+          "toc": "LER"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 3800,
+          "restriction": "",
+          "route": "00000",
+          "toc": "LER"
+        }
+      ]
+    },
+    {
+      "id": "seml-chx-ton",
+      "corridor": "SEML",
+      "from": "London Charing Cross",
+      "fromCrs": "CHX",
+      "to": "Tonbridge",
+      "toCrs": "TON",
+      "date": "2027-01-12",
+      "time": "17:30",
+      "railcard": "None",
+      "notes": "Weekday evening peak",
+      "feedFares": [
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 1880,
+          "restriction": "",
+          "route": "00614",
+          "toc": "NSC"
+        },
+        {
+          "ticket": "SWS",
+          "name": "Super Off-Peak Day Single",
+          "type": "S",
+          "pence": 1910,
+          "restriction": "F4",
+          "route": "00130",
+          "toc": "NSE"
+        },
+        {
+          "ticket": "SRR",
+          "name": "Super Off-Peak Day Return",
+          "type": "R",
+          "pence": 1920,
+          "restriction": "F4",
+          "route": "00130",
+          "toc": "NSE"
+        },
+        {
+          "ticket": "CDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 1950,
+          "restriction": "B1",
+          "route": "00614",
+          "toc": "NSC"
+        },
+        {
+          "ticket": "SDS",
+          "name": "Anytime Day Single",
+          "type": "S",
+          "pence": 2130,
+          "restriction": "",
+          "route": "00130",
+          "toc": "NSE"
+        },
+        {
+          "ticket": "CDR",
+          "name": "Off-Peak Day Return",
+          "type": "R",
+          "pence": 2290,
+          "restriction": "B1",
+          "route": "00130",
+          "toc": "NSE"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 3050,
+          "restriction": "",
+          "route": "00130",
+          "toc": "NSE"
+        },
+        {
+          "ticket": "SVR",
+          "name": "Off-Peak Return",
+          "type": "R",
+          "pence": 3550,
+          "restriction": "4A",
+          "route": "00130",
+          "toc": "NSE"
+        },
+        {
+          "ticket": "SDR",
+          "name": "Anytime Day Return",
+          "type": "R",
+          "pence": 3660,
+          "restriction": "",
+          "route": "00614",
+          "toc": "NSC"
+        }
+      ]
+    }
+  ],
+  "screenshots": {
+    "out": {
+      "date": "2026-12-12",
+      "from": "EUS",
+      "to": "MKC",
+      "lumoFixed": {
+        "departs": "16:19",
+        "arrives": "16:56",
+        "fare": "LUMOFIXED",
+        "pence": 690,
+        "match": "quota",
+        "minerCheck": "Timetable has a LF (Lumo) 16:19 EUS-MKC 16:56 train; route 01476 (LUMO STG ONLY) is valid for it and for no other train in the 15:30-17:30 window."
+      }
+    },
+    "singlesSeen": [
+      {
+        "pence": 690,
+        "match": "quota"
+      },
+      {
+        "pence": 1790,
+        "ticket": "SOK",
+        "route": "00043",
+        "match": "exact"
+      },
+      {
+        "pence": 1920,
+        "ticket": "SOK",
+        "route": "00000",
+        "match": "exact"
+      },
+      {
+        "pence": 1750,
+        "ticket": "LSO",
+        "route": "01476",
+        "match": "exact"
+      },
+      {
+        "pence": 2420,
+        "ticket": "CDS",
+        "route": "00000",
+        "match": "exact"
+      },
+      {
+        "pence": 2530,
+        "ticket": "SDS",
+        "route": "00043",
+        "match": "ambiguous",
+        "alsoAt": "CDR Off-Peak Day Return (route 00043)"
+      },
+      {
+        "pence": 2590,
+        "ticket": "SDS",
+        "route": "00000",
+        "match": "exact"
+      }
+    ],
+    "returnsWithNetwork": {
+      "outDate": "2026-12-12",
+      "backDate": "2026-12-19",
+      "checks": [
+        {
+          "ticket": "OPR",
+          "label": "Super Off-Peak Return, Avanti only",
+          "route": "00043",
+          "adultPence": 1890,
+          "screenshotNetworkPounds": 12.55,
+          "engineNetworkPounds": 12.55,
+          "match": true
+        },
+        {
+          "ticket": "OPR",
+          "label": "Super Off-Peak Return, any permitted",
+          "route": "00023",
+          "adultPence": 1970,
+          "screenshotNetworkPounds": 13.1,
+          "engineNetworkPounds": 13.1,
+          "match": true
+        },
+        {
+          "ticket": "SVR",
+          "label": "Off-Peak Return, Avanti only",
+          "route": "00043",
+          "adultPence": 4010,
+          "screenshotNetworkPounds": 26.7,
+          "engineNetworkPounds": 26.7,
+          "match": true
+        },
+        {
+          "ticket": "SVR",
+          "label": "Off-Peak Return, any permitted",
+          "route": "00000",
+          "adultPence": 4020,
+          "screenshotNetworkPounds": 26.75,
+          "engineNetworkPounds": 26.75,
+          "match": true
+        },
+        {
+          "ticket": "SOK",
+          "label": "Super Off-Peak Day Single, any permitted",
+          "route": "00000",
+          "adultPence": 1920,
+          "screenshotNetworkPounds": 12.75,
+          "engineNetworkPounds": 12.75,
+          "match": true
+        }
+      ],
+      "trainLists": {
+        "avantiOnlyOut": [
+          "16:16",
+          "16:43",
+          "16:53"
+        ],
+        "avantiOnlyBack": [
+          "18:17",
+          "18:29",
+          "18:55"
+        ],
+        "anyPermittedOut": [
+          "16:23",
+          "16:39",
+          "16:46",
+          "16:56"
+        ],
+        "anyPermittedBack": [
+          "18:30",
+          "18:35",
+          "18:49",
+          "19:00",
+          "19:05"
+        ],
+        "minerCheck": "Route 00043 is valid on exactly the Avanti trains in the window and 00023 on exactly the London Northwestern trains, for all four lists, using loadTrains and routeValid on the dated Saturdays."
+      }
+    }
+  },
+  "unknown": [
+    {
+      "id": "mkc-eus-sat-19-dec-6-80",
+      "date": "2026-12-19",
+      "from": "MKC",
+      "to": "EUS",
+      "pence": 680,
+      "match": "unknown",
+      "note": "Return leg of the £13.70 pair. Train and fare name not captured. Candidate Lumo (LF) trains that day: 11:22, 14:22, 19:24. Do not assert a fare name until Andrew re-checks."
+    }
+  ],
+  "caseCoverage": [
+    "ambiguous: 2530 appears as SDS route 00043 and CDR route 00043",
+    "lumo-only walk-up: LSO, LSA, LRO on route 01476 (FRS)",
+    "weekday evening peak with restriction bars and Network £13 minimum: wcml-eus-hml-weekday-peak-network",
+    "16-25 minimum: swml-wat-wok",
+    "out-of-scope pair and unknown fare name: add in TICK-P10-03"
+  ]
+}
