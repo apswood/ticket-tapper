@@ -47,3 +47,28 @@ test('skeletonHtml has a status label for screen readers and no inline styles', 
   assert.match(html, /Loading departures…/);
   assert.doesNotMatch(html, /style=/);
 });
+
+// Board round 3: word and number modules, compact journey times
+import { journeyLabel, arrivalHtml, wordFlapSequence, WORD_DRUMS } from '../public/js/nf-dashboard.js';
+
+test('journeyLabel keeps long journeys short enough not to wrap', () => {
+  assert.equal(journeyLabel(48), '48 min');
+  assert.equal(journeyLabel(60), '1h 00');
+  assert.equal(journeyLabel(429), '7h 09');
+  assert.equal(journeyLabel('x'), '');
+});
+
+test('arrivalHtml splits the time into hour and minute modules', () => {
+  assert.match(arrivalHtml('19:33'), /nfd-arr-hh">19<\/span>:<span class="nfd-arr-mm">33</);
+  assert.match(arrivalHtml('<b>'), /&lt;b&gt;/);
+});
+
+test('wordFlapSequence steps number drums forward and ends on the target', () => {
+  assert.deepEqual(wordFlapSequence('31', '33', { size: 60 }), ['32', '33']);
+  assert.deepEqual(wordFlapSequence('58', '02', { size: 60 }), ['00', '01', '02']);
+  assert.deepEqual(wordFlapSequence('07', '07', { size: 24 }), ['07']);
+  const w = wordFlapSequence('On time', 'Delayed', { drum: WORD_DRUMS.status });
+  assert.equal(w.at(-1), 'Delayed');
+  assert.ok(w.length <= 3 && !w.slice(0, -1).includes('On time'));
+  assert.deepEqual(wordFlapSequence('6 min', '5 min'), ['5 min']);
+});

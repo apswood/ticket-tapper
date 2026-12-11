@@ -1555,11 +1555,18 @@ body.nfd-open {
 }
 
 .nfd-next-meta {
+  flex: 1 1 0;
+  min-width: 6em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--nfd-muted);
   font-size: 0.75em;
 }
 
 .nfd-next-due {
+  flex: none;
+  white-space: nowrap;
   margin-left: auto;
   color: var(--nfd-amber);
   font-size: 1.5em;
@@ -1654,6 +1661,10 @@ body.nfd-open {
 
 .nfd-status.is-late {
   color: #ffb454;
+}
+
+.nfd-arr {
+  white-space: nowrap;
 }
 
 .nfd-arr small {
@@ -1838,6 +1849,15 @@ body.nfd-open {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* Due stays beside the destination; the origin and platform line sits underneath */
+  .nfd-next-meta {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .nfd.is-solari .nfd-arr-mins { display: none; }
+  .nfd.is-solari .sf-word-status { min-width: 0; }
+  .nfd.is-solari .sf-word-due { min-width: 3.6em; }
+  .nfd.is-solari .sf-word-num { min-width: 1.6em; }
 }
 
 /* ==================== Dashboard Themes ==================== */
@@ -2227,6 +2247,79 @@ body.nfd-open {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 
+/* Word and number modules: one wide flap per unit (status, arrival hour and minute, journey
+   time, countdown), set apart from the per-letter tiles by a wider, flatter printed face */
+.nfd.is-solari .sf-word {
+  position: relative;
+  display: inline-block;
+  padding: 1px 0.4em;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #23282f 0 49%, #15191d 51% 100%);
+  color: #ffffff;
+  font-size: 0.82em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.75);
+}
+
+.nfd.is-solari .sf-word::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+
+.nfd.is-solari .sf-word-status { min-width: 7.4em; }
+.nfd.is-solari .sf-word-mins { min-width: 4.4em; color: #c4cad3; }
+.nfd.is-solari .sf-word-due { min-width: 4.2em; color: #f0c430; }
+.nfd.is-solari .sf-word-num { min-width: 1.9em; padding-inline: 0.2em; font-size: 1em; letter-spacing: 0.02em; }
+.nfd.is-solari .nfd-arr-time { display: inline-flex; align-items: center; gap: 1px; }
+.nfd.is-solari .nfd-next-due .sf-word { font-size: 0.7em; }
+
+.nfd.is-solari .nfd-status.is-late .sf-word {
+  background: linear-gradient(180deg, #f3ca3c 0 49%, #e2b522 51% 100%);
+  color: #111417;
+}
+
+.nfd.is-solari .nfd-status.is-cancelled .sf-word {
+  background: linear-gradient(180deg, #d23a32 0 49%, #b82c25 51% 100%);
+  color: #ffffff;
+}
+
+.nfd.is-solari .sf-word.sf-flip::before {
+  content: attr(data-from);
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  border-radius: inherit;
+  background: inherit;
+  color: inherit;
+  line-height: inherit;
+  text-align: center;
+  clip-path: inset(0 0 50% 0);
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+  animation: nfd-sf-fold 0.1s ease-in forwards;
+  pointer-events: none;
+}
+
+.nfd.is-solari .sf-word.sf-flip {
+  animation: nfd-sf-settle 0.12s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nfd.is-solari .sf-word.sf-flip,
+  .nfd.is-solari .sf-word.sf-flip::before { animation: none; content: none; }
+}
+
 @keyframes nfd-sf-tick {
   0%   { transform: perspective(120px) rotateX(0deg); }
   50%  { transform: perspective(120px) rotateX(-68deg); filter: brightness(0.7); }
@@ -2246,8 +2339,10 @@ body.nfd-open {
   transition: opacity 0.4s;
 }
 
+/* The disclaimer lingers 0.5 s after the toolbar fades, and returns with it */
 .nfd.is-idle .nfd-credit {
   opacity: 0;
+  transition-delay: 0.5s;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2349,10 +2444,24 @@ body.nfd-open {
 .nfd[data-nfd-theme="slats"] .nfd-row.is-cancelled .nfd-dest { text-decoration: line-through; opacity: 0.72; }
 .nfd[data-nfd-theme="slats"] .nfd-from .crs-tag { background: rgba(245, 236, 215, 0.16); color: #f5ecd7; }
 
+/* A real slate chalkboard in a wooden frame: grain, chalk dust that was never quite wiped off,
+   and the eraser's sweeping strokes */
 .nfd[data-nfd-theme="slats"] .nfd-next {
-  background: #0f4c35;
-  border: 2px solid rgba(245, 236, 215, 0.55);
-  border-radius: 0;
+  position: relative;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.55 0 0 0 -0.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 38% 60% at 18% 40%, rgba(236, 240, 230, 0.13), transparent 70%),
+    radial-gradient(ellipse 30% 55% at 58% 70%, rgba(236, 240, 230, 0.09), transparent 70%),
+    radial-gradient(ellipse 26% 50% at 86% 30%, rgba(236, 240, 230, 0.1), transparent 70%),
+    repeating-linear-gradient(172deg, rgba(236, 240, 230, 0.035) 0 2px, transparent 2px 26px),
+    linear-gradient(180deg, #2b4a3c 0%, #24402f 55%, #1d3628 100%);
+  border: 7px solid #5b3a22;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55),
+    inset 0 0 22px rgba(0, 0, 0, 0.45),
+    0 0 0 1px #2e1d10,
+    0 3px 8px rgba(0, 0, 0, 0.5);
   color: #f5ecd7;
 }
 
@@ -2375,10 +2484,7 @@ body.nfd-open {
   padding: 0.28em 0.55em;
   border-top: 1px dashed rgba(245, 236, 215, 0.32);
   border-radius: 2px;
-  background:
-    radial-gradient(ellipse 55% 80% at 24% 55%, rgba(245, 240, 226, 0.11), transparent 72%),
-    radial-gradient(ellipse 45% 70% at 72% 45%, rgba(245, 240, 226, 0.08), transparent 72%),
-    rgba(20, 24, 22, 0.42);
+  background: radial-gradient(ellipse 60% 90% at 30% 55%, rgba(245, 240, 226, 0.07), transparent 75%);
 }
 
 .nfd[data-nfd-theme="slats"] .nfd-ticker-text {
@@ -2593,27 +2699,30 @@ body.nfd-open {
 }
 
 .nfd[data-nfd-theme="crt"].is-crt-flicker .nfd-head {
-  animation: nfd-tube-on 1.25s linear;
+  animation: nfd-tube-on 0.8s linear;
 }
 
-/* Timed with the tube start-up sound in nf-sound.js: starter click, ignition attempts at
-   0.25, 0.55, 0.78 and 0.98 s, then the arc holds at 1.15 s */
+/* Timed with the tube start-up sound in nf-sound.js: starter click, quick ignition
+   blinks at 0.14, 0.30, 0.36, 0.47 and 0.58 s, then the arc holds at 0.68 s */
 @keyframes nfd-tube-on {
-  0%    { filter: brightness(0.3); }
-  19.9% { filter: brightness(0.3); }
-  20%   { filter: brightness(1.1); }
-  28%   { filter: brightness(0.35); }
-  43.9% { filter: brightness(0.35); }
-  44%   { filter: brightness(1.05); }
-  51%   { filter: brightness(0.4); }
-  62.3% { filter: brightness(0.4); }
-  62.4% { filter: brightness(1.1); }
-  68%   { filter: brightness(0.55); }
-  78.3% { filter: brightness(0.55); }
-  78.4% { filter: brightness(1); }
-  86%   { filter: brightness(0.75); }
-  92%   { filter: brightness(1.12); }
-  100%  { filter: brightness(1); }
+  0%     { filter: brightness(0.3); }
+  17.4%  { filter: brightness(0.3); }
+  17.5%  { filter: brightness(1.1); }
+  23.75% { filter: brightness(0.35); }
+  37.4%  { filter: brightness(0.35); }
+  37.5%  { filter: brightness(1.05); }
+  42.5%  { filter: brightness(0.4); }
+  44.9%  { filter: brightness(0.4); }
+  45%    { filter: brightness(0.95); }
+  47.5%  { filter: brightness(0.4); }
+  58.6%  { filter: brightness(0.45); }
+  58.75% { filter: brightness(1.1); }
+  63.75% { filter: brightness(0.55); }
+  72.4%  { filter: brightness(0.55); }
+  72.5%  { filter: brightness(1); }
+  77.5%  { filter: brightness(0.75); }
+  85%    { filter: brightness(1.12); }
+  100%   { filter: brightness(1); }
 }
 
 

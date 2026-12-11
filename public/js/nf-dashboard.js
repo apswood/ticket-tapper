@@ -275,6 +275,107 @@ export function flapCell(el, target, { reducedMotion = false, timers = [], prevT
   return true;
 }
 
+/** Word-module drums: the words printed on one wide flap unit, in drum order. */
+export const WORD_DRUMS = {
+  status: ['On time', 'Delayed', 'Cancelled', 'Late', 'Starts here'],
+  mins: ['15 min', '30 min', '45 min', '1h 00', '1h 30'],
+};
+
+/**
+ * The faces a word or number module shows on its way from `prev` to `next`, ending on `next`.
+ * Number modules (`size` set, e.g. 24 hours or 60 minutes) step forward round their drum and
+ * show at most the last three faces. Word modules show up to two other words from the drum.
+ */
+export function wordFlapSequence(prev, next, { drum = [], size = 0 } = {}) {
+  const to = String(next ?? '');
+  const from = String(prev ?? '');
+  if (from === to) return [to];
+  if (size > 0 && /^\d+$/.test(to)) {
+    const target = Number(to);
+    const start = /^\d+$/.test(from) ? Number(from) : (target - 3 + size) % size;
+    const dist = (target - start + size) % size;
+    const faces = [];
+    for (let k = Math.max(1, dist - 2); k <= dist; k++) faces.push(String((start + k) % size).padStart(to.length, '0'));
+    return faces.length ? faces : [to];
+  }
+  const pool = drum.filter((w) => w.toUpperCase() !== to.toUpperCase() && w.toUpperCase() !== from.toUpperCase());
+  let h = 0;
+  for (const c of to) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const mids = [];
+  for (let i = 0; i < Math.min(2, pool.length); i++) mids.push(pool[(h + i) % pool.length]);
+  return [...mids, to];
+}
+
+/**
+ * Render `target` into `el` as one wide Solari word or number module (a single flap, like the
+ * AM/PM or ON TIME units on real boards), instead of one tile per letter. The whole unit flips
+ * in one go, so there are a few DOM writes per cell rather than one per letter.
+ * Returns true if a flap animation was started.
+ */
+export function wordFlapCell(el, target, { reducedMotion = false, timers = [], prevText, schedule = null, kind = 'word', drum = [], size = 0, delay = 0 } = {}) {
+  if (!el) return false;
+  const next = String(target ?? '');
+  const prev = prevText !== undefined ? String(prevText ?? '') : (el.dataset?.flapText ?? '');
+  if (el.dataset?.flapRendered === '1' && prev === next && el.querySelector?.('.sf-word')) return false;
+
+  const isReduced = Boolean(
+    reducedMotion ||
+    (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  );
+  if (el.dataset) {
+    el.dataset.flapText = next;
+    el.dataset.flapRendered = '1';
+  }
+  if (!next.trim()) {
+    el.removeAttribute?.('aria-label');
+    el.textContent = next;
+    return false;
+  }
+
+  const doc = el.ownerDocument || document;
+  el.setAttribute('aria-label', next);
+  el.textContent = '';
+  const w = doc.createElement('span');
+  w.className = `sf-word sf-word-${kind}`;
+  w.setAttribute('aria-hidden', 'true');
+  el.appendChild(w);
+
+  if (isReduced || prev === next) {
+    w.textContent = next;
+    return false;
+  }
+  const faces = wordFlapSequence(prev, next, { drum, size });
+  w.textContent = prev.trim() ? prev : '\u00a0';
+  faces.forEach((face, k) => {
+    const at = delay + (k + 1) * 80;
+    const isLast = k === faces.length - 1;
+    if (schedule) schedule.push({ at, settle: isLast, word: true });
+    timers.push(setTimeout(() => {
+      if (w.dataset) w.dataset.from = w.textContent;
+      w.textContent = face;
+      w.classList.remove('sf-flip');
+      void w.offsetWidth;
+      w.classList.add('sf-flip');
+    }, at));
+  });
+  return true;
+}
+
+/** Arrival time as hour and minute number modules ("19" and "33"), so Solari can flip each as a unit. */
+export function arrivalHtml(hhmm) {
+  const m = /^(\d{2}):(\d{2})$/.exec(String(hhmm || ''));
+  if (!m) return `<span class="nfd-arr-time">${escapeHtml(String(hhmm || ''))}</span>`;
+  return `<span class="nfd-arr-time"><span class="nfd-arr-hh">${m[1]}</span>:<span class="nfd-arr-mm">${m[2]}</span></span>`;
+}
+
+/** Journey length for the Arrives cell: "48 min", or "2h 33" once it passes an hour. */
+export function journeyLabel(minutes) {
+  const m = Math.round(Number(minutes));
+  if (!Number.isFinite(m) || m < 0) return '';
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}`;
+}
+
 /** Restore a split-flap cell back to plain static text (for Modern theme). */
 export function restoreStaticCell(el) {
   if (!el || el.dataset?.flapRendered !== '1') return;
@@ -702,11 +803,20 @@ export function createNfDashboard({ root, getState, onClose }) {
     }
   }
 
+  // Solari word and number modules: one wide flap per unit (TICK-P11-04 follow-up)
+  const WORD_CELLS = [
+    ['.nfd-status', { kind: 'status', drum: WORD_DRUMS.status }],
+    ['.nfd-arr-hh', { kind: 'num', size: 24 }],
+    ['.nfd-arr-mm', { kind: 'num', size: 60 }],
+    ['.nfd-arr-mins', { kind: 'mins', drum: WORD_DRUMS.mins }],
+    ['.nfd-due', { kind: 'due' }],
+  ];
+
   function flapVisibleRows({ forceAll = false } = {}) {
     if (theme !== 'solari') return;
     const schedule = [];
-    const sel = '.nfd-dest, .nfd-time, .nfd-plat, .nfd-status';
-    el.board.querySelectorAll('.nfd-row[data-dep]:not([hidden])').forEach((row) => {
+    const sel = '.nfd-dest, .nfd-time, .nfd-plat';
+    el.board.querySelectorAll('.nfd-row[data-dep]:not([hidden])').forEach((row, rowIdx) => {
       const key = row.dataset.key || '';
       row.querySelectorAll(sel).forEach((cell) => {
         const cls = cell.classList[0] || '';
@@ -737,9 +847,43 @@ export function createNfDashboard({ root, getState, onClose }) {
         flapCell(cell, nextText, { timers: flapTimers, prevText, schedule });
         prevCells.set(mapKey, nextText);
       });
+      for (const [wsel, opts] of WORD_CELLS) {
+        const cell = row.querySelector(wsel);
+        if (!cell) continue;
+        const mapKey = `${key}|${wsel}`;
+        const nextText = cell.dataset.flapText ?? cell.textContent ?? '';
+        const prevText = forceAll ? '' : (prevCells.get(mapKey) ?? '');
+        const unchanged = prevText === nextText && !forceAll;
+        if (unchanged && cell.dataset.flapRendered === '1' && cell.querySelector('.sf-word')) continue;
+        wordFlapCell(cell, nextText, { ...opts, timers: flapTimers, prevText, schedule, reducedMotion: unchanged, delay: rowIdx * 20 });
+        prevCells.set(mapKey, nextText);
+      }
     });
     if (schedule.length) sound.flips(schedule);
     return schedule.length;
+  }
+
+  /** Countdown cells change once a minute: on Solari they flip as one word module. */
+  function setDueText(cell, label, { visible = true, schedule = null } = {}) {
+    if (theme === 'solari' && visible) {
+      const shown = cell.querySelector('.sf-word');
+      if (shown && cell.dataset.flapText === label) return;
+      if (!shown && !cell.dataset.flapRendered && cell.closest('.nfd-row')) {
+        // Not drawn yet: flapVisibleRows draws it with the rest of the row
+        cell.dataset.flapText = label;
+        if (cell.textContent !== label) cell.textContent = label;
+        return;
+      }
+      if (!shown && !label && !cell.textContent) return;
+      wordFlapCell(cell, label, { kind: 'due', timers: flapTimers, prevText: shown ? (cell.dataset.flapText ?? '') : '', schedule });
+      return;
+    }
+    if (cell.dataset.flapRendered) {
+      cell.removeAttribute('aria-label');
+      delete cell.dataset.flapRendered;
+    }
+    cell.dataset.flapText = label;
+    if (cell.textContent !== label) cell.textContent = label;
   }
 
   function restoreAllStaticCells() {
@@ -806,7 +950,7 @@ export function createNfDashboard({ root, getState, onClose }) {
         ${multi ? `<span class="nfd-from"><span class="crs-tag">${escapeHtml(r.originCrs)}</span></span>` : ''}
         <span class="nfd-plat num">${escapeHtml(r.platform || '-')}</span>
         <span class="nfd-status is-${statusTone(r)}">${escapeHtml(statusLabel(r))}</span>
-        <span class="nfd-arr num">${escapeHtml(r.arrival)} <small>${escapeHtml(String(r.journeyMinutes))} min</small></span>
+        <span class="nfd-arr num">${arrivalHtml(r.arrival)} <small class="nfd-arr-mins">${escapeHtml(journeyLabel(r.journeyMinutes))}</small></span>
         <span class="nfd-due num" data-due></span>
       </div>`)
       .join('');
@@ -858,10 +1002,11 @@ export function createNfDashboard({ root, getState, onClose }) {
     const live = state.mode !== 'scheduled';
     const list = el.board.querySelectorAll('.nfd-row[data-dep]');
     let changedVisibility = false;
+    const dueFlips = [];
     list.forEach((row) => {
       const diff = secondsUntil(Number(row.dataset.dep), nowSec);
       const due = row.querySelector('[data-due]');
-      if (due) due.textContent = live ? countdownLabel(diff) : '';
+      if (due) setDueText(due, live ? countdownLabel(diff) : '', { visible: !row.hidden, schedule: dueFlips });
       if (!live) {
         row.classList.remove('is-departed');
         if (row.classList.contains('is-gone')) {
@@ -881,11 +1026,12 @@ export function createNfDashboard({ root, getState, onClose }) {
     if (nextDue) {
       const r = nextToGo(rows, nowSec);
       const label = live && r ? countdownLabel(secondsUntil(r.depMin, nowSec)) : '';
-      nextDue.textContent = label;
+      setDueText(nextDue, label, { schedule: dueFlips });
       // S4: and when it turns Due
       if (label === 'Due' && lastNextDue && lastNextDue !== 'Due') sound.dingDong();
       lastNextDue = label;
     }
+    if (dueFlips.length) sound.flips(dueFlips);
     const head = el.board.querySelector('.nfd-due-h');
     if (head) head.textContent = live ? 'Due' : '';
     return changedVisibility;

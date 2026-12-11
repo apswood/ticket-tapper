@@ -12,9 +12,9 @@ const memStore = () => {
 test('groupFlips joins flips within the window and counts settles', () => {
   const g = groupFlips([{ at: 60 }, { at: 65 }, { at: 90, settle: true }, { at: 95 }, { at: 200 }, { at: -5 }, { at: NaN }]);
   assert.deepEqual(g, [
-    { at: 60, count: 2, settles: 0 },
-    { at: 90, count: 2, settles: 1 },
-    { at: 200, count: 1, settles: 0 },
+    { at: 60, count: 2, settles: 0, words: 0 },
+    { at: 90, count: 2, settles: 1, words: 0 },
+    { at: 200, count: 1, settles: 0, words: 0 },
   ]);
   assert.deepEqual(groupFlips([]), []);
   assert.deepEqual(groupFlips(null), []);
@@ -59,4 +59,12 @@ test('flapCell reports one flip per animation step, settling on the last', () =>
   assert.equal(schedule.length, 7);
   assert.equal(schedule.filter((f) => f.settle).length, 2);
   assert.deepEqual(schedule.map((f) => f.at), [60, 120, 180, 90, 150, 210, 270]);
+});
+
+test('groupFlips counts word-module flaps separately', () => {
+  const g = groupFlips([{ at: 80, word: true }, { at: 84 }, { at: 160, word: true, settle: true }]);
+  assert.deepEqual(g, [
+    { at: 80, count: 2, settles: 0, words: 1 },
+    { at: 160, count: 1, settles: 1, words: 1 },
+  ]);
 });

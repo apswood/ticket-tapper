@@ -25,9 +25,9 @@ export function writeSoundPref(storage, on) {
 /**
  * Group tile flips that land close together into one sound event (S1), so a full page
  * of letters ripples without stacking hundreds of voices.
- * @param {{at:number, settle?:boolean}[]} flips times in ms from now
+ * @param {{at:number, settle?:boolean, word?:boolean}[]} flips times in ms from now; `word` marks a wide word-module flap
  * @param {number} windowMs flips within this gap of a group's first flip join it
- * @returns {{at:number, count:number, settles:number}[]} sorted by time
+ * @returns {{at:number, count:number, settles:number, words:number}[]} sorted by time
  */
 export function groupFlips(flips, windowMs = 12) {
   const sorted = [...(flips || [])]
@@ -39,8 +39,9 @@ export function groupFlips(flips, windowMs = 12) {
     if (last && f.at - last.at <= windowMs) {
       last.count += 1;
       if (f.settle) last.settles += 1;
+      if (f.word) last.words += 1;
     } else {
-      groups.push({ at: f.at, count: 1, settles: f.settle ? 1 : 0 });
+      groups.push({ at: f.at, count: 1, settles: f.settle ? 1 : 0, words: f.word ? 1 : 0 });
     }
   }
   return groups;
@@ -160,6 +161,13 @@ export function createBoardSound({ storage = typeof localStorage !== 'undefined'
     if (settle) clackStop(at + 0.006 + Math.random() * 0.01, gain * 1.1);
   }
 
+  // A word module: one wide flap, so a deeper, broader slap than a letter tile, and a heavier stop
+  function wordSlap(at, gain, settle) {
+    noiseHit(at, { freq: 1500 + Math.random() * 300, q: 1.2, peak: gain * 0.8, decay: 0.008, dur: 0.02, offset: Math.random() * 0.45 });
+    noiseHit(at, { freq: 3600, type: 'highpass', q: 0.7, peak: gain * 0.35, decay: 0.003, dur: 0.01, offset: Math.random() * 0.45 });
+    if (settle) noiseHit(at + 0.008, { freq: 750 + Math.random() * 150, q: 2, peak: gain * 1.1, decay: 0.018, dur: 0.04, offset: Math.random() * 0.45 });
+  }
+
   // ---- public sounds ----
 
   /** S1: tile flips. `flips` are ms from now, from flapCell's schedule. */
@@ -167,7 +175,10 @@ export function createBoardSound({ storage = typeof localStorage !== 'undefined'
     if (!ready()) return;
     const t0 = now();
     for (const g of groupFlips(list)) {
-      clack(t0 + g.at / 1000 + (Math.random() - 0.5) * 0.008, groupGain(g.count, g.settles), g.settles > 0, g.count);
+      const at = t0 + g.at / 1000 + (Math.random() - 0.5) * 0.008;
+      const letters = g.count - g.words;
+      if (letters > 0) clack(at, groupGain(letters, g.settles), g.settles > 0, letters);
+      if (g.words > 0) wordSlap(at + (letters > 0 ? 0.005 : 0), groupGain(g.words, g.settles), g.settles > 0);
     }
   }
 
@@ -266,25 +277,25 @@ export function createBoardSound({ storage = typeof localStorage !== 'undefined'
   }
 
   /**
-   * S7: fluorescent tube start-up for the CRT backlit sign, timed to the 1.25 s nfd-tube-on flicker.
-   * Starter click-clack, three stuttering ignition attempts with buzz and crackle, then the arc holds
+   * S7: fluorescent tube start-up for the CRT backlit sign, timed to the 0.8 s nfd-tube-on flicker.
+   * Starter click-clack, five quick stuttering ignition attempts with buzz and crackle, then the arc holds
    * and the ballast hum settles and fades.
    */
   function tubeOn() {
     if (!ready()) return;
     const t = now();
     starterSnap(t, 1);
-    starterSnap(t + 0.085, 0.7);
-    // Attempts land on the flicker's bright beats (0.25 s, 0.55 s, 0.78 s, 0.98 s)
-    [[0.25, 0.11], [0.55, 0.09], [0.78, 0.07], [0.98, 0.1]].forEach(([d, len], i) => {
-      starterSnap(t + d - 0.012, 0.75 + i * 0.05);
-      ballast(t + d, len, 0.035 + i * 0.005, { rise: 0.006, fall: 0.02 });
+    starterSnap(t + 0.06, 0.7);
+    // Attempts land on the flicker's bright blinks (0.14, 0.30, 0.36, 0.47 and 0.58 s)
+    [[0.14, 0.05], [0.3, 0.04], [0.36, 0.025], [0.47, 0.04], [0.58, 0.04]].forEach(([d, len], i) => {
+      starterSnap(t + d - 0.01, 0.75 + i * 0.04);
+      ballast(t + d, len, 0.035 + i * 0.004, { rise: 0.005, fall: 0.015 });
       crackle(t + d, len, 0.035);
     });
     // The arc holds: steady hum, then it fades to near silence so the board stays quiet
-    starterSnap(t + 1.14, 0.6);
-    ballast(t + 1.15, 2.4, 0.042, { rise: 0.04, fall: 1.6 });
-    crackle(t + 1.15, 0.18, 0.02);
+    starterSnap(t + 0.67, 0.6);
+    ballast(t + 0.68, 2.4, 0.042, { rise: 0.03, fall: 1.6 });
+    crackle(t + 0.68, 0.16, 0.02);
   }
 
   return {
