@@ -1,7 +1,7 @@
 // HTML builders for the mined sections of the Fare anomalies view. Pure functions: the rows come from
 // mined-anomalies-data.js (schema in scripts/miner/CONTRACT.md) and view-secondary.js puts the HTML on the page.
 
-import { savingBarHtml } from './ui-utils.js';
+import { savingBarHtml, emptyStateHtml } from './ui-utils.js';
 export const MINED_VISIBLE_ROWS = 5;
 
 /** Data key, DOM id prefix and empty-state text for each section, in page order. */
@@ -139,7 +139,7 @@ export function buildMinedSectionHtml(section, data, helpers) {
 }
 
 export function buildMinedMessageHtml(text, { escapeHtml }) {
-  return `<tr role="row" class="mined-message"><td role="cell" colspan="6"><div class="empty-state">${escapeHtml(text)}</div></td></tr>`;
+  return `<tr role="row" class="mined-message"><td role="cell" colspan="6">${emptyStateHtml(text)}</td></tr>`;
 }
 
 export function minedMoreLabel(extra, expanded) {

@@ -72,3 +72,81 @@ test('wordFlapSequence steps number drums forward and ends on the target', () =>
   assert.ok(w.length <= 3 && !w.slice(0, -1).includes('On time'));
   assert.deepEqual(wordFlapSequence('6 min', '5 min'), ['5 min']);
 });
+
+// TICK-P11-07 (D6): empty and error states
+import { emptyStateHtml, errorStateHtml } from '../public/js/ui-utils.js';
+
+test('emptyStateHtml escapes text and adds an optional action', () => {
+  const html = emptyStateHtml('No <b>fares</b>.', { action: { label: 'Reset filters', attr: 'data-fares-reset' } });
+  assert.match(html, /class="empty-state is-empty" role="status"/);
+  assert.ok(html.includes('No &lt;b&gt;fares&lt;/b&gt;.'));
+  assert.ok(html.includes('data-fares-reset>Reset filters</button>'));
+  assert.ok(!emptyStateHtml('x').includes('<button'));
+});
+
+test('errorStateHtml is an alert with a Retry button', () => {
+  const html = errorStateHtml('Couldn’t load.');
+  assert.match(html, /is-error" role="alert"/);
+  assert.ok(html.includes('data-reload-app>Retry</button>'));
+});
+
+// TICK-P11-07 (P6): page shells open from cache and refresh in the background
+import fs from 'node:fs';
+
+test('sw.js serves page shells cache-first and only keeps shells whose files are cached', async () => {
+  const src = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  const pick = (name) => src.slice(src.indexOf(`function ${name}(`), src.indexOf('\n}\n', src.indexOf(`function ${name}(`)) + 2);
+  const shellKey = new Function(`${pick('shellKey')}; return shellKey;`)();
+  assert.equal(shellKey('/'), '/');
+  assert.equal(shellKey('/index.html'), '/');
+  assert.equal(shellKey('/why-this-price'), '/why-this-price.html');
+  assert.equal(shellKey('/404.html'), null);
+  const shellAssetsCached = new Function(`return async ${pick('shellAssetsCached')};`)();
+  const cache = (have) => ({ match: async (k) => (have.includes(k) ? {} : undefined) });
+  const html = '<script src="./js/app.1a.js"></script><link href="./styles/app.2b.css">';
+  assert.equal(await shellAssetsCached(html, cache(['/js/app.1a.js', '/styles/app.2b.css'])), true);
+  assert.equal(await shellAssetsCached(html, cache(['/js/app.1a.js'])), false);
+  assert.match(src, /event\.waitUntil\(refresh/);
+});
+
+// TICK-P11-07 (D1): one type-ahead station search
+import { rankStationOptions } from '../public/js/station-picker.js';
+
+test('rankStationOptions ranks code, then prefix, then word, then anywhere; skips placeholders', () => {
+  const opts = [
+    { value: '', label: '+ Add a station' },
+    { value: 'WFJ', label: 'Watford Junction (WFJ)' },
+    { value: 'HML', label: 'Hemel Hempstead (HML)' },
+    { value: 'KGL', label: 'Kings Langley (KGL)' },
+    { value: 'EUS', label: 'London Euston (EUS)' },
+    { value: 'X', label: 'Disabled', disabled: true },
+  ];
+  assert.deepEqual(rankStationOptions(opts, 'hml').map((o) => o.value), ['HML']);
+  assert.deepEqual(rankStationOptions(opts, 'eus').map((o) => o.value), ['EUS']);
+  assert.deepEqual(rankStationOptions(opts, 'lang').map((o) => o.value), ['KGL']);
+  assert.deepEqual(rankStationOptions(opts, 'on').map((o) => o.value), ['WFJ', 'EUS']);
+  assert.deepEqual(rankStationOptions(opts, 'eust').map((o) => o.value), ['EUS']);
+  assert.deepEqual(rankStationOptions(opts, 'l').map((o) => o.value), ['EUS', 'KGL', 'HML']);
+  assert.deepEqual(rankStationOptions(opts, ''), []);
+  assert.deepEqual(rankStationOptions(opts, 'add'), []);
+});
+
+// TICK-P11-07 (U7): line colours for route strips
+import { lineKeysFor, stripWidth } from '../public/js/line-colours.js';
+
+test('lineKeysFor maps line names to TfL colour keys in order', () => {
+  assert.deepEqual(lineKeysFor('Victoria / Piccadilly line', 'LU'), ['victoria', 'piccadilly']);
+  assert.deepEqual(lineKeysFor('Circle / Hammersmith & City line', 'LU'), ['circle', 'hc']);
+  assert.deepEqual(lineKeysFor('Mildmay line (Overground)', 'LO'), ['mildmay']);
+  assert.deepEqual(lineKeysFor('South Western Railway', 'NR'), ['nr']);
+  assert.deepEqual(lineKeysFor('Walk (5 min to East Putney)', 'WALK'), ['walk']);
+  assert.deepEqual(lineKeysFor('', 'LO'), ['overground']);
+  assert.deepEqual(lineKeysFor('Southern', 'NR'), ['nr'], 'Southern is not the Central line');
+});
+
+test('stripWidth keeps short legs visible and caps long ones', () => {
+  assert.equal(stripWidth(2), 1);
+  assert.equal(stripWidth(28), 7);
+  assert.equal(stripWidth(120), 12);
+  assert.equal(stripWidth('x'), 1);
+});

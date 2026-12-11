@@ -1,4 +1,4 @@
-# Ticket TICK-P11-07: Polish phase 2 (deferred)
+# Ticket TICK-P11-07: Polish phase 2
 
 ## Metadata
 - **Ticket ID:** `TICK-P11-07`
@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M11 (UI polish)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `feat/m11-polish-phase2`
-- **Status:** Open (backlog). Not started
+- **Status:** In review
 
 ---
 
@@ -46,8 +46,14 @@ Audit items deferred on 11 Dec 2026, to do after phase 1 (`TICK-P11-02` to `TICK
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Each item done or re-planned.
-- [ ] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
+- [x] Each item done or re-planned.
+  - **P5** Heading font subset to the characters the site sets: 46 KB to 27 KB. `unicode-range` sends other characters to the fallback font. `scripts/subset-font.sh` rebuilds it from `fonts-src/`.
+  - **P6** The calculator and explainer shells open from the service worker cache and refresh in the background. A fresh shell is kept only when every file it names is cached.
+  - **U7** Cross-London cards open with a line strip in TfL line colours; leg cards carry the same colour edge.
+  - **U13** Why this price? uses the main sidebar, mobile bar and drawer; the coverage note is one line with the list behind a toggle.
+  - **D1** `station-picker.js` adds the same type-ahead search to every station dropdown.
+  - **D6** `emptyStateHtml()` and `errorStateHtml()` replace hand-made empty states; load failures offer Retry.
+- [x] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
 
 ---
 

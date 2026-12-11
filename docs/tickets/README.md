@@ -114,7 +114,7 @@ Every agent or contributor picking up a ticket MUST follow this deterministic 6-
 | `TICK-P11-04` | Departure board: folding split-flaps, TV mode and shortcuts | `P3` | In Review | Phase 11 | M11 | Stream D (UI/Routing) | `feat/m11-polish-phase1` | None | `TICK-P11-07` | [TICK-P11-04-board-visuals.md](./TICK-P11-04-board-visuals.md) |
 | `TICK-P11-05` | Page polish: calculator, Next train, anomalies, fares, stations and zones | `P3` | In Review | Phase 11 | M11 | Stream D (UI/Routing) | `feat/m11-polish-phase1` | None | `TICK-P11-07` | [TICK-P11-05-page-polish.md](./TICK-P11-05-page-polish.md) |
 | `TICK-P11-06` | Site-wide polish: toolbar icons, page fades, placeholders and light theme | `P3` | In Review | Phase 11 | M11 | Stream D (UI/Routing) | `feat/m11-polish-phase1` | None | `TICK-P11-07` | [TICK-P11-06-site-wide-polish.md](./TICK-P11-06-site-wide-polish.md) |
-| `TICK-P11-07` | Polish phase 2 (deferred) | `P4` | Open | Phase 11 | M11 | Stream D (UI/Routing) | `feat/m11-polish-phase2` | `TICK-P11-02`, `TICK-P11-03`, `TICK-P11-04`, `TICK-P11-05`, `TICK-P11-06` | None | [TICK-P11-07-polish-phase-2.md](./TICK-P11-07-polish-phase-2.md) |
+| `TICK-P11-07` | Polish phase 2 | `P4` | In Review | Phase 11 | M11 | Stream D (UI/Routing) | `feat/m11-polish-phase2` | `TICK-P11-02`, `TICK-P11-03`, `TICK-P11-04`, `TICK-P11-05`, `TICK-P11-06` | None | [TICK-P11-07-polish-phase-2.md](./TICK-P11-07-polish-phase-2.md) |
 
 ---
 

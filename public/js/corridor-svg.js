@@ -1,5 +1,5 @@
 import { ROUTE_META } from './data.js';
-import { $, escapeHtml } from './ui-utils.js';
+import { $, escapeHtml, emptyStateHtml } from './ui-utils.js';
 
 // ---------- Render Route Corridor SVG ----------
 export function renderCorridor(result) {
@@ -13,7 +13,7 @@ export function renderCorridor(result) {
 
   if (route === 'MISMATCH') {
     titleEl.textContent = 'Route corridor (select stations on one line)';
-    container.innerHTML = `<div class="empty-state">${escapeHtml(fromStn.crs)} and ${escapeHtml(toStn.crs)} are on different lines.</div>`;
+    container.innerHTML = emptyStateHtml(`${fromStn.name || fromStn.crs} and ${toStn.name || toStn.crs} are on different lines, so there is no single corridor to draw.`);
     return;
   }
 

@@ -26,6 +26,7 @@ import {
   announceStatus,
   syncSegmentedThumb,
   withCharts,
+  emptyStateHtml,
 } from './ui-utils.js';
 import { renderCorridor } from './corridor-svg.js';
 import { renderSeasonCallout } from './season-callout.js';
@@ -239,11 +240,11 @@ export function renderCalcChart(result, chartMode) {
 
   if (result.walkingEgg || result.route === 'MISMATCH' || result.sameStation) {
     titleEl.textContent = 'Cost by strategy';
-    stage.innerHTML = `<div class="empty-state">${
+    stage.innerHTML = emptyStateHtml(
       result.walkingEgg
-        ? 'No rail ticket required (£0.00 walking route).'
-        : 'Select two different stations on the same corridor to plot strategy costs.'
-    }</div>`;
+        ? 'No ticket needed: this one is a walk.'
+        : 'Pick two different stations on the same line to compare costs.'
+    );
     noteEl.textContent = '';
     return;
   }
@@ -255,7 +256,7 @@ export function renderCalcChart(result, chartMode) {
     titleEl.textContent = result.days > 1 ? `Weekly cost by strategy (${result.input.daysLabel})` : 'Daily cost by strategy';
     const valid = result.options.filter((o) => o.weekly != null);
     if (valid.length === 0) {
-      stage.innerHTML = `<div class="empty-state">No fares in database for this station pair.</div>`;
+      stage.innerHTML = emptyStateHtml('We don’t have fares for these two stations yet.');
       noteEl.textContent = '';
       return;
     }
@@ -322,7 +323,7 @@ export function renderCalcChart(result, chartMode) {
     titleEl.textContent = '1–5 days spend vs Contactless weekly cap';
     const curve = calcWeeklyCurve(result.input);
     if (curve.series.length === 0) {
-      stage.innerHTML = `<div class="empty-state">Not enough pricing series to plot a 1–5 day weekly curve.</div>`;
+      stage.innerHTML = emptyStateHtml('Not enough fares to draw the 1 to 5 day weekly curve for this journey.');
       noteEl.textContent = '';
       return;
     }

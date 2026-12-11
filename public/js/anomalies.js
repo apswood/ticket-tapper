@@ -6,7 +6,7 @@
 // check that file is up to date.
 import { STATIONS, STATION_BY_NAME, FARES_DB, TRAVEL_WINDOWS, ROUTE_META } from './data.js';
 import { evaluateJourney, round2 } from './engine.js';
-import { savingBarHtml } from './ui-utils.js';
+import { savingBarHtml, emptyStateHtml } from './ui-utils.js';
 
 const KIND_LABELS = {
   'start-short': 'Cheaper longer journey',
@@ -266,7 +266,7 @@ export function buildAnomaliesTablesHtml(data, { escapeHtml, formatGBP, corridor
     corridor === 'ALL' ||
     item.route === corridor ||
     (corridor === 'TL' && (item.route === 'TL' || item.routeLabel === 'Thameslink'));
-  const emptyRow = '<tr><td colspan="6"><div class="empty-state">No anomalies on this corridor.</div></td></tr>';
+  const emptyRow = `<tr><td colspan="6">${emptyStateHtml('No fare anomalies found on this line. Try All lines.')}</td></tr>`;
 
   const filteredAnomalies = anomalies.map((a, idx) => ({ a, idx })).filter(({ a }) => matchesCorridor(a));
   const filteredZonal = zonalBeatsPayg.map((z, idx) => ({ z, idx })).filter(({ z }) => matchesCorridor(z));
