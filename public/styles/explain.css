@@ -1,13 +1,10 @@
 /* The "Why this price?" page (M10). Uses the tokens in app.css and the notice banner in br.css. */
-.explain-page { min-height: 100vh; }
-.explain-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding: 10px clamp(12px, 3vw, 28px); background: var(--surface); border-bottom: 1px solid var(--border);
-}
-.explain-brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-head); font-weight: 600; }
-.explain-brand .brand-mark { width: 28px; height: 28px; }
-.explain-bar-links { display: flex; gap: 6px; flex-wrap: wrap; }
-.explain-main { max-width: 920px; margin: 0 auto; padding: clamp(16px, 3vw, 32px) clamp(12px, 3vw, 28px) 48px; display: grid; gap: 18px; }
+/* U13: the page sits in the main site's sidebar layout; the column stays readable */
+.explain-main { max-width: 920px; display: grid; gap: 18px; padding-bottom: 32px; }
+#explain-scope { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.scope-lines summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.scope-lines[open] { flex-basis: 100%; }
+.scope-lines p { margin: 6px 0 0; }
 .explain-main:focus { outline: none; }
 .explain-main > * { min-width: 0; }
 .explain-main { overflow-wrap: anywhere; }

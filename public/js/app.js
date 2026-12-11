@@ -16,7 +16,7 @@ import {
   normalizeStationId,
 } from './tfl-lookup.js';
 import { initStationPickers } from './station-picker.js';
-import { $, escapeHtml, announceStatus, syncSegmentedThumb, initDraggableSegmented, initScrollFades, initResponsiveTables, errorStateHtml } from './ui-utils.js';
+import { $, escapeHtml, announceStatus, syncSegmentedThumb, initDraggableSegmented, initScrollFades, initResponsiveTables, errorStateHtml, toggleMobileNav, bindMobileNav } from './ui-utils.js';
 import {
   cleanTflName,
   populateCalculatorControls,
@@ -421,26 +421,6 @@ document.addEventListener('click', (e) => {
   if (e.target.closest?.('button[data-reload-app]')) window.location.reload();
 });
 
-function toggleMobileNav(open) {
-  const sb = $('app-sidebar');
-  const bd = $('sidebar-backdrop');
-  const btn = $('menu-open');
-  const canvas = document.querySelector('.canvas');
-  const mobileBar = document.querySelector('header.mobile-bar');
-  const wasOpen = sb ? sb.classList.contains('open') : false;
-  if (sb) sb.classList.toggle('open', open);
-  if (bd) bd.classList.toggle('open', open);
-  if (btn) btn.setAttribute('aria-expanded', String(open));
-  if (canvas) canvas.inert = Boolean(open);
-  if (mobileBar) mobileBar.inert = Boolean(open);
-  if (open && !wasOpen) {
-    const target = $('menu-close') || sb?.querySelector('.nav-item');
-    if (target && typeof target.focus === 'function') target.focus();
-  } else if (!open && wasOpen) {
-    if (btn && typeof btn.focus === 'function') btn.focus();
-  }
-}
-
 // TICK-P11-06 (D3): a short cross-fade between pages where the browser supports View Transitions.
 // Instant with reduced motion, in older browsers, or when the tab is hidden.
 function withViewTransition(update) {
@@ -574,18 +554,7 @@ function bindEvents() {
   });
 
   // Mobile nav drawer
-  $('menu-open').addEventListener('click', () => {
-    const isOpen = $('app-sidebar').classList.contains('open');
-    toggleMobileNav(!isOpen);
-  });
-  $('menu-close').addEventListener('click', () => toggleMobileNav(false));
-  const backdrop = $('sidebar-backdrop');
-  if (backdrop) backdrop.addEventListener('click', () => toggleMobileNav(false));
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && $('app-sidebar').classList.contains('open')) {
-      toggleMobileNav(false);
-    }
-  });
+  bindMobileNav();
 
   // Saved routes (localStorage-backed) & starter presets
   $('preset-list').addEventListener('click', async (e) => {
