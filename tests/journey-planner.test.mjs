@@ -125,6 +125,8 @@ test('Multi-terminus live (STP | KGX | MOG) -> WGC selects quickest non-cancelle
   assert.ok(result.tradeoff);
   assert.equal(result.tradeoff.saveGbp, 3.00);
   assert.equal(result.tradeoff.extraMins, 14);
+  // The hint spells out the station, keeping the CRS in brackets (TICK-P08-02)
+  assert.match(result.tradeoff.summary, /^Take 09:36 from (London King's Cross|King's Cross|London Kings Cross)[^(]*\(KGX\) \(/);
 
   // RDM attribution enforced
   assert.equal(result.licence.publisher, 'Rail Delivery Group');
@@ -527,4 +529,26 @@ test('buildContextualLinksData renders truthful cross-London links and Next trai
   const hatParams = new URLSearchParams(hatPlanner?.href.split('?')[1]);
   assert.equal(hatParams.get('to'), 'HAT');
   assert.equal(hatParams.get('origins'), 'KGX,STP,MOG');
+});
+
+test('Calculator "Next trains to" link follows the selected To station (TICK-P08-02)', async () => {
+  await ensureTflZonesLoaded();
+  const base = {
+    railcard: 'None',
+    travelWindow: 'Weekday Off-Peak',
+    londonZones: 'None (Terminus only)',
+    daysLabel: '1 day',
+    journeyType: 'Return (Same Day)',
+  };
+  const planner = (from, to) =>
+    buildContextualLinksData(evaluateJourney({ ...base, from, to })).links.find((l) => l.kind === 'planner');
+
+  // Different lines: To Potters Bar, then swapped
+  assert.equal(planner('Watford Junction', 'Potters Bar')?.label, 'Next trains to Potters Bar (PBR)');
+  assert.match(planner('Watford Junction', 'Potters Bar')?.href, /^#planner\?to=PBR/);
+  assert.equal(planner('Potters Bar', 'Watford Junction')?.label, 'Next trains to Watford Junction (WFJ)');
+
+  // The engine swaps London terminals for a Zone 1 stand-in; the link must still use the picked To
+  assert.match(planner('London Euston', 'London Paddington')?.href, /^#planner\?to=PAD/);
+  assert.match(planner('Harrow & Wealdstone', 'London Victoria')?.href, /^#planner\?to=VIC/);
 });

@@ -671,10 +671,13 @@ export function rankMultiTerminusDepartures({
     const saveGbp = Math.round((quickest.cheapestValidTier.price - cheapestValid.cheapestValidTier.price) * 100) / 100;
     const extraMins = cheapestValid.arrivalMinutes - quickest.arrivalMinutes;
     if (saveGbp > 0) {
+      const originCrs = cheapestValid.originCrs;
+      const originName = getRdmStationInfo(originCrs)?.name || stationNameFor(originCrs);
+      const originLabel = originName && originName !== originCrs ? `${originName} (${originCrs})` : originCrs;
       tradeoff = {
         saveGbp,
         extraMins,
-        summary: `Take ${cheapestValid.std} from ${cheapestValid.originCrs} (${cheapestValid.cheapestValidTier.label}): arrives +${extraMins} min later, saves £${saveGbp.toFixed(2)}.`,
+        summary: `Take ${cheapestValid.std} from ${originLabel} (${cheapestValid.cheapestValidTier.label}): arrives +${extraMins} min later, saves £${saveGbp.toFixed(2)}.`,
       };
     }
   }
