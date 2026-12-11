@@ -2593,17 +2593,29 @@ body.nfd-open {
 }
 
 .nfd[data-nfd-theme="crt"].is-crt-flicker .nfd-head {
-  animation: nfd-tube-on 0.34s linear;
+  animation: nfd-tube-on 1.25s linear;
 }
 
+/* Timed with the tube start-up sound in nf-sound.js: starter click, ignition attempts at
+   0.25, 0.55, 0.78 and 0.98 s, then the arc holds at 1.15 s */
 @keyframes nfd-tube-on {
-  0%   { filter: brightness(0.45); }
-  22%  { filter: brightness(1.08); }
-  38%  { filter: brightness(0.55); }
-  58%  { filter: brightness(1.12); }
-  74%  { filter: brightness(0.85); }
-  100% { filter: brightness(1); }
+  0%    { filter: brightness(0.3); }
+  19.9% { filter: brightness(0.3); }
+  20%   { filter: brightness(1.1); }
+  28%   { filter: brightness(0.35); }
+  43.9% { filter: brightness(0.35); }
+  44%   { filter: brightness(1.05); }
+  51%   { filter: brightness(0.4); }
+  62.3% { filter: brightness(0.4); }
+  62.4% { filter: brightness(1.1); }
+  68%   { filter: brightness(0.55); }
+  78.3% { filter: brightness(0.55); }
+  78.4% { filter: brightness(1); }
+  86%   { filter: brightness(0.75); }
+  92%   { filter: brightness(1.12); }
+  100%  { filter: brightness(1); }
 }
+
 
 @media (prefers-reduced-motion: reduce) {
   .nfd[data-nfd-theme="crt"].is-crt-flicker .nfd-head { animation: none; }

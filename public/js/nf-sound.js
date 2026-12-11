@@ -97,9 +97,12 @@ export function createBoardSound({ storage = typeof localStorage !== 'undefined'
   // ---- voices ----
   function env(at, peak, attack, decay) {
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, at);
+    // Start silent: a gain node defaults to 1 until its first event, and that can leak a full-level
+    // spike at the start of a voice (it was part of the old Solari buzz)
+    g.gain.value = 0;
+    g.gain.setValueAtTime(0, at);
     g.gain.linearRampToValueAtTime(peak, at + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
+    g.gain.setTargetAtTime(0, at + attack, decay / 9); // same decay shape as an exponential fall to -80 dB
     g.connect(master);
     return g;
   }
@@ -134,22 +137,27 @@ export function createBoardSound({ storage = typeof localStorage !== 'undefined'
     });
   }
 
-  // One split-flap clack: a hard plastic tick with a little body resonance
-  function clack(at, gain, settle) {
-    const jitter = () => (Math.random() - 0.5) * 0.006;
-    const voices = settle ? 2 : 1;
-    for (let v = 0; v < voices; v++) {
-      const t = at + (v ? 0.004 + Math.abs(jitter()) : 0);
-      noiseHit(t, {
-        freq: 1700 + Math.random() * 900,
-        q: 1.6,
-        peak: gain * (v ? 0.6 : 1),
-        decay: settle ? 0.022 : 0.012,
-        dur: 0.035,
-        offset: Math.random() * 0.4,
-      });
+  // One split-flap flip: a dry, very short plastic click. No tonal body, so a fast run of flips
+  // rattles instead of buzzing. A letter settling adds the flap hitting its stop: a lower clack.
+  function click(at, gain) {
+    noiseHit(at, { freq: 3800 + Math.random() * 1400, type: 'highpass', q: 0.7, peak: gain, decay: 0.0035, dur: 0.012, offset: Math.random() * 0.45 });
+    noiseHit(at, { freq: 2300 + Math.random() * 600, q: 3, peak: gain * 0.5, decay: 0.006, dur: 0.015, offset: Math.random() * 0.45 });
+  }
+
+  function clackStop(at, gain) {
+    noiseHit(at, { freq: 1100 + Math.random() * 300, q: 2.5, peak: gain, decay: 0.012, dur: 0.03, offset: Math.random() * 0.45 });
+    noiseHit(at + 0.0015, { freq: 4200, type: 'highpass', q: 0.7, peak: gain * 0.6, decay: 0.003, dur: 0.01, offset: Math.random() * 0.45 });
+  }
+
+  // A group of flips spreads its clicks over a few ms at random, so the evenly spaced
+  // animation steps don't line up into a steady pulse (which the ear hears as a buzz)
+  function clack(at, gain, settle, count = 1) {
+    const n = Math.min(3, count);
+    for (let i = 0; i < n; i++) {
+      const t = at + (i === 0 ? 0 : 0.004 + Math.random() * 0.018);
+      click(t, gain * (i === 0 ? 0.7 : 0.4));
     }
-    tone(at, settle ? 520 : 760, { peak: gain * 0.35, attack: 0.001, decay: settle ? 0.03 : 0.018 });
+    if (settle) clackStop(at + 0.006 + Math.random() * 0.01, gain * 1.1);
   }
 
   // ---- public sounds ----
@@ -159,7 +167,7 @@ export function createBoardSound({ storage = typeof localStorage !== 'undefined'
     if (!ready()) return;
     const t0 = now();
     for (const g of groupFlips(list)) {
-      clack(t0 + g.at / 1000, groupGain(g.count, g.settles), g.settles > 0);
+      clack(t0 + g.at / 1000 + (Math.random() - 0.5) * 0.008, groupGain(g.count, g.settles), g.settles > 0, g.count);
     }
   }
 
@@ -167,10 +175,10 @@ export function createBoardSound({ storage = typeof localStorage !== 'undefined'
   function ping() {
     if (!ready()) return;
     const t = now();
-    noiseHit(t, { freq: 3200, q: 1.2, peak: 0.12, decay: 0.008, dur: 0.02 });
-    noiseHit(t + 0.018, { freq: 1200, q: 2, peak: 0.07, decay: 0.012, dur: 0.03 });
-    tone(t, 140, { peak: 0.05, attack: 0.001, decay: 0.04 });
-    bell(t + 0.07, 1318.5, 0.1, 1.4);
+    // Soft switch tick, then a rounded chime: sine fundamental and a quiet octave, slow attack
+    noiseHit(t, { freq: 900, type: 'lowpass', q: 0.7, peak: 0.05, decay: 0.01, dur: 0.025 });
+    tone(t + 0.06, 880, { peak: 0.055, attack: 0.018, decay: 0.9 });
+    tone(t + 0.06, 1760, { peak: 0.012, attack: 0.018, decay: 0.45 });
   }
 
   /** S3: page-turn sound for each era (Solari uses flips instead). */
@@ -215,44 +223,68 @@ export function createBoardSound({ storage = typeof localStorage !== 'undefined'
     bell(t + 0.42, 523.25, 0.09, 1.6);
   }
 
-  /** S7: fluorescent tube start-up for the CRT backlit sign, timed to the 0.34 s flicker. */
+  // Magnetic ballast hum: 50 Hz mains, strongest at 100 Hz, rounded off by a low-pass filter
+  function ballast(at, dur, level, { rise = 0.01, fall = 0.03 } = {}) {
+    const g = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 650;
+    g.gain.value = 0.0001;
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(level, at + rise);
+    g.gain.setValueAtTime(level, at + Math.max(rise, dur - fall));
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    lp.connect(g);
+    g.connect(master);
+    [[50, 'sine', 0.5], [100, 'sawtooth', 1], [150, 'sine', 0.18]].forEach(([hz, type, amp]) => {
+      const o = ctx.createOscillator();
+      const og = ctx.createGain();
+      o.type = type;
+      o.frequency.value = hz;
+      og.gain.value = amp;
+      o.connect(og);
+      og.connect(lp);
+      o.start(at);
+      o.stop(at + dur + 0.05);
+    });
+  }
+
+  // Starter snap: the bimetallic switch closing or opening. A sharp transient with a short metallic ring
+  function starterSnap(at, level = 1) {
+    noiseHit(at, { freq: 1800, type: 'highpass', q: 0.7, peak: 0.09 * level, decay: 0.004, dur: 0.015, offset: Math.random() * 0.45 });
+    noiseHit(at, { freq: 3300, q: 14, peak: 0.06 * level, decay: 0.035, dur: 0.06, offset: Math.random() * 0.45 });
+    tone(at, 140, { peak: 0.05 * level, attack: 0.001, decay: 0.03 });
+  }
+
+  // Ignition crackle: sparse, uneven discharge snaps
+  function crackle(at, dur, level) {
+    const n = Math.round(dur * 45);
+    for (let i = 0; i < n; i++) {
+      const d = Math.random() * dur;
+      noiseHit(at + d, { freq: 5000, type: 'highpass', q: 0.7, peak: level * (0.4 + Math.random() * 0.6), decay: 0.002, dur: 0.006, offset: Math.random() * 0.45 });
+    }
+  }
+
+  /**
+   * S7: fluorescent tube start-up for the CRT backlit sign, timed to the 1.25 s nfd-tube-on flicker.
+   * Starter click-clack, three stuttering ignition attempts with buzz and crackle, then the arc holds
+   * and the ballast hum settles and fades.
+   */
   function tubeOn() {
     if (!ready()) return;
     const t = now();
-    // Starter ticks, landing on the flicker's bright and dark beats
-    [0, 0.022, 0.071, 0.128, 0.19, 0.236, 0.262].forEach((d, i) => {
-      noiseHit(t + d, { freq: 4200 + (i % 3) * 700, q: 9, peak: 0.07 + (i % 2) * 0.03, decay: 0.01, dur: 0.025, offset: i * 0.05 });
-      tone(t + d, 3100 + (i % 2) * 450, { peak: 0.018, attack: 0.001, decay: 0.03 });
+    starterSnap(t, 1);
+    starterSnap(t + 0.085, 0.7);
+    // Attempts land on the flicker's bright beats (0.25 s, 0.55 s, 0.78 s, 0.98 s)
+    [[0.25, 0.11], [0.55, 0.09], [0.78, 0.07], [0.98, 0.1]].forEach(([d, len], i) => {
+      starterSnap(t + d - 0.012, 0.75 + i * 0.05);
+      ballast(t + d, len, 0.035 + i * 0.005, { rise: 0.006, fall: 0.02 });
+      crackle(t + d, len, 0.035);
     });
-    // Faint crackle under the ticks
-    for (let i = 0; i < 14; i++) {
-      const d = Math.random() * 0.32;
-      noiseHit(t + d, { freq: 6000, type: 'highpass', q: 0.7, peak: 0.02 + Math.random() * 0.025, decay: 0.003, dur: 0.008, offset: Math.random() * 0.4 });
-    }
-    // The tube buzzes to life (100 Hz from 50 Hz mains), then settles to near silence
-    const hum = ctx.createGain();
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 520;
-    hum.gain.value = 0.0001;
-    hum.gain.setValueAtTime(0.0001, t + 0.26);
-    hum.gain.linearRampToValueAtTime(0.04, t + 0.34);
-    hum.gain.setValueAtTime(0.04, t + 0.6);
-    hum.gain.exponentialRampToValueAtTime(0.004, t + 1.9);
-    hum.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
-    lp.connect(hum);
-    hum.connect(master);
-    [[100, 'sawtooth', 1], [50, 'sine', 0.6], [200, 'sine', 0.3]].forEach(([hz, type, amp]) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = type;
-      o.frequency.value = hz;
-      g.gain.value = amp;
-      o.connect(g);
-      g.connect(lp);
-      o.start(t + 0.26);
-      o.stop(t + 2.7);
-    });
+    // The arc holds: steady hum, then it fades to near silence so the board stays quiet
+    starterSnap(t + 1.14, 0.6);
+    ballast(t + 1.15, 2.4, 0.042, { rise: 0.04, fall: 1.6 });
+    crackle(t + 1.15, 0.18, 0.02);
   }
 
   return {
