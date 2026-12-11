@@ -15,6 +15,9 @@
 /404.html
   Cache-Control: public, max-age=0, must-revalidate
 
+/why-this-price
+  Cache-Control: public, max-age=0, must-revalidate
+
 /*.html
   Cache-Control: public, max-age=0, must-revalidate
 

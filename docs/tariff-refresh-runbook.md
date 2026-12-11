@@ -86,6 +86,19 @@ npm run build:mined-anomalies
 npm run sync:rdm:stations
 ```
 
+#### Step 4b: Rebuild the fare explainer data (`/why-this-price`)
+
+The explainer reads `public/js/explain-data.js`, generated from the same gitignored feed. CI cannot rebuild it (the feed is about 250 MB), so this is a local step. `tests/explain-data.test.mjs` fails when the file no longer matches the feed code and scope.
+
+```bash
+npm run build:mined-anomalies   # first, so the miner hash is current
+npm run build:explain-data      # needs data/fares_full and data/routeing_guide
+npm test                        # explain-data, explain, ladder and coverage tests
+npm run check                   # size budget (500 KB) and attribution checks
+```
+
+Then, in the same commit: check the new `meta.faresSequence` and `meta.feedGenerated` read correctly on the page, update `meta.generatedFor` day dates if the timetable moved, and bump the service worker cache name. If the budget is exceeded, build with `--terminus-only` or raise the budget deliberately. The scope (11 corridors plus the TL and XR through fares) lives in `scripts/explain/scope.mjs`.
+
 ### Step 5: Run Full Verification & Deployment Dry-Run
 
 Run all CI and deployment checks locally before opening a PR:
