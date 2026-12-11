@@ -49,9 +49,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Tags follow the existing style: 2.6 for 2.6.0, 2.6.1 for a patch release.
+          # Tags are major.minor.patch, matching package.json (2.6.0, 2.6.1).
           version=$(node -p "require('./package.json').version")
-          tag=${version%.0}
+          tag=$version
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists, nothing to do."
             exit 0
