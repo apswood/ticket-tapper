@@ -456,11 +456,17 @@ export async function loadValidity({ dirFares, dirRouteing, date }) {
     mustPass: (a, b, x) => distances.mustPass(a, b, x),
     routeInfo(code) {
       const r = routes.get(code);
-      return r ? { code, name: r.name, tocsOnly: r.allowed } : { code, name: '', tocsOnly: null };
+      return r ? { code, name: r.name, tocsOnly: r.allowed, tocsNot: r.notTocs.length ? r.notTocs : null } : { code, name: '', tocsOnly: null, tocsNot: null };
     },
     restrictionInfo(code) {
       const r = codes.get(code);
-      return r ? { code, name: r.name, out: r.out, ret: r.ret } : { code, name: '', out: '', ret: '' };
+      if (!r) return { code, name: '', out: '', ret: '' };
+      // bars: the rules in force on this date, [kind (D depart, A arrive, V via), station, from, to (minutes), operators or null]
+      const bars = (side) => side.active.map((x) => [x.kind, x.loc || '', x.from, x.to, x.tocs]);
+      return {
+        code, name: r.name, out: r.out, ret: r.ret, applies: r.applies,
+        bars: { out: bars(r.O), ret: bars(r.R) }, trainRules: Boolean(r.O.trainCount || r.R.trainCount),
+      };
     },
   };
 }

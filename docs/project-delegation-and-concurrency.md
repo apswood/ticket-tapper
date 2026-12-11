@@ -273,7 +273,7 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 10.2 — Explain data
 
-- [ ] **Stream B (`P2`):** `TICK-P10-02` (Explain data build: feed fares, routes and restrictions per pair, including Lumo-only fares)
+- [x] **Stream B (`P2`):** `TICK-P10-02` (Explain data build: feed fares, routes and restrictions per pair, including Lumo-only fares)
 
 #### Wave 10.3 — Decoder engine
 

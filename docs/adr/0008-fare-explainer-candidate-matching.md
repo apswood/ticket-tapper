@@ -23,6 +23,9 @@ People see a price on a booking site and want to know why it is that price. Mile
 4. **Railcard maths agrees.** `calcEffectiveFare` reproduces all five Network Railcard prices on screen (£12.55, £13.10, £26.70, £26.75, £12.75).
 5. **The £6.80 return leg stays `unknown`.** Lumo (LF) trains on Sat 19 Dec leave Milton Keynes at 11:22, 14:22 and 19:24. None can be assumed to be the one Andrew saw.
 
+## Built data (TICK-P10-02)
+`npm run build:explain-data` writes `public/js/explain-data.js`: 1,324 directed pairs, 8,195 fares, 35 routes and 84 restriction codes, 388 KB raw and about 49 KB gzipped, with a 450 KB budget in `check-site.mjs`. Fares are stored per direction because restriction codes differ by direction (Euston to Milton Keynes is `KM`, the way back `MK`). Restriction bars come from the RST file for a weekday, a Saturday and a Sunday, with the London terminus rules grouped. Through pairs: Thameslink joins Midland and Brighton stations except Victoria (not on Thameslink), the Elizabeth line joins Great Western and Great Eastern stations, and a pair appears only if the feed has fares for it. `validity.mjs` `routeInfo` now also returns the operators a route excludes, and `restrictionInfo` the bars; the miner's output is unchanged apart from its `sourceHash`.
+
 ## Licence check (ADR-0007)
 Restriction text and operator names are RDM fares and routeing data, so the same rules apply as for other RDM data: show National Rail and Rail Delivery Group attribution, the non-endorsement line and the "as is" notice on the page, and use plain-text operator names with no logos. I read ADR-0007 and the existing disclaimer page, not the agreement itself, so Andrew should confirm once against the agreement that showing restriction text and operator names is covered.
 

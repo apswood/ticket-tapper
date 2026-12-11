@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M10 (Convenience Cost explainer)
 - **Stream Classification:** Stream B (Build/Data)
 - **Target Branch:** `feat/m10-phase10-explain-data`
-- **Status:** Open (logged 11 Dec 2026)
+- **Status:** Done (11 Dec 2026). `scripts/build-explain-data.mjs`, `scripts/explain/scope.mjs`, `public/js/explain-data.js`, `tests/explain-data.test.mjs`
 
 ---
 
@@ -54,9 +54,9 @@ Builds on the M9 miner work (TICK-P09-05 stations and TICK-P09-11 mined stations
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Data covers the 10 journeys from TICK-P10-01 and the Lumo `LSO`, `LSA` and `LRO` fares.
-- [ ] The freshness test fails if the data is older than the miner code.
-- [ ] Attribution strings present. `npm test` and `npm run check` exit `0`.
+- [x] Data covers the 10 journeys from TICK-P10-01 and the Lumo `LSO`, `LSA` and `LRO` fares.
+- [x] The freshness test fails if the data is older than the miner code.
+- [x] Attribution strings present. `npm test` and `npm run check` exit `0`.
 
 ---
 

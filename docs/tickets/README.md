@@ -18,8 +18,8 @@ This document is the authoritative backlog index, priority rubric, agent executi
 | **M7** | Automated Split-Ticket & Anomaly Mining | Phase 7: Fares + Timetable/CIF + Routeing Guide miner | 1 | 0 | 1 | **Done** |
 | **M8** | Planner UX & Live Boards | Phase 8: Next fastest expanded view & full-screen live dashboard; dashboard themes (Classic/Modern), filter handoff & inline time picker; planner link and hint fixes; stale-tab anomalies load fix | 4 | 0 | 4 | **Done** |
 | **M9** | Super-Split | Phase 9: Benchmark, calculator rail splits, mixed-day, Railcard and coverage, then the full super-split | 9 | 4 | 5 | **In Progress** |
-| **M10** | Convenience Cost explainer | Phase 10: "Why this price?" decoder at `/why-this-price`: spike, explain data, decoder engine, view, all-pairs coverage, savings ladder, refresh docs, launch | 8 | 7 | 1 | **In Progress** |
-| **Total** | | **Phases 1–10** | **48** | **11** | **37** | **37 / 48 Landed** |
+| **M10** | Convenience Cost explainer | Phase 10: "Why this price?" decoder at `/why-this-price`: spike, explain data, decoder engine, view, all-pairs coverage, savings ladder, refresh docs, launch | 8 | 6 | 2 | **In Progress** |
+| **Total** | | **Phases 1–10** | **48** | **10** | **38** | **38 / 48 Landed** |
 
 ---
 
@@ -100,7 +100,7 @@ Every agent or contributor picking up a ticket MUST follow this deterministic 6-
 | `TICK-P09-11` | Mined-only stations and journeys with a change in the calculator | `P3` | Done | Phase 9 | M9 | Stream A (Core/Engine) | `feat/m9-phase9-mined-stations-in-calculator` | `TICK-P09-09` | `TICK-P09-06` | [TICK-P09-11-mined-stations-in-calculator.md](./TICK-P09-11-mined-stations-in-calculator.md) |
 | `TICK-P09-12` | Contactless, Day Travelcards and daily caps in the super-split | `P3` | Done | Phase 9 | M9 | Stream A (Core/Engine) | `feat/m9-phase9-super-split-contactless` | `TICK-P09-06` | None | [TICK-P09-12-super-split-contactless-and-caps.md](./TICK-P09-12-super-split-contactless-and-caps.md) |
 | `TICK-P10-01` | Spike: ADR, fixtures and data sizing for the Convenience Cost explainer | `P2` | Done | Phase 10 | M10 | Stream F (QA/Testing) | `test/m10-phase10-explainer-spike` | None | `TICK-P10-02` | [TICK-P10-01-spike-adr-fixtures-and-sizing.md](./TICK-P10-01-spike-adr-fixtures-and-sizing.md) |
-| `TICK-P10-02` | Build the explainer data: feed fares, routes and restrictions per station pair | `P2` | Open | Phase 10 | M10 | Stream B (Build/Data) | `feat/m10-phase10-explain-data` | `TICK-P10-01` | `TICK-P10-03`, `TICK-P10-05` | [TICK-P10-02-explain-data-build.md](./TICK-P10-02-explain-data-build.md) |
+| `TICK-P10-02` | Build the explainer data: feed fares, routes and restrictions per station pair | `P2` | Done | Phase 10 | M10 | Stream B (Build/Data) | `feat/m10-phase10-explain-data` | `TICK-P10-01` | `TICK-P10-03`, `TICK-P10-05` | [TICK-P10-02-explain-data-build.md](./TICK-P10-02-explain-data-build.md) |
 | `TICK-P10-03` | Decoder engine: match a seen price to a fare, with restriction bars and railcards | `P2` | Open | Phase 10 | M10 | Stream A (Core/Engine) | `feat/m10-phase10-decoder-engine` | `TICK-P10-02` | `TICK-P10-04`, `TICK-P10-06` | [TICK-P10-03-explain-decoder-engine.md](./TICK-P10-03-explain-decoder-engine.md) |
 | `TICK-P10-04` | The /why-this-price view: input, receipt, scope banner and traffic path | `P2` | Open | Phase 10 | M10 | Stream D (UI/Routing) | `feat/m10-phase10-decoder-view` | `TICK-P10-03` | `TICK-P10-05`, `TICK-P10-06`, `TICK-P10-08` | [TICK-P10-04-explain-view-and-path.md](./TICK-P10-04-explain-view-and-path.md) |
 | `TICK-P10-05` | All-pairs coverage across the core stations | `P2` | Open | Phase 10 | M10 | Stream B (Build/Data) | `feat/m10-phase10-all-pairs-coverage` | `TICK-P10-02`, `TICK-P10-04` | `TICK-P10-07`, `TICK-P10-08` | [TICK-P10-05-explain-all-pairs-coverage.md](./TICK-P10-05-explain-all-pairs-coverage.md) |
