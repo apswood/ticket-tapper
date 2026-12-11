@@ -177,3 +177,89 @@ export function initSegmentedKeyboard(container) {
   if (!container) return;
   bindSegmentedKeys(container, (btn) => btn.click());
 }
+
+// ---------- Horizontal scrollers (docs/design-rules.md §6) ----------
+// Long pill rows and tab rows stay on one line and scroll sideways. This marks the cut edge
+// (data-fade="start|end|both", faded in CSS) and keeps the chosen option in view.
+const SCROLLER_SELECTOR = '.segmented:not(.full-row), .anomaly-tabs, .planner-tabs, .nf-presets';
+const FADE_PAD = 36;
+
+export function scrollFadeState(scrollLeft, scrollWidth, clientWidth) {
+  const max = scrollWidth - clientWidth;
+  if (max <= 1) return null;
+  if (scrollLeft <= 1) return 'end';
+  if (scrollLeft >= max - 1) return 'start';
+  return 'both';
+}
+
+export function revealInScroller(scroller, child, smooth = true) {
+  if (!scroller || !child) return;
+  const box = scroller.getBoundingClientRect();
+  const item = child.getBoundingClientRect();
+  let delta = 0;
+  if (item.left < box.left + FADE_PAD) delta = item.left - box.left - FADE_PAD;
+  else if (item.right > box.right - FADE_PAD) delta = item.right - box.right + FADE_PAD;
+  if (Math.abs(delta) < 1) return;
+  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  scroller.scrollBy({ left: delta, behavior: smooth && !reduce ? 'smooth' : 'auto' });
+}
+
+export function initScrollFades(root = document) {
+  const seen = new WeakSet();
+  const update = (el) => {
+    const state = scrollFadeState(el.scrollLeft, el.scrollWidth, el.clientWidth);
+    if (state) el.dataset.fade = state;
+    else delete el.dataset.fade;
+  };
+  const ro = typeof ResizeObserver === 'function'
+    ? new ResizeObserver((entries) => entries.forEach((e) => update(e.target)))
+    : null;
+  const mo = typeof MutationObserver === 'function'
+    ? new MutationObserver((records) => records.forEach((r) => update(r.target)))
+    : null;
+  const attach = (el) => {
+    if (seen.has(el)) return;
+    seen.add(el);
+    el.addEventListener('scroll', () => update(el), { passive: true });
+    ro?.observe(el);
+    mo?.observe(el, { childList: true });
+    update(el);
+    const chosen = el.querySelector('[aria-pressed="true"], [aria-selected="true"]');
+    if (chosen) requestAnimationFrame(() => revealInScroller(el, chosen, false));
+  };
+  root.querySelectorAll(SCROLLER_SELECTOR).forEach(attach);
+  root.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('button');
+    const el = btn?.closest(SCROLLER_SELECTOR);
+    if (!el) return;
+    attach(el);
+    requestAnimationFrame(() => revealInScroller(el, btn));
+  });
+}
+
+// ---------- Responsive tables ----------
+// Copies each column's heading onto its cells (data-label) so CSS can lay rows out as cards on
+// small screens (docs/design-rules.md §6, Tables). Re-labels whenever a tbody is re-rendered.
+export function labelTableCells(table) {
+  const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent.replace(/\s+/g, ' ').trim());
+  table.querySelectorAll('tbody tr').forEach((tr) => {
+    [...tr.children].forEach((td, i) => {
+      if (td.hasAttribute('colspan')) return;
+      if (heads[i]) td.dataset.label = heads[i];
+    });
+  });
+}
+
+export function initResponsiveTables(root = document, selector = '.anomalies-table') {
+  const tables = [...root.querySelectorAll(selector)];
+  const mo = typeof MutationObserver === 'function'
+    ? new MutationObserver((records) => {
+      const seen = new Set(records.map((r) => r.target.closest('table')).filter(Boolean));
+      seen.forEach(labelTableCells);
+    })
+    : null;
+  tables.forEach((t) => {
+    labelTableCells(t);
+    t.querySelectorAll('tbody').forEach((tb) => mo?.observe(tb, { childList: true }));
+  });
+}

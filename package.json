@@ -1,11 +1,11 @@
 {
   "name": "ticket-tapper",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "private": true,
   "type": "module",
   "description": "Ticket Tapper Fares: standalone UK rail fare calculator and commuter ticket comparison desk (WCML, ECML, MML, Thameslink, BML, SWML, PDL, WRL, and London Zones 1-6) for Cloudflare Workers Static Assets.",
   "scripts": {
-    "test": "node --test tests/engine.test.mjs tests/rdm-etl.test.mjs tests/worker.test.mjs tests/traffic.test.mjs tests/journey-planner.test.mjs tests/pathfinder.test.mjs tests/planner-live.test.mjs tests/nf-dashboard.test.mjs tests/miner.test.mjs tests/miner-fares.test.mjs tests/miner-timetable.test.mjs tests/miner-validity.test.mjs tests/miner-ui.test.mjs tests/stale-tab-lazy-import.test.mjs tests/split-benchmark.test.mjs tests/travel-date.test.mjs tests/railcard-splits.test.mjs tests/interchange.test.mjs tests/mixed-days.test.mjs tests/open-return.test.mjs tests/explain-fixtures.test.mjs tests/explain-data.test.mjs tests/explain.test.mjs tests/explain-ladder.test.mjs tests/explain-coverage.test.mjs",
+    "test": "node --test tests/engine.test.mjs tests/rdm-etl.test.mjs tests/worker.test.mjs tests/traffic.test.mjs tests/journey-planner.test.mjs tests/pathfinder.test.mjs tests/planner-live.test.mjs tests/nf-dashboard.test.mjs tests/miner.test.mjs tests/miner-fares.test.mjs tests/miner-timetable.test.mjs tests/miner-validity.test.mjs tests/miner-ui.test.mjs tests/stale-tab-lazy-import.test.mjs tests/split-benchmark.test.mjs tests/travel-date.test.mjs tests/railcard-splits.test.mjs tests/interchange.test.mjs tests/mixed-days.test.mjs tests/open-return.test.mjs tests/explain-fixtures.test.mjs tests/explain-data.test.mjs tests/explain.test.mjs tests/explain-ladder.test.mjs tests/explain-coverage.test.mjs tests/ui-utils.test.mjs",
     "test:ui": "node tests/ui.smoke.mjs",
     "benchmark:splits": "node scripts/benchmark-splits.mjs",
     "check": "node scripts/check-site.mjs",
