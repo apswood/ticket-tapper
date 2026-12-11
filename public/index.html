@@ -75,7 +75,7 @@
       </svg>
           <div class="brand-text">
             <div class="brand-name"><span class="brand-primary"><span>Ticket</span> <span>Tapper</span></span><span class="brand-sub-row"><span class="brand-sub">Fares</span></span></div>
-            <div class="brand-scope"><span class="brand-scope-line">WCML · ECML · MML · TL</span><span class="brand-scope-line">BML · SWML · PDL · WRL</span><span class="brand-scope-line">TfL Z1–6</span></div>
+            <div class="brand-scope"><span class="brand-scope-line">UK rail fares, splits</span><span class="brand-scope-line">and TfL caps</span></div>
           </div>
         </div>
         <button type="button" class="btn ghost sidebar-close" id="menu-close" aria-label="Close navigation menu">Close</button>
@@ -189,7 +189,7 @@
                 <path d="M8 2.2l1.78 3.6 3.97.58-2.88 2.8.68 3.96L8 11.27l-3.55 1.87.68-3.96-2.88-2.8 3.97-.58L8 2.2z"/>
               </svg>
             </button>
-            <a class="btn primary" id="btn-verify-brfares" href="https://www.brfares.com/" target="_blank" rel="noopener noreferrer">Verify on BR Fares</a>
+            <a class="btn" id="btn-verify-brfares" href="https://www.brfares.com/" target="_blank" rel="noopener noreferrer">Verify on BR Fares</a>
           </div>
         </div>
 
@@ -499,7 +499,7 @@
           <div>
             <p class="eyebrow">Live &amp; timetable departures</p>
             <h1>Next train &amp; termini</h1>
-            <p class="sub">Use <strong>Going to</strong> to compare the quickest arrival and cheapest valid walk-up ticket to one station from several London origins. Use <strong>Next fastest from</strong> to see the first train to every stop from the stations you pick.</p>
+            <p class="sub">Compare the quickest train and cheapest walk-up ticket to one station, or see the first train to every stop.</p>
           </div>
         </div>
 
@@ -544,7 +544,7 @@
           <header>
             <div>
               <h2>Departures across termini</h2>
-              <p class="meta">Destinations grouped by line and London terminus: WCML, ECML/Great Northern, MML/Thameslink, Brighton Main Line, South Western, GWML/GEML/Elizabeth line and London Overground. Expand any train to see where it has called and where it calls next.</p>
+              <p class="meta">Trains to your station from each London origin you pick. Tap a train to see its calling points.</p>
             </div>
             <span class="pill neutral" id="planner-status-badge">Ready</span>
           </header>
@@ -605,7 +605,7 @@
           <header>
             <div>
               <h2>Fastest train to every stop</h2>
-              <p class="meta">Every station the trains call at, with the train that gets you there first. Add several termini to compare them, or pick a station along the line to see both directions. The departure source, time and day are set above the tabs.</p>
+              <p class="meta">The first train to every stop from the stations you pick. Add a station along the line to see both directions.</p>
             </div>
             <div class="nf-head-actions">
               <span class="pill neutral" id="nf-status-badge">Ready</span>
@@ -615,7 +615,10 @@
               </button>
             </div>
           </header>
-          <div class="nf-presets" id="nf-presets" role="group" aria-label="Quick picks"></div>
+          <div class="nf-quick">
+            <span class="nf-quick-label" id="nf-presets-label">Quick picks</span>
+            <div class="nf-presets" id="nf-presets" role="group" aria-labelledby="nf-presets-label"></div>
+          </div>
           <div class="nf-controls">
             <div class="planner-origin-row">
               <div class="origin-chips" id="nf-origin-chips" role="group" aria-label="Boarding stations (tap to remove)"></div>
@@ -911,7 +914,7 @@
           <div>
             <p class="eyebrow">Station guide</p>
             <h1>Stations and PAYG caps</h1>
-            <p class="sub" id="stations-sub">73 stations across WCML, ECML, MML, BML, SWML, PDL, WRL and TfL Zones 1–6 with Oyster boundaries (Watford Junction, Potters Bar, Radlett, Gatwick Airport, Surbiton, Feltham) and Contactless boundaries (Bletchley, Hitchin, Harlington, Gatwick Airport, Surbiton, Virginia Water, Reading).</p>
+            <p class="sub" id="stations-sub">Pick a route to see where Oyster and contactless stop working, and the daily and weekly caps at each station.</p>
           </div>
           <div class="segmented" id="stations-route-filter" role="group" aria-label="Filter corridor">
             <button type="button" data-route="WCML" aria-pressed="true">WCML</button>

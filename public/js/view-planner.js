@@ -533,7 +533,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
   const splitCrs = normalizedSplitCrs();
 
   if (isLive) {
-    renderStatusBadge('pos', 'Live Darwin LDBWS');
+    renderStatusBadge('pos', 'Live departures');
   } else if (fallbackReason) {
     renderStatusBadge('warn', `Scheduled fallback (${fallbackReason})`);
   } else {
@@ -1189,7 +1189,7 @@ async function renderNextFastestPanel({ quiet = false } = {}) {
   nfState.lastResult = { result, isLive, liveBoards };
   if (badge) {
     badge.className = `pill ${isLive ? 'pos' : 'neutral'}`;
-    badge.textContent = isLive ? 'Live Darwin LDBWS' : 'Timetable estimate';
+    badge.textContent = isLive ? 'Live departures' : 'Timetable estimate';
   }
   if (foot) {
     foot.textContent = `${note} ${result.rows.length} destinations. Earliest arrival wins; on a tie, the later departure. Tap a row for its calling points.`;

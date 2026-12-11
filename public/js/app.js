@@ -15,7 +15,7 @@ import {
   resolveStation,
   normalizeStationId,
 } from './tfl-lookup.js?v=5';
-import { $, escapeHtml, announceStatus, syncSegmentedThumb, initDraggableSegmented } from './ui-utils.js';
+import { $, escapeHtml, announceStatus, syncSegmentedThumb, initDraggableSegmented, initScrollFades, initResponsiveTables } from './ui-utils.js';
 import {
   cleanTflName,
   populateCalculatorControls,
@@ -839,6 +839,8 @@ populateChrome();
 initPlannerView();
 initCrossLondonView();
 initThemeToggle();
+initScrollFades();
+initResponsiveTables();
 bindEvents();
 (async () => {
   await readUrlState();

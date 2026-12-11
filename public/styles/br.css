@@ -710,6 +710,13 @@
   animation: rise var(--t-calm) var(--ease-out) both;
 }
 
+/* Neutral note: scope or context, not a warning (design rules 6) */
+.notice-banner.info {
+  border-color: var(--border);
+  background: var(--paper);
+  color: var(--muted);
+}
+
 .notice-banner.positive {
   border-color: var(--notice-pos-border);
   background: var(--notice-pos-bg);

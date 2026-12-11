@@ -19,7 +19,8 @@ This document is the authoritative backlog index, priority rubric, agent executi
 | **M8** | Planner UX & Live Boards | Phase 8: Next fastest expanded view & full-screen live dashboard; dashboard themes (Classic/Modern), filter handoff & inline time picker; planner link and hint fixes; stale-tab anomalies load fix | 4 | 0 | 4 | **Done** |
 | **M9** | Super-Split | Phase 9: Benchmark, calculator rail splits, mixed-day, Railcard and coverage, then the full super-split | 9 | 4 | 5 | **In Progress** |
 | **M10** | Convenience Cost explainer | Phase 10: "Why this price?" decoder at `/why-this-price`: spike, explain data, decoder engine, view, all-pairs coverage, savings ladder, refresh docs, launch | 8 | 1 | 7 | **In Progress** |
-| **Total** | | **Phases 1–10** | **48** | **5** | **43** | **43 / 48 Landed** |
+| **M11** | UI polish | Phase 11: Declutter crowded pages and adopt `docs/design-rules.md` | 1 | 1 | 0 | **In Progress** |
+| **Total** | | **Phases 1–11** | **49** | **6** | **43** | **43 / 49 Landed** |
 
 ---
 
@@ -107,6 +108,7 @@ Every agent or contributor picking up a ticket MUST follow this deterministic 6-
 | `TICK-P10-06` | Savings ladder: cheaper alternatives and what each one costs in convenience | `P2` | Done | Phase 10 | M10 | Stream A (Core/Engine) | `feat/m10-phase10-savings-ladder` | `TICK-P10-03`, `TICK-P10-04` | `TICK-P10-08` | [TICK-P10-06-explain-savings-ladder.md](./TICK-P10-06-explain-savings-ladder.md) |
 | `TICK-P10-07` | Explainer refresh runbook and Convenience Cost write-up | `P3` | Done | Phase 10 | M10 | Stream B (Build/CI) | `docs/m10-phase10-refresh-and-docs` | `TICK-P10-05` | `TICK-P10-08` | [TICK-P10-07-explain-refresh-and-docs.md](./TICK-P10-07-explain-refresh-and-docs.md) |
 | `TICK-P10-08` | Launch the Convenience Cost explainer | `P3` | Open | Phase 10 | M10 | Stream D (UI/Routing) | `release/v2.7.0-m10` | `TICK-P10-04`, `TICK-P10-05`, `TICK-P10-06`, `TICK-P10-07` | None | [TICK-P10-08-explain-launch.md](./TICK-P10-08-explain-launch.md) |
+| `TICK-P11-01` | Declutter crowded pages and adopt design rules | `P3` | In Review | Phase 11 | M11 | Stream D (UI/Routing) | `feat/m11-ui-declutter` | None | None | [TICK-P11-01-ui-declutter-and-design-rules.md](./TICK-P11-01-ui-declutter-and-design-rules.md) |
 
 ---
 

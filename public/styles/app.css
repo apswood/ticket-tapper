@@ -303,7 +303,8 @@ main.canvas:focus {
 
 .brand-primary {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 0.28em;
   align-items: baseline;
   width: 100%;
   color: #fff;
@@ -594,6 +595,16 @@ main.canvas:focus {
   margin-bottom: 20px;
   padding-bottom: 18px;
   border-bottom: 1px solid var(--border);
+}
+
+/* A filter with many options never squeezes the title: it gets its own row under the header (design rules 5). */
+.title-row:has(> .segmented) {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.title-row:has(> .segmented) > .segmented {
+  align-self: flex-start;
 }
 
 .title-row h1 {
@@ -974,6 +985,37 @@ select.input {
   -webkit-user-select: none;
 }
 
+/* Scroll mode: a long pill row stays on one line and scrolls sideways (design rules 6). */
+.segmented:not(.full-row) {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.segmented:not(.full-row)::-webkit-scrollbar {
+  display: none;
+}
+
+.segmented:not(.full-row) button {
+  flex: none;
+}
+
+/* Edge fade where a scroller's content is cut off; data-fade is set by initScrollFades() */
+[data-fade="end"] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+
+[data-fade="start"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 36px);
+  mask-image: linear-gradient(to right, transparent, #000 36px);
+}
+
+[data-fade="both"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+}
+
 .segmented.is-draggable {
   touch-action: pan-y;
   cursor: grab;
@@ -1246,18 +1288,6 @@ select.input {
 @media (max-width: 640px) {
   .segmented:not(.full-row) {
     display: flex;
-    max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-
-  .segmented:not(.full-row)::-webkit-scrollbar {
-    display: none;
-  }
-
-  .segmented:not(.full-row) button {
-    flex: none;
   }
 }
 
@@ -1313,8 +1343,10 @@ select.input {
   gap: 4px;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
+.anomaly-tabs::-webkit-scrollbar { display: none; }
 .anomaly-tab {
   flex: none;
   min-height: 44px;
@@ -1558,3 +1590,82 @@ select.input {
     display: none !important;
   }
 }
+
+/* ==================== TICK-P11-01 round 2: polish ==================== */
+
+/* Phones: the month stamp in the top bar is noise next to the page title */
+@media (max-width: 480px) {
+  .mobile-bar .stamp { display: none; }
+}
+
+/* Fare anomaly tables become cards on tablets and phones instead of scrolling sideways.
+   Cell labels come from the table head (data-label, set by initResponsiveTables). */
+@media (max-width: 820px) {
+  .anomalies-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .anomalies-table,
+  .anomalies-table tbody,
+  .anomalies-table td {
+    display: block;
+    width: 100%;
+  }
+  .anomalies-table tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    padding: 16px 0 16px 38px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .anomalies-table tr:last-child { border-bottom: 0; }
+  .anomalies-table tbody tr:hover td { background: transparent; }
+  .anomalies-table td {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .anomalies-table td:first-child:not([colspan]) {
+    position: absolute;
+    left: 0;
+    top: 16px;
+    width: auto;
+  }
+  .anomalies-table td:nth-child(2),
+  .anomalies-table td[colspan] {
+    grid-column: 1 / -1;
+  }
+  .anomalies-table td[colspan] { margin-left: -38px; width: calc(100% + 38px); }
+  .anomalies-table td:nth-child(n + 3)[data-label]:not(:last-child)::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--faint);
+    font-family: var(--font-head);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .anomalies-table td:nth-child(5) { grid-column: 1 / -1; }
+  .anomalies-table td:nth-child(5) .strategy-route { display: inline; margin-left: 6px; }
+  .anomalies-table td:last-child:not([colspan]) { grid-column: 1 / -1; }
+  #view-anomalies .table-wrap { padding-right: 0; background: none; }
+}
+
+/* Fares database rows: classes instead of inline styles (design rules 2) */
+.fare-flow { font-weight: 500; }
+.fare-op, .fare-base { color: var(--muted); }
+.fare-op, .fare-window { white-space: nowrap; }
+.fare-window { font-size: var(--fs-small); }
+.fare-eff { color: var(--text); }
+.fare-eff.is-discounted { color: var(--positive); }
+.fare-notes { min-width: 26ch; max-width: 44ch; font-size: var(--fs-small); color: var(--muted); }
+.fare-notes-main { color: var(--text); }
+.fare-notes-main.is-clamped { color: var(--warning); }
+.fare-notes-sub { margin-top: 2px; }

@@ -46,7 +46,8 @@ export function populateSecondaryControls() {
   if (faresCount) faresCount.textContent = `${FARES_META.fareCount} fares`;
   const stationsSub = $('stations-sub');
   if (stationsSub) {
-    stationsSub.textContent = `${FARES_META.stationCount} stations across WCML, ECML, MML, BML, SWML, PDL, WRL and TfL Zones 1–6 with Oyster boundaries (Watford Junction, Potters Bar, Radlett, Gatwick Airport, Surbiton, Feltham) and Contactless boundaries (Bletchley, Hitchin, Harlington, Gatwick Airport, Surbiton, Virginia Water, Reading).`;
+    // One-sentence lede (docs/design-rules.md §4): the boundary stations show in the chart and table below.
+    stationsSub.textContent = `${FARES_META.stationCount} stations. Pick a route to see where Oyster and contactless stop working, and the daily and weekly caps at each station.`;
   }
   const stationsAllBtn = $('stations-all-btn');
   if (stationsAllBtn) stationsAllBtn.textContent = `All ${FARES_META.stationCount}`;
@@ -217,19 +218,17 @@ export function renderFaresDb(state) {
         <tr>
           <td><span class="crs-tag">${escapeHtml(f.route)}</span></td>
           <td>
-            <div style="font-weight:500;">${escapeHtml(f.origin)} → ${escapeHtml(f.destination)}${tcBadge}${fmtBadge}</div>
+            <div class="fare-flow">${escapeHtml(f.origin)} → ${escapeHtml(f.destination)}${tcBadge}${fmtBadge}</div>
             <div class="strategy-route">${escapeHtml(f.ticketType)}</div>
           </td>
-          <td style="white-space:nowrap; color:var(--muted);">${escapeHtml(f.operator)}</td>
-          <td style="white-space:nowrap; font-size:13px;">${escapeHtml(f.travelWindow)}</td>
+          <td class="fare-op">${escapeHtml(f.operator)}</td>
+          <td class="fare-window">${escapeHtml(f.travelWindow)}</td>
           <td>${codeHtml}</td>
-          <td class="n num" style="color:var(--muted);">${formatGBP(f.baseAdultFare)}</td>
-          <td class="n num money" style="color:${f.discounted ? 'var(--positive)' : 'var(--text)'};">${formatGBP(
-            f.effectivePrice
-          )}</td>
-          <td style="font-size:12px; color:var(--muted);">
-            <div style="color:${f.clamped ? 'var(--warning)' : 'var(--text)'};">${escapeHtml(f.effectiveNote)}</div>
-            <div style="margin-top:2px;">${escapeHtml(f.notes)}</div>
+          <td class="n num fare-base">${formatGBP(f.baseAdultFare)}</td>
+          <td class="n num money fare-eff${f.discounted ? ' is-discounted' : ''}">${formatGBP(f.effectivePrice)}</td>
+          <td class="fare-notes">
+            <div class="fare-notes-main${f.clamped ? ' is-clamped' : ''}">${escapeHtml(f.effectiveNote)}</div>
+            <div class="fare-notes-sub">${escapeHtml(f.notes)}</div>
           </td>
         </tr>
       `;
