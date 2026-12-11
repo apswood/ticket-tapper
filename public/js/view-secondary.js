@@ -21,7 +21,7 @@ import {
   getZoneChartCounts,
   isSelectableNrStation,
 } from './tfl-lookup.js';
-import { $, tok, escapeHtml, announceStatus, initSegmentedKeyboard, withCharts } from './ui-utils.js';
+import { $, tok, escapeHtml, announceStatus, initSegmentedKeyboard, withCharts, emptyStateHtml, errorStateHtml, skeletonHtml } from './ui-utils.js';
 import { cleanTflName } from './view-calculator.js';
 
 let zonesControlsPopulated = false;
@@ -196,7 +196,7 @@ export function renderFaresDb(state) {
   $('fares-count').textContent = `${rows.length} of ${res.pricedFares.length} fares`;
 
   if (rows.length === 0) {
-    $('fares-tbody').innerHTML = `<tr><td colspan="8"><div class="empty-state"><p>No fares match your current search and filter criteria.</p><button type="button" class="btn compact empty-state-action" data-fares-reset>Reset filters</button></div></td></tr>`;
+    $('fares-tbody').innerHTML = `<tr><td colspan="8">${emptyStateHtml('No fares match this search and these filters.', { action: { label: 'Reset filters', attr: 'data-fares-reset' } })}</td></tr>`;
     return;
   }
 
@@ -359,9 +359,7 @@ export function renderZonesLookup(state) {
   }
 
   if (shown.length === 0) {
-    $('zones-tbody').innerHTML = `<tr><td colspan="5"><div class="empty-state">No London stations match "${escapeHtml(
-      query
-    )}" with your current filters.</div></td></tr>`;
+    $('zones-tbody').innerHTML = `<tr><td colspan="5">${emptyStateHtml(`No London stations match "${query}" with these filters. Check the spelling or clear a filter.`)}</td></tr>`;
     return;
   }
 
@@ -387,7 +385,7 @@ export function renderZonesLookup(state) {
 }
 
 export function buildLazyLoadErrorHtml(label) {
-  return `<div class="empty-state">${escapeHtml(label)} A newer version of Ticket Tapper may be available. <button type="button" class="btn compact" data-reload-app>Reload</button></div>`;
+  return errorStateHtml(`${label} Check your connection, then retry.`);
 }
 
 export async function loadAndRenderZonesView(
@@ -397,7 +395,7 @@ export async function loadAndRenderZonesView(
   if (!isTflZonesLoaded()) {
     $('zones-count').textContent = 'Loading stations…';
     $('zones-tbody').innerHTML =
-      '<tr><td colspan="5"><div class="empty-state">Loading TfL station zone directory…</div></td></tr>';
+      `<tr><td colspan="5">${skeletonHtml(4, 'Loading London stations')}</td></tr>`;
     try {
       await loadZones();
     } catch (err) {
@@ -405,7 +403,7 @@ export async function loadAndRenderZonesView(
       if (state.view === 'zones') {
         $('zones-count').textContent = 'Unavailable';
         $('zones-tbody').innerHTML =
-          `<tr><td colspan="5">${buildLazyLoadErrorHtml('Could not load TfL station directory.')}</td></tr>`;
+          `<tr><td colspan="5">${buildLazyLoadErrorHtml('Couldn’t load the London station list.')}</td></tr>`;
       }
       return;
     }
@@ -437,11 +435,11 @@ async function renderTopAnomalies(
       logger.error('Failed to load fare anomalies:', err);
       const errRow = (cols, msg) =>
         `<tr><td colspan="${cols}">${buildLazyLoadErrorHtml(msg)}</td></tr>`;
-      if (tbody) tbody.innerHTML = errRow(6, 'Could not load fare anomalies.');
+      if (tbody) tbody.innerHTML = errRow(6, 'Couldn’t load the fare anomalies.');
       const zonalBody = $('zonal-payg-tbody');
-      if (zonalBody) zonalBody.innerHTML = errRow(6, 'Could not load Zones 1-2 comparisons.');
+      if (zonalBody) zonalBody.innerHTML = errRow(6, 'Couldn’t load the Zones 1-2 comparisons.');
       const gapsBody = $('route-gaps-tbody');
-      if (gapsBody) gapsBody.innerHTML = errRow(6, 'Could not load route comparisons.');
+      if (gapsBody) gapsBody.innerHTML = errRow(6, 'Couldn’t load the route comparisons.');
       return;
     }
   }
@@ -473,7 +471,7 @@ async function renderMinedAnomalies(
     } catch (err) {
       logger.error('Failed to load mined fare anomalies:', err);
       document.querySelectorAll('#view-anomalies .mined-message .empty-state').forEach((el) => {
-        el.outerHTML = buildLazyLoadErrorHtml('Could not load this list.');
+        el.outerHTML = buildLazyLoadErrorHtml('Couldn’t load this list.');
       });
       return;
     }
@@ -778,10 +776,7 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
   });
 
   $('view-anomalies').addEventListener('click', (e) => {
-    if (e.target.closest('button[data-reload-app]')) {
-      window.location.reload();
-      return;
-    }
+    if (e.target.closest('button[data-reload-app]')) return; // handled in app.js
     const more = e.target.closest('.zones-more-row button[aria-controls]');
     if (more) {
       toggleMinedRows(more);
@@ -794,10 +789,7 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
   });
 
   $('zones-tbody').addEventListener('click', (e) => {
-    if (e.target.closest('button[data-reload-app]')) {
-      window.location.reload();
-      return;
-    }
+    if (e.target.closest('button[data-reload-app]')) return; // handled in app.js
     const btn = e.target.closest('button[data-use-calc]');
     if (!btn) return;
     const target = btn.dataset.useTarget === 'to' ? 'to' : 'from';

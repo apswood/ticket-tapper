@@ -72,3 +72,20 @@ test('wordFlapSequence steps number drums forward and ends on the target', () =>
   assert.ok(w.length <= 3 && !w.slice(0, -1).includes('On time'));
   assert.deepEqual(wordFlapSequence('6 min', '5 min'), ['5 min']);
 });
+
+// TICK-P11-07 (D6): empty and error states
+import { emptyStateHtml, errorStateHtml } from '../public/js/ui-utils.js';
+
+test('emptyStateHtml escapes text and adds an optional action', () => {
+  const html = emptyStateHtml('No <b>fares</b>.', { action: { label: 'Reset filters', attr: 'data-fares-reset' } });
+  assert.match(html, /class="empty-state is-empty" role="status"/);
+  assert.ok(html.includes('No &lt;b&gt;fares&lt;/b&gt;.'));
+  assert.ok(html.includes('data-fares-reset>Reset filters</button>'));
+  assert.ok(!emptyStateHtml('x').includes('<button'));
+});
+
+test('errorStateHtml is an alert with a Retry button', () => {
+  const html = errorStateHtml('Couldn’t load.');
+  assert.match(html, /is-error" role="alert"/);
+  assert.ok(html.includes('data-reload-app>Retry</button>'));
+});

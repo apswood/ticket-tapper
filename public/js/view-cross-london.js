@@ -6,6 +6,7 @@
  * Zero external dependencies, native browser ESM, strict CSP-compliant.
  */
 import { findCrossLondonRoutes } from './pathfinder.js';
+import { emptyStateHtml } from './ui-utils.js';
 import { LONDON_NODES } from './london-graph.js';
 import { OSI_RULES, OSI_META, expandOsiRule } from './osi-data.js';
 
@@ -185,7 +186,7 @@ function syncCrossControls() {
 
 function renderRouteCardHtml(title, badgeCls, route) {
   if (!route) {
-    return '<div class="empty-state">No route available.</div>';
+    return emptyStateHtml('No route found between these stations.');
   }
   const z1Badge = route.avoidsZone1
     ? '<span class="pill pos">Avoids Zone 1</span>'
@@ -286,8 +287,8 @@ function renderCrossRoutes() {
     byId('pathfinder-cards-grid')?.classList.remove('is-single');
     tradeoffEl.className = 'notice-banner pathfinder-tradeoff';
     tradeoffEl.innerHTML = '<strong>Same station selected:</strong> <p>Pick two different London stations to compare fastest vs Zone 1-avoiding routes.</p>';
-    fastestEl.innerHTML = '<div class="empty-state">Select a different destination station.</div>';
-    cheapestEl.innerHTML = '<div class="empty-state">Select a different destination station.</div>';
+    fastestEl.innerHTML = emptyStateHtml('Pick a different To station.');
+    cheapestEl.innerHTML = emptyStateHtml('Pick a different To station.');
     return;
   }
 
@@ -364,7 +365,7 @@ function renderOsiDirectory() {
   }
 
   if (rows.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">No OSI rules match your filter.</div></td></tr>';
+    tbody.innerHTML = `<tr><td colspan="4">${emptyStateHtml('No interchange rules match this search.')}</td></tr>`;
     return;
   }
 

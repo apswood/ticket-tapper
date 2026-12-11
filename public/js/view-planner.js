@@ -23,7 +23,7 @@ import { STATIONS } from './data.js';
 import { stationNameFor, allPatternStations } from './line-patterns.js';
 import { routeDiagram, renderRouteRow } from './planner-route.js';
 import { createNfDashboard, filterRows } from './nf-dashboard.js';
-import { skeletonHtml } from './ui-utils.js';
+import { skeletonHtml, emptyStateHtml } from './ui-utils.js';
 
 const MAX_ORIGINS = 6;
 const GROUP_ORDER = PLANNER_LINE_GROUPS;
@@ -616,9 +616,9 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
   if (tbody) {
     if (!ranked.candidates || ranked.candidates.length === 0) {
       const note = !isLive && splitCrs
-        ? `No services call at ${escapeHtml(splitCrs)} in representative offline timetable mode. Switch to Live now or clear the split CRS filter.`
-        : 'No departures match the current destination, origin selection, or split-stop filter.';
-      tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">${note}</div></td></tr>`;
+        ? `No trains call at ${splitCrs} in the timetable estimate. Switch to Live now or clear the change-at station.`
+        : 'No departures match this destination, these stations or the change-at station.';
+      tbody.innerHTML = `<tr><td colspan="7">${emptyStateHtml(note)}</td></tr>`;
     } else {
       tbody.innerHTML = groupSameTrain(ranked.candidates)
         .map((group) => {
@@ -1107,7 +1107,7 @@ function renderNextFastestBoardHtml(result, { isLive }) {
   const q = nfState.filter.trim().toLowerCase();
   const rows = filterRows(result.rows, q);
   if (!rows.length) {
-    boardEl.innerHTML = `<div class="empty-state">${result.rows.length ? 'No destinations match that search.' : 'No departures found from these stations in the next two hours.'}</div>`;
+    boardEl.innerHTML = emptyStateHtml(result.rows.length ? 'No destinations match that search.' : 'No departures from these stations in the next two hours.');
     return;
   }
   const multi = nfState.origins.length > 1;
@@ -1158,7 +1158,7 @@ async function renderNextFastestPanel({ quiet = false } = {}) {
   const foot = byId('nf-foot');
   const origins = nfState.origins;
   if (!origins.length) {
-    byId('nf-board').innerHTML = '<div class="empty-state">Add at least one station to build the board.</div>';
+    byId('nf-board').innerHTML = emptyStateHtml('Add at least one station to build the board.');
     return;
   }
 

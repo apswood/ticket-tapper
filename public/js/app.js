@@ -15,7 +15,7 @@ import {
   resolveStation,
   normalizeStationId,
 } from './tfl-lookup.js';
-import { $, escapeHtml, announceStatus, syncSegmentedThumb, initDraggableSegmented, initScrollFades, initResponsiveTables } from './ui-utils.js';
+import { $, escapeHtml, announceStatus, syncSegmentedThumb, initDraggableSegmented, initScrollFades, initResponsiveTables, errorStateHtml } from './ui-utils.js';
 import {
   cleanTflName,
   populateCalculatorControls,
@@ -392,7 +392,16 @@ function lazyViewHandler(name, render) {
     } catch (err) {
       console.error(`Could not load the ${name} view`, err);
       const panel = document.querySelector(`[data-view-panel="${name}"]`);
-      if (panel && state.view === name) panel.hidden = false;
+      if (panel && state.view === name) {
+        // D6: say so, with a Retry, rather than leave a page of controls that do nothing
+        if (!panel.querySelector(':scope > .view-load-error')) {
+          const box = document.createElement('div');
+          box.className = 'view-load-error';
+          box.innerHTML = errorStateHtml('Couldn’t load this page. Check your connection, then retry.');
+          panel.prepend(box);
+        }
+        panel.hidden = false;
+      }
       return undefined;
     }
     if (state.view !== name) return undefined;
@@ -405,6 +414,11 @@ function lazyViewHandler(name, render) {
 }
 registerViewHandler('planner', lazyViewHandler('planner', (m) => m.renderPlannerView()));
 registerViewHandler('cross-london', lazyViewHandler('cross-london', (m) => m.renderCrossLondonView()));
+
+// D6: every Retry button reloads the app, which also picks up a newer deploy
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('button[data-reload-app]')) window.location.reload();
+});
 
 function toggleMobileNav(open) {
   const sb = $('app-sidebar');

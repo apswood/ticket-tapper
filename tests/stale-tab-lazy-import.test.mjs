@@ -34,11 +34,11 @@ function createMockDom(ids, selectorMap = {}) {
 
 test('buildLazyLoadErrorHtml escapes labels and includes reload button', () => {
   const html = buildLazyLoadErrorHtml('Failed <script>alert(1)</script> load.');
-  assert.match(html, /^<div class="empty-state">/);
+  assert.match(html, /^<div class="empty-state is-error" role="alert">/);
   assert.ok(!html.includes('<script>'));
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
-  assert.ok(html.includes('A newer version of Ticket Tapper may be available.'));
-  assert.ok(html.includes('<button type="button" class="btn compact" data-reload-app>Reload</button>'));
+  assert.ok(html.includes('Check your connection, then retry.'));
+  assert.ok(html.includes('<button type="button" class="btn compact empty-state-action" data-reload-app>Retry</button>'));
 });
 
 test('renderAnomalies logs underlying errors and renders Reload buttons when lazy imports fail', async () => {
@@ -81,11 +81,11 @@ test('renderAnomalies logs underlying errors and renders Reload buttons when laz
     for (const id of ['anomalies-tbody', 'zonal-payg-tbody', 'route-gaps-tbody']) {
       const html = dom.elements.get(id).innerHTML;
       assert.ok(html.includes('data-reload-app'), `${id} should render a Reload button`);
-      assert.ok(html.includes('A newer version of Ticket Tapper may be available.'));
+      assert.ok(html.includes('Check your connection, then retry.'));
     }
     for (const msgEl of [minedMsgA, minedMsgB]) {
       assert.ok(msgEl.outerHTML.includes('data-reload-app'), 'mined message should render a Reload button');
-      assert.ok(msgEl.outerHTML.includes('Could not load this list.'));
+      assert.ok(msgEl.outerHTML.includes('Couldn’t load this list.'));
     }
   } finally {
     dom.restore();
@@ -118,7 +118,7 @@ test('loadAndRenderZonesView logs underlying error and renders Reload button on 
     assert.equal(logged[0][1], err);
     assert.equal(dom.elements.get('zones-count').textContent, 'Unavailable');
     const html = dom.elements.get('zones-tbody').innerHTML;
-    assert.ok(html.includes('Could not load TfL station directory.'));
+    assert.ok(html.includes('Couldn’t load the London station list.'));
     assert.ok(html.includes('data-reload-app'));
   } finally {
     dom.restore();
