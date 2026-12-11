@@ -617,9 +617,14 @@
   }
 
   .planner-refresh-wrap .btn,
-  .planner-add-origin-select,
-  .pathfinder-swap-wrap .btn {
+  .planner-add-origin-select {
     width: 100%;
+  }
+
+  /* Swap sits between From and To as a small control, not a full-width bar */
+  .pathfinder-swap-wrap {
+    justify-content: center;
+    margin-block: -4px;
   }
 
   .pathfinder-presets .btn {

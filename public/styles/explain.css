@@ -12,7 +12,7 @@
 .explain-main > * { min-width: 0; }
 .explain-main { overflow-wrap: anywhere; }
 .explain-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 14px; padding: 4px 0 2px; }
-.explain-actions { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.explain-actions { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .form-error { color: var(--pill-negative-ink); margin-top: 10px; font-weight: 600; }
 .explain-answer h3 { font-size: var(--fs-body); margin: 14px 0 6px; }
 .explain-answer h2:focus { outline: none; }

@@ -72,7 +72,7 @@ The full-screen departure board (`.nfd`) is the one exception: it has its own `-
 Reuse these. A new component needs a reason in the PR description.
 
 ### Buttons (`.btn`)
-- One `.btn.primary` per panel, for the main action. Everything else is the default outline `.btn`; use `.btn.compact` in dense rows.
+- One `.btn.primary` per panel, for the main action. Links that leave the site ("Verify on BR Fares") are outline buttons, never primary. Everything else is the default outline `.btn`; use `.btn.compact` in dense rows.
 - Labels are verbs, two words at most ("Refresh", "Swap", "Live dashboard").
 - Toggle buttons use `aria-pressed` and say their state ("Sound off" / "Sound on").
 
@@ -96,11 +96,13 @@ Every row that can overflow (`.segmented`, `.anomaly-tabs`, `.planner-tabs`, `.c
 ### Pills, tags and notices
 - `.pill` for status ("Live", "Timetable estimate"). One status pill per panel header.
 - `.crs-tag` for station codes, always next to the full name the first time.
-- `.notice-banner` for one message that changes the decision. Not for help text.
+- `.notice-banner` (amber) for one message that changes the decision; `.notice-banner.positive` for a saving; `.notice-banner.info` (neutral) for scope or context. Not for help text.
 
 ### Tables
 - Left-align text, right-align money and durations, `--fs-table`.
 - On phones, hide secondary columns (operator, platform) rather than shrinking text; the first column stays sticky.
+- Ranked lists with an action per row (fare anomalies) become **cards** at 820 px and below: `initResponsiveTables()` in `ui-utils.js` copies each heading onto its cells as `data-label`, and CSS lays the row out as a labelled card. Add new tables of this kind to its selector rather than letting them scroll sideways.
+- Style cells with classes, never inline `style=""` attributes.
 - Durations like "18 min" never break across lines (`white-space: nowrap`).
 
 ---

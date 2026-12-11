@@ -41,6 +41,14 @@ Objective: fix these, and write down the rules that stop it happening again, so 
 - Full-screen board fits phones: overlay grid capped with `minmax(0, 1fr)`, smaller clock and title, era pills scroll, toolbar buttons share one row, long next-to-go destination truncates (`public/styles/planner.css`).
 - Fastest-train panel: quick picks become one labelled scrolling row; intro cut to one sentence; arrival times never wrap; mobile columns widened (`public/index.html`, `planner.css`).
 - Copy: one-sentence ledes for Next train & termini and Station guide (`index.html`, `public/js/view-secondary.js`); "Live Darwin LDBWS" badge renamed "Live departures" (`public/js/view-planner.js`).
+- Round 2 (Andrew asked for more polish before merging, 11 Dec 2026):
+  - Fare anomaly tables become labelled cards at 820 px and below instead of scrolling sideways (`initResponsiveTables()` / `labelTableCells()` in `ui-utils.js`, CSS in `app.css`).
+  - Sidebar brand: the outdated route list (missing GWML, GEML, SEML, HS1) replaced with "UK rail fares, splits and TfL caps".
+  - "Verify on BR Fares" is an outline button, so "Search fares" is the one primary action.
+  - Why this price?: Explain and Clear sit on one row; the scope note uses a new neutral `.notice-banner.info` instead of the amber warning style.
+  - Cross-London: Swap is a small centred button on phones, not a full-width bar.
+  - Fares database rows use classes instead of inline styles; the notes column has a sensible width.
+  - Going-to panel intro cut to one sentence; month stamp hidden in the phone top bar.
 - Unit test for the fade state (`tests/ui-utils.test.mjs`); `sw.js` cache `v38`; `package.json` 2.8.0.
 
 ### Out-of-Scope (Explicit Non-Goals)
@@ -63,7 +71,8 @@ Objective: fix these, and write down the rules that stop it happening again, so 
 - [x] At 412 px the full-screen board has no cut-off controls, destinations or times.
 - [x] Quick picks take one line at every width.
 - [x] Every long pill or tab row shows a fade where it is cut and keeps the selected option visible.
-- [x] No page scrolls sideways at 412 or 1440 px.
+- [x] No page scrolls sideways at 412, 768 or 1440 px, light or dark.
+- [x] Fare anomaly rows read as cards on tablets and phones.
 - [x] Before and after screenshots at 412 and 1440 px attached to the PR.
 - [x] `npm test`, `npm run check` and `npm run test:ui` exit `0`.
 

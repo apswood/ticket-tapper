@@ -236,3 +236,30 @@ export function initScrollFades(root = document) {
     requestAnimationFrame(() => revealInScroller(el, btn));
   });
 }
+
+// ---------- Responsive tables ----------
+// Copies each column's heading onto its cells (data-label) so CSS can lay rows out as cards on
+// small screens (docs/design-rules.md §6, Tables). Re-labels whenever a tbody is re-rendered.
+export function labelTableCells(table) {
+  const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent.replace(/\s+/g, ' ').trim());
+  table.querySelectorAll('tbody tr').forEach((tr) => {
+    [...tr.children].forEach((td, i) => {
+      if (td.hasAttribute('colspan')) return;
+      if (heads[i]) td.dataset.label = heads[i];
+    });
+  });
+}
+
+export function initResponsiveTables(root = document, selector = '.anomalies-table') {
+  const tables = [...root.querySelectorAll(selector)];
+  const mo = typeof MutationObserver === 'function'
+    ? new MutationObserver((records) => {
+      const seen = new Set(records.map((r) => r.target.closest('table')).filter(Boolean));
+      seen.forEach(labelTableCells);
+    })
+    : null;
+  tables.forEach((t) => {
+    labelTableCells(t);
+    t.querySelectorAll('tbody').forEach((tb) => mo?.observe(tb, { childList: true }));
+  });
+}
