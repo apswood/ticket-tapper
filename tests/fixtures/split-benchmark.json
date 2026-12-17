@@ -1,10 +1,10 @@
 {
   "meta": {
-    "description": "Fixed benchmark of 45 UK rail split-ticket journeys across all 13 corridors for M9 Super-Split evaluation (TICK-P09-01).",
+    "description": "Fixed benchmark of 48 UK rail split-ticket journeys across all 14 corridors for M9 Super-Split evaluation (TICK-P09-01 + M12 WNR).",
     "baselineDate": "2026-12-09",
     "timetableDateWeekday": "2027-01-12",
     "timetableDateWeekend": "2027-01-16",
-    "corridorsRequired": 13,
+    "corridorsRequired": 14,
     "minPerCorridor": 3
   },
   "rows": [
@@ -1042,6 +1042,75 @@
         "price": 17.6
       },
       "notes": "Elizabeth line off-peak single split at Taplow"
+    },
+    {
+      "id": "wnr-wnr-wat-op-r",
+      "corridor": "WNR",
+      "from": "Windsor & Eton Riverside",
+      "fromCrs": "WNR",
+      "to": "London Waterloo",
+      "toCrs": "WAT",
+      "date": "2027-01-12",
+      "trains": { "out": "11:00", "ret": "15:00" },
+      "travelWindow": "Weekday Off-Peak",
+      "journeyType": "Return (Same Day)",
+      "railcard": "None",
+      "throughPrice": 17.8,
+      "reference": {
+        "source": "Official fares / M12 probe",
+        "checkedDate": "2026-12-17",
+        "usesAdvance": false,
+        "splitStations": [],
+        "tickets": ["Off-Peak Day Return (DDR)"],
+        "price": 17.8
+      },
+      "notes": "WNR Windsor & Eton Riverside to Waterloo off-peak return"
+    },
+    {
+      "id": "wnr-dat-wat-pk-r",
+      "corridor": "WNR",
+      "from": "Datchet",
+      "fromCrs": "DAT",
+      "to": "London Waterloo",
+      "toCrs": "WAT",
+      "date": "2027-01-12",
+      "trains": { "out": "08:00", "ret": "18:00" },
+      "travelWindow": "Weekday Peak",
+      "journeyType": "Return (Same Day)",
+      "railcard": "None",
+      "throughPrice": 25.4,
+      "reference": {
+        "source": "Official fares / M12 probe",
+        "checkedDate": "2026-12-17",
+        "usesAdvance": false,
+        "splitStations": [],
+        "tickets": ["Anytime Day Return (SDR)"],
+        "price": 25.4
+      },
+      "notes": "WNR Datchet to Waterloo peak return"
+    },
+    {
+      "id": "wnr-wnr-fel-op-s",
+      "corridor": "WNR",
+      "from": "Windsor & Eton Riverside",
+      "fromCrs": "WNR",
+      "to": "Feltham",
+      "toCrs": "FEL",
+      "date": "2027-01-12",
+      "trains": { "out": "11:00", "ret": null },
+      "travelWindow": "Weekday Off-Peak",
+      "journeyType": "Single (One-Way)",
+      "railcard": "None",
+      "throughPrice": 4.7,
+      "reference": {
+        "source": "Official fares / M12 probe",
+        "checkedDate": "2026-12-17",
+        "usesAdvance": false,
+        "splitStations": [],
+        "tickets": ["Off-Peak Day Single (CDS)"],
+        "price": 4.7
+      },
+      "notes": "WNR Windsor & Eton Riverside to Feltham off-peak single"
     }
   ]
 }

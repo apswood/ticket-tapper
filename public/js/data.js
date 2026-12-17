@@ -119,7 +119,7 @@ export const STATIONS = [
   // serve PDL (Guildford via Woking); Waterloo also serves WRL (Reading via Staines). Oyster/contactless: Surbiton & Feltham
   // (Zone 6); contactless only at Staines, Egham, Virginia Water (Feb 2025 extension) and Reading (Elizabeth line/GWR area);
   // caps from the National Rail PAYG caps table (valid from 8 Mar 2026). crossFallback lets Waterloo pair with other lines as Zone 1.
-  { name: 'London Waterloo', route: 'SWML', alsoRoutes: ['PDL', 'WRL'], order: 1, crossFallback: 'TfL Zone 1', oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: true, crs: 'WAT', paygDailyPeakCap: 8.9, paygDailyOffPeakCap: 8.9, paygYouthOffPeakDailyCap: 5.9, paygWeeklyCap: 44.7 },
+  { name: 'London Waterloo', route: 'SWML', alsoRoutes: ['PDL', 'WRL', 'WNR'], order: 1, crossFallback: 'TfL Zone 1', oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: true, crs: 'WAT', paygDailyPeakCap: 8.9, paygDailyOffPeakCap: 8.9, paygYouthOffPeakDailyCap: 5.9, paygWeeklyCap: 44.7 },
   { name: 'Surbiton', route: 'SWML', alsoRoutes: ['PDL'], order: 2, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: true, crs: 'SUR', paygDailyPeakCap: 16.3, paygDailyOffPeakCap: 16.3, paygYouthOffPeakDailyCap: 10.85, paygWeeklyCap: 81.6 },
   { name: 'Walton-on-Thames', route: 'SWML', alsoRoutes: ['PDL'], order: 3, oysterValid: false, contactlessValid: false, networkRcArea: true, fastTocStops: false, crs: 'WAL', paygDailyPeakCap: null, paygDailyOffPeakCap: null, paygWeeklyCap: null },
   { name: 'Weybridge', route: 'SWML', alsoRoutes: ['PDL'], order: 4, oysterValid: false, contactlessValid: false, networkRcArea: true, fastTocStops: false, crs: 'WYB', paygDailyPeakCap: null, paygDailyOffPeakCap: null, paygWeeklyCap: null },
@@ -132,14 +132,20 @@ export const STATIONS = [
   // PDL: Portsmouth Direct line as far as Guildford (orders 1–5 shared with SWML above)
   { name: 'Guildford', route: 'PDL', order: 6, oysterValid: false, contactlessValid: false, networkRcArea: true, fastTocStops: true, crs: 'GLD', paygDailyPeakCap: null, paygDailyOffPeakCap: null, paygWeeklyCap: null },
   // WRL: Waterloo – Reading line via Staines (Order 1 = London Waterloo above)
-  { name: 'Feltham', route: 'WRL', order: 2, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'FEL', paygDailyPeakCap: 16.3, paygDailyOffPeakCap: 16.3, paygYouthOffPeakDailyCap: 10.85, paygWeeklyCap: 81.6 },
-  { name: 'Staines', route: 'WRL', order: 3, oysterValid: false, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'SNS', paygDailyPeakCap: 32.3, paygDailyOffPeakCap: 22.4, paygWeeklyCap: 110.0 },
+  { name: 'Feltham', route: 'WRL', alsoRoutes: ['WNR'], order: 2, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'FEL', paygDailyPeakCap: 16.3, paygDailyOffPeakCap: 16.3, paygYouthOffPeakDailyCap: 10.85, paygWeeklyCap: 81.6 },
+  { name: 'Staines', route: 'WRL', alsoRoutes: ['WNR'], order: 3, oysterValid: false, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'SNS', paygDailyPeakCap: 32.3, paygDailyOffPeakCap: 22.4, paygWeeklyCap: 110.0 },
   { name: 'Egham', route: 'WRL', order: 4, oysterValid: false, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'EGH', paygDailyPeakCap: 35.4, paygDailyOffPeakCap: 24.4, paygWeeklyCap: 117.7 },
   { name: 'Virginia Water', route: 'WRL', order: 5, oysterValid: false, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'VIR', paygDailyPeakCap: 36.3, paygDailyOffPeakCap: 25.0, paygWeeklyCap: 124.4 },
   { name: 'Ascot', route: 'WRL', order: 6, oysterValid: false, contactlessValid: false, networkRcArea: true, fastTocStops: false, crs: 'ACT', paygDailyPeakCap: null, paygDailyOffPeakCap: null, paygWeeklyCap: null },
   { name: 'Bracknell', route: 'WRL', order: 7, oysterValid: false, contactlessValid: false, networkRcArea: true, fastTocStops: false, crs: 'BCE', paygDailyPeakCap: null, paygDailyOffPeakCap: null, paygWeeklyCap: null },
   { name: 'Wokingham', route: 'WRL', order: 8, oysterValid: false, contactlessValid: false, networkRcArea: true, fastTocStops: false, crs: 'WKM', paygDailyPeakCap: null, paygDailyOffPeakCap: null, paygWeeklyCap: null },
   { name: 'Reading', route: 'WRL', alsoRoutes: ['GWML'], order: 9, oysterValid: false, contactlessValid: true, networkRcArea: true, fastTocStops: true, crs: 'RDG', paygDailyPeakCap: 71.3, paygDailyOffPeakCap: 37.2, paygWeeklyCap: 177.8 },
+
+  // WNR: London Waterloo – Windsor & Eton Riverside branch (branches off WRL after Staines order 3)
+  { name: 'Wraysbury', route: 'WNR', order: 4, oysterValid: false, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'WRY', paygDailyPeakCap: 33.6, paygDailyOffPeakCap: 23.1, paygWeeklyCap: 119.5 },
+  { name: 'Sunnymeads', route: 'WNR', order: 5, oysterValid: false, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'SNY', paygDailyPeakCap: 34.2, paygDailyOffPeakCap: 23.5, paygWeeklyCap: 122.4 },
+  { name: 'Datchet', route: 'WNR', order: 6, oysterValid: false, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'DAT', paygDailyPeakCap: 35.0, paygDailyOffPeakCap: 24.3, paygWeeklyCap: 123.2 },
+  { name: 'Windsor & Eton Riverside', route: 'WNR', order: 7, oysterValid: false, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'WNR', paygDailyPeakCap: 36.7, paygDailyOffPeakCap: 26.0, paygWeeklyCap: 123.7 },
 
   // GWML: Great Western Main Line / Elizabeth line, London Paddington – Oxford. Reading is modelled once, on WRL (order 9), and
   // also serves GWML. Oyster & contactless run to Hayes & Harlington (Zone 5); beyond West Drayton Oyster is not accepted, but
@@ -195,6 +201,7 @@ export const ROUTE_META = {
   SWML: { id: 'SWML', label: 'SWML', long: 'SWML (London Waterloo – Basingstoke)', terminusCrs: 'WAT', defaultTerminal: 'London Waterloo', oysterLastOrder: 2, contactlessLastOrder: 2, benchmark: { label: 'Benchmark: Woking ↔ London Waterloo', path: '!fares?orig=WOK&dest=WAT', suffix: '' } },
   PDL: { id: 'PDL', label: 'PDL', long: 'PDL (London Waterloo – Guildford via Woking)', terminusCrs: 'WAT', defaultTerminal: 'London Waterloo', oysterLastOrder: 2, contactlessLastOrder: 2, benchmark: { label: 'Benchmark: Guildford ↔ London Waterloo', path: '!fares?orig=GLD&dest=WAT', suffix: '' } },
   WRL: { id: 'WRL', label: 'WRL', long: 'WRL (London Waterloo – Reading via Staines)', terminusCrs: 'WAT', defaultTerminal: 'London Waterloo', oysterLastOrder: 2, contactlessLastOrder: 5, benchmark: { label: 'Benchmark: Reading ↔ London Waterloo', path: '!fares?orig=RDG&dest=WAT', suffix: '' } },
+  WNR: { id: 'WNR', label: 'WNR', long: 'WNR (London Waterloo – Windsor & Eton Riverside)', terminusCrs: 'WAT', defaultTerminal: 'London Waterloo', oysterLastOrder: 2, contactlessLastOrder: 7, benchmark: { label: 'Benchmark: Windsor & Eton Riverside ↔ London Waterloo', path: '!fares?orig=WNR&dest=WAT', suffix: '' } },
   GWML: { id: 'GWML', label: 'GWML', long: 'GWML (London Paddington – Oxford, incl. Elizabeth line)', terminusCrs: 'PAD', defaultTerminal: 'London Paddington', oysterLastOrder: 3, contactlessLastOrder: 9, benchmark: { label: 'Benchmark: Reading ↔ London Paddington', path: '!fares?orig=RDG&dest=PAD', suffix: '' } },
   GEML: { id: 'GEML', label: 'GEML', long: 'GEML (London Liverpool Street – Colchester, incl. Elizabeth line)', terminusCrs: 'LST', defaultTerminal: 'London Liverpool Street', oysterLastOrder: 3, contactlessLastOrder: 6, benchmark: { label: 'Benchmark: Chelmsford ↔ London Liverpool Street', path: '!fares?orig=CHM&dest=LST', suffix: '' } },
   SEML: { id: 'SEML', label: 'SEML', long: 'SEML (London Charing Cross / London Bridge – Ashford International via Sevenoaks & Tonbridge)', terminusCrs: 'CHX', defaultTerminal: 'London Charing Cross', terminalPriced: true, oysterLastOrder: 2, contactlessLastOrder: 3, benchmark: { label: 'Benchmark: Ashford International ↔ London Charing Cross', path: '!fares?orig=AFK&dest=CHX', suffix: '' } },
@@ -203,7 +210,7 @@ export const ROUTE_META = {
   XR: { id: 'XR', label: 'Elizabeth line', long: 'Elizabeth line cross-London (GWML ↔ GEML via the core)', terminusCrs: 'TCR', defaultTerminal: null, oysterLastOrder: null, contactlessLastOrder: null, benchmark: { label: 'Benchmark: Reading ↔ Shenfield', path: '!fares?orig=RDG&dest=SNF', suffix: '' }, through: ['GWML', 'GEML'], throughMaxOrder: [9, 3], core: ['London Paddington', 'London Liverpool Street'] },
 };
 
-export const MAIN_ROUTES = ['WCML', 'ECML', 'MML', 'BML', 'SWML', 'PDL', 'WRL', 'GWML', 'GEML', 'SEML', 'HS1'];
+export const MAIN_ROUTES = ['WCML', 'ECML', 'MML', 'BML', 'SWML', 'PDL', 'WRL', 'WNR', 'GWML', 'GEML', 'SEML', 'HS1'];
 
 // Step-free & accessibility reference for London termini (used when Advanced -> Step-free guidance is enabled)
 export const TERMINUS_ACCESSIBILITY = {
@@ -214,6 +221,7 @@ export const TERMINUS_ACCESSIBILITY = {
   SWML: 'London Waterloo National Rail and the Jubilee line are step-free; Bakerloo, Northern and Waterloo & City lines at Waterloo are NOT step-free.',
   PDL: 'London Waterloo National Rail and the Jubilee line are step-free; Bakerloo, Northern and Waterloo & City lines at Waterloo are NOT step-free.',
   WRL: 'London Waterloo National Rail and the Jubilee line are step-free; Reading & Elizabeth line stations are step-free.',
+  WNR: 'London Waterloo National Rail and the Jubilee line are step-free; Windsor & Eton Riverside has step-free access to platforms.',
   GWML: 'London Paddington National Rail, the Elizabeth line and Bakerloo / Circle / District / Hammersmith & City lines are step-free; Reading, Oxford and the Elizabeth line stations to Reading are step-free.',
   GEML: 'London Liverpool Street National Rail and the Elizabeth line are step-free; Central, Circle, Hammersmith & City and Metropolitan line access varies by platform: check TfL before travelling.',
   SEML: 'London Charing Cross National Rail is step-free to platforms; the Bakerloo and Northern lines at Charing Cross are NOT fully step-free. London Bridge is step-free from street to train.',
@@ -300,6 +308,11 @@ export const SEASON_FARES = [
   { station: 'Tonbridge', crs: 'TON', route: 'SEML', operator: 'Not Valid on HS1', sevenDay: 138.9, flexi8: 284.7, notes: 'Not valid on HS1 (via Redhill to London Bridge £109.60 / £256.20); rail only' },
   { station: 'Tunbridge Wells', crs: 'TBW', route: 'SEML', operator: 'Any Permitted', sevenDay: 152.4, flexi8: 345.0, notes: 'Point-to-point to London Charing Cross / London Bridge; rail only' },
   { station: 'Ashford International', crs: 'AFK', route: 'SEML', operator: 'Not Valid on HS1', sevenDay: 176.5, flexi8: 399.2, notes: 'Not valid on HS1 (Plus High Speed £211.70 / £479.00); rail only' },
+  // WNR (London Waterloo - Windsor & Eton Riverside, RDM Dec 2026)
+  { station: 'Wraysbury', crs: 'WRY', route: 'WNR', operator: 'Any Permitted', sevenDay: 93.6, flexi8: 170.1, notes: 'Point-to-point to London Waterloo; rail only' },
+  { station: 'Sunnymeads', crs: 'SNY', route: 'WNR', operator: 'Any Permitted', sevenDay: 96.3, flexi8: 178.6, notes: 'Point-to-point to London Waterloo; rail only' },
+  { station: 'Datchet', crs: 'DAT', route: 'WNR', operator: 'Any Permitted', sevenDay: 97.1, flexi8: 179.3, notes: 'Point-to-point to London Waterloo; rail only' },
+  { station: 'Windsor & Eton Riverside', crs: 'WNR', route: 'WNR', operator: 'Any Permitted', sevenDay: 98.1, flexi8: 182.5, notes: 'Point-to-point to London Waterloo; rail only' },
 ];
 
 export const SEASON_FARE_BY_STATION = new Map(SEASON_FARES.map((s) => [s.station, s]));
@@ -2311,6 +2324,67 @@ const RAW_FARES = [
   ['WCML', 'Birmingham New Street', 'Milton Keynes Central', 'Anytime Return (SOR)', 'LNR Only', 48.5, 'Anytime', false, true, true, false, true, 'RDM fares Dec 2026 (SOR); LNR Only; return within 1 month', '', 30.5],
   ['WCML', 'Birmingham New Street', 'Milton Keynes Central', 'Off-Peak Return (SVR)', 'LNR Only', 29.8, 'Off-Peak', false, true, true, false, true, 'RDM fares Dec 2026 (SVR, SK); LNR Only; return within 1 month', 'sk', 25.4],
   ['WCML', 'Birmingham New Street', 'Milton Keynes Central', 'Super Off-Peak Return (OPR)', 'LNR Only', 21.2, 'Super Off-Peak', false, false, true, false, true, 'RDM fares Dec 2026 (OPR, LG); LNR Only; return within 1 month', 'lg', 14.9],
+  // WNR (London Waterloo - Windsor & Eton Riverside via Staines): RDM fares Dec 2026 (plus U12 Zones 1-2 and intermediate branch pairs)
+  ['WNR', 'Wraysbury', 'London Waterloo', 'Anytime Day Return (SDR)', 'Any Permitted', 23.8, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 11.9],
+  ['WNR', 'Wraysbury', 'London Waterloo', 'Off-Peak Day Return (DDR)', 'Any Permitted', 16.6, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (DDR, PX); any permitted', 'px', 8.3],
+  ['WNR', 'Wraysbury', 'London Waterloo', 'Off-Peak Day Travelcard (Zones 1-6)', 'Any Permitted', 24.9, 'Off-Peak', true, true, true, true, true, 'RDM fares Dec 2026 (ODT, B1); any permitted', 'b1'],
+  ['WNR', 'Wraysbury', 'London Waterloo', 'Anytime Day Travelcard (Zones 1-6)', 'Any Permitted', 36.2, 'Anytime', true, true, true, true, true, 'RDM fares Dec 2026 (ADT); any permitted', ''],
+  ['WNR', 'Wraysbury', 'London Waterloo', 'Contactless PAYG Peak Return', 'PAYG', 23.8, 'Anytime', false, false, false, false, false, '2 x £11.90 PAYG peak single (RDM Dec 2026 PAC info fare); no Railcard discount', ''],
+  ['WNR', 'Wraysbury', 'London Waterloo', 'Contactless PAYG Off-Peak Return', 'PAYG', 16.6, 'Off-Peak', false, false, false, false, false, '2 x £8.30 PAYG off-peak single (RDM Dec 2026 POC info fare); no Railcard discount', ''],
+  ['WNR', 'TfL Zone 2', 'Wraysbury', 'Off-Peak Day Return (Zones 1-2 Tube/DLR, DDR)', 'Any Permitted', 22.4, 'Off-Peak', false, true, true, true, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); Restriction PX; break of journey permitted both ways', 'px', 11.2],
+  ['WNR', 'TfL Zone 2', 'Wraysbury', 'Anytime Day Return (Zones 1-2 Tube/DLR, SDR)', 'Any Permitted', 30.8, 'Anytime', false, true, true, true, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); valid any train Mon-Fri; break of journey permitted both ways', '', 15.4],
+  ['WNR', 'Sunnymeads', 'London Waterloo', 'Anytime Day Return (SDR)', 'Any Permitted', 25.4, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 12.7],
+  ['WNR', 'Sunnymeads', 'London Waterloo', 'Off-Peak Day Return (DDR)', 'Any Permitted', 17.4, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (DDR, PX); any permitted', 'px', 8.7],
+  ['WNR', 'Sunnymeads', 'London Waterloo', 'Off-Peak Day Travelcard (Zones 1-6)', 'Any Permitted', 25.3, 'Off-Peak', true, true, true, true, true, 'RDM fares Dec 2026 (ODT, B1); any permitted', 'b1'],
+  ['WNR', 'Sunnymeads', 'London Waterloo', 'Anytime Day Travelcard (Zones 1-6)', 'Any Permitted', 36.8, 'Anytime', true, true, true, true, true, 'RDM fares Dec 2026 (ADT); any permitted', ''],
+  ['WNR', 'Sunnymeads', 'London Waterloo', 'Contactless PAYG Peak Return', 'PAYG', 25.4, 'Anytime', false, false, false, false, false, '2 x £12.70 PAYG peak single (RDM Dec 2026 PAC info fare); no Railcard discount', ''],
+  ['WNR', 'Sunnymeads', 'London Waterloo', 'Contactless PAYG Off-Peak Return', 'PAYG', 17.4, 'Off-Peak', false, false, false, false, false, '2 x £8.70 PAYG off-peak single (RDM Dec 2026 POC info fare); no Railcard discount', ''],
+  ['WNR', 'TfL Zone 2', 'Sunnymeads', 'Off-Peak Day Return (Zones 1-2 Tube/DLR, DDR)', 'Any Permitted', 23.2, 'Off-Peak', false, true, true, true, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); Restriction PX; break of journey permitted both ways', 'px', 11.6],
+  ['WNR', 'TfL Zone 2', 'Sunnymeads', 'Anytime Day Return (Zones 1-2 Tube/DLR, SDR)', 'Any Permitted', 32.4, 'Anytime', false, true, true, true, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); valid any train Mon-Fri; break of journey permitted both ways', '', 16.2],
+  ['WNR', 'Datchet', 'London Waterloo', 'Anytime Day Return (SDR)', 'Any Permitted', 25.4, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 12.7],
+  ['WNR', 'Datchet', 'London Waterloo', 'Off-Peak Day Return (DDR)', 'Any Permitted', 17.4, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (DDR, PX); any permitted', 'px', 8.7],
+  ['WNR', 'Datchet', 'London Waterloo', 'Off-Peak Day Travelcard (Zones 1-6)', 'Any Permitted', 26.1, 'Off-Peak', true, true, true, true, true, 'RDM fares Dec 2026 (ODT, B2); any permitted', 'b2'],
+  ['WNR', 'Datchet', 'London Waterloo', 'Anytime Day Travelcard (Zones 1-6)', 'Any Permitted', 37.7, 'Anytime', true, true, true, true, true, 'RDM fares Dec 2026 (ADT); any permitted', ''],
+  ['WNR', 'Datchet', 'London Waterloo', 'Contactless PAYG Peak Return', 'PAYG', 25.4, 'Anytime', false, false, false, false, false, '2 x £12.70 PAYG peak single (RDM Dec 2026 PAC info fare); no Railcard discount', ''],
+  ['WNR', 'Datchet', 'London Waterloo', 'Contactless PAYG Off-Peak Return', 'PAYG', 17.4, 'Off-Peak', false, false, false, false, false, '2 x £8.70 PAYG off-peak single (RDM Dec 2026 POC info fare); no Railcard discount', ''],
+  ['WNR', 'TfL Zone 2', 'Datchet', 'Off-Peak Day Return (Zones 1-2 Tube/DLR, DDR)', 'Any Permitted', 23.2, 'Off-Peak', false, true, true, true, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); Restriction PX; break of journey permitted both ways', 'px', 11.6],
+  ['WNR', 'TfL Zone 2', 'Datchet', 'Anytime Day Return (Zones 1-2 Tube/DLR, SDR)', 'Any Permitted', 32.4, 'Anytime', false, true, true, true, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); valid any train Mon-Fri; break of journey permitted both ways', '', 16.2],
+  ['WNR', 'Windsor & Eton Riverside', 'London Waterloo', 'Anytime Day Return (SDR)', 'Any Permitted', 26.0, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 13.0],
+  ['WNR', 'Windsor & Eton Riverside', 'London Waterloo', 'Off-Peak Day Return (DDR)', 'Any Permitted', 17.8, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (DDR, PX); any permitted', 'px', 8.9],
+  ['WNR', 'Windsor & Eton Riverside', 'London Waterloo', 'Off-Peak Day Travelcard (Zones 1-6)', 'Any Permitted', 26.8, 'Off-Peak', true, true, true, true, true, 'RDM fares Dec 2026 (ODT, B2); any permitted', 'b2'],
+  ['WNR', 'Windsor & Eton Riverside', 'London Waterloo', 'Anytime Day Travelcard (Zones 1-6)', 'Any Permitted', 37.8, 'Anytime', true, true, true, true, true, 'RDM fares Dec 2026 (ADT); any permitted', ''],
+  ['WNR', 'Windsor & Eton Riverside', 'London Waterloo', 'Contactless PAYG Peak Return', 'PAYG', 26.0, 'Anytime', false, false, false, false, false, '2 x £13.00 PAYG peak single (RDM Dec 2026 PAC info fare); no Railcard discount', ''],
+  ['WNR', 'Windsor & Eton Riverside', 'London Waterloo', 'Contactless PAYG Off-Peak Return', 'PAYG', 17.8, 'Off-Peak', false, false, false, false, false, '2 x £8.90 PAYG off-peak single (RDM Dec 2026 POC info fare); no Railcard discount', ''],
+  ['WNR', 'TfL Zone 2', 'Windsor & Eton Riverside', 'Off-Peak Day Return (Zones 1-2 Tube/DLR, DDR)', 'Any Permitted', 23.6, 'Off-Peak', false, true, true, true, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); Restriction PX; break of journey permitted both ways', 'px', 11.8],
+  ['WNR', 'TfL Zone 2', 'Windsor & Eton Riverside', 'Anytime Day Return (Zones 1-2 Tube/DLR, SDR)', 'Any Permitted', 33.0, 'Anytime', false, true, true, true, true, '1 Tube/DLR trip each way in Zones 1-2 (NLC 0790); valid any train Mon-Fri; break of journey permitted both ways', '', 16.5],
+  ['WNR', 'Wraysbury', 'Feltham', 'Off-Peak Day Return (DDR)', 'Any Permitted', 7.2, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (DDR, PX); any permitted', 'px', 3.6],
+  ['WNR', 'Wraysbury', 'Feltham', 'Anytime Day Return (SDR)', 'Any Permitted', 10.2, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 5.1],
+  ['WNR', 'Sunnymeads', 'Feltham', 'Off-Peak Day Return (DDR)', 'Any Permitted', 8.0, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (DDR, PX); any permitted', 'px', 4.0],
+  ['WNR', 'Sunnymeads', 'Feltham', 'Anytime Day Return (SDR)', 'Any Permitted', 11.6, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 5.8],
+  ['WNR', 'Datchet', 'Feltham', 'Off-Peak Day Return (DDR)', 'Any Permitted', 9.4, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (DDR, PX); any permitted', 'px', 4.7],
+  ['WNR', 'Datchet', 'Feltham', 'Anytime Day Return (SDR)', 'Any Permitted', 13.6, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 6.8],
+  ['WNR', 'Windsor & Eton Riverside', 'Feltham', 'Off-Peak Day Return (DDR)', 'Any Permitted', 9.4, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (DDR, PX); any permitted', 'px', 4.7],
+  ['WNR', 'Windsor & Eton Riverside', 'Feltham', 'Anytime Day Return (SDR)', 'Any Permitted', 13.8, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 6.9],
+  ['WNR', 'Wraysbury', 'Staines', 'Off-Peak Day Return (CDR)', 'Any Permitted', 4.6, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (CDR, PT); any permitted', 'pt', 2.3],
+  ['WNR', 'Wraysbury', 'Staines', 'Anytime Day Return (SDR)', 'Any Permitted', 6.8, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 3.4],
+  ['WNR', 'Sunnymeads', 'Staines', 'Off-Peak Day Return (CDR)', 'Any Permitted', 4.8, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (CDR, PT); any permitted', 'pt', 2.4],
+  ['WNR', 'Sunnymeads', 'Staines', 'Anytime Day Return (SDR)', 'Any Permitted', 7.2, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 3.6],
+  ['WNR', 'Datchet', 'Staines', 'Off-Peak Day Return (CDR)', 'Any Permitted', 6.0, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (CDR, PT); any permitted', 'pt', 3.0],
+  ['WNR', 'Datchet', 'Staines', 'Anytime Day Return (SDR)', 'Any Permitted', 9.0, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 4.5],
+  ['WNR', 'Windsor & Eton Riverside', 'Staines', 'Off-Peak Day Return (CDR)', 'Any Permitted', 7.2, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (CDR, PT); any permitted', 'pt', 3.6],
+  ['WNR', 'Windsor & Eton Riverside', 'Staines', 'Anytime Day Return (SDR)', 'Any Permitted', 10.2, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 5.1],
+  ['WNR', 'Sunnymeads', 'Wraysbury', 'Off-Peak Day Return (CDR)', 'Any Permitted', 3.8, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (CDR, PT); any permitted', 'pt', 1.9],
+  ['WNR', 'Sunnymeads', 'Wraysbury', 'Anytime Day Return (SDR)', 'Any Permitted', 5.4, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 2.7],
+  ['WNR', 'Datchet', 'Wraysbury', 'Off-Peak Day Return (CDR)', 'Any Permitted', 4.6, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (CDR, PT); any permitted', 'pt', 2.3],
+  ['WNR', 'Datchet', 'Wraysbury', 'Anytime Day Return (SDR)', 'Any Permitted', 6.8, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 3.4],
+  ['WNR', 'Windsor & Eton Riverside', 'Wraysbury', 'Off-Peak Day Return (CDR)', 'Any Permitted', 6.0, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (CDR, PT); any permitted', 'pt', 3.0],
+  ['WNR', 'Windsor & Eton Riverside', 'Wraysbury', 'Anytime Day Return (SDR)', 'Any Permitted', 9.0, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 4.5],
+  ['WNR', 'Datchet', 'Sunnymeads', 'Off-Peak Day Return (CDR)', 'Any Permitted', 3.8, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (CDR, PT); any permitted', 'pt', 1.9],
+  ['WNR', 'Datchet', 'Sunnymeads', 'Anytime Day Return (SDR)', 'Any Permitted', 5.4, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 2.7],
+  ['WNR', 'Windsor & Eton Riverside', 'Sunnymeads', 'Off-Peak Day Return (CDR)', 'Any Permitted', 4.8, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (CDR, PT); any permitted', 'pt', 2.4],
+  ['WNR', 'Windsor & Eton Riverside', 'Sunnymeads', 'Anytime Day Return (SDR)', 'Any Permitted', 7.2, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 3.6],
+  ['WNR', 'Windsor & Eton Riverside', 'Datchet', 'Off-Peak Day Return (CDR)', 'Any Permitted', 3.8, 'Off-Peak', false, true, true, true, true, 'RDM fares Dec 2026 (CDR, PT); any permitted', 'pt', 1.9],
+  ['WNR', 'Windsor & Eton Riverside', 'Datchet', 'Anytime Day Return (SDR)', 'Any Permitted', 5.4, 'Anytime', false, true, true, true, true, 'RDM fares Dec 2026 (SDR); any permitted', '', 2.7],
 ];
 
 // Verified explicit one-way single fares for classic National Rail flows (where single is NOT 50% of return)

@@ -94,7 +94,7 @@ test('errorStateHtml is an alert with a Retry button', () => {
 import fs from 'node:fs';
 
 test('sw.js serves page shells cache-first and only keeps shells whose files are cached', async () => {
-  const src = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const pick = (name) => src.slice(src.indexOf(`function ${name}(`), src.indexOf('\n}\n', src.indexOf(`function ${name}(`)) + 2);
   const shellKey = new Function(`${pick('shellKey')}; return shellKey;`)();
   assert.equal(shellKey('/'), '/');

@@ -75,8 +75,8 @@ test('Lazy TfL lookup: safe before ensureTflZonesLoaded() and loads 659 stations
 });
 
 test('Dataset integrity: FARES_META, exact counts, and valid station references', () => {
-  assert.equal(STATIONS.length, 100);
-  assert.equal(FARES_DB.length, 1798);
+  assert.equal(STATIONS.length, 104);
+  assert.equal(FARES_DB.length, 1858);
   assert.equal(FARES_META.lastVerified, 'Dec 2026');
   assert.equal(FARES_META.tariffPeriod, '2026');
   assert.equal(FARES_META.fareCount, FARES_DB.length);
@@ -92,19 +92,19 @@ test('Dataset integrity: FARES_META, exact counts, and valid station references'
     assert.ok(stationNames.has(fare.destination), `Unknown fare destination: ${fare.destination}`);
     assert.ok(fare.lowOrder <= fare.highOrder, `Invalid order on fare #${fare.id}`);
     assert.ok(Number.isFinite(fare.baseAdultFare) && fare.baseAdultFare > 0, `Invalid price on fare #${fare.id}`);
-    assert.ok(['WCML', 'ECML', 'MML', 'BML', 'TL', 'XR', 'SWML', 'PDL', 'WRL', 'GWML', 'GEML', 'SEML', 'HS1'].includes(fare.route), `Unexpected route on fare #${fare.id}`);
+    assert.ok(['WCML', 'ECML', 'MML', 'BML', 'TL', 'XR', 'SWML', 'PDL', 'WRL', 'WNR', 'GWML', 'GEML', 'SEML', 'HS1'].includes(fare.route), `Unexpected route on fare #${fare.id}`);
   }
   // Appended MML/BML/TL rows start at id 87 so VERIFIED_SINGLE_FARES and MKC ids are unchanged
   assert.ok(FARES_DB.slice(0, 86).every((f) => f.route === 'WCML' || f.route === 'ECML'));
   assert.equal(FARES_DB[86].route, 'MML');
-  for (const r of ['WCML', 'ECML', 'MML', 'BML', 'TL', 'SWML', 'PDL', 'WRL', 'GWML', 'GEML', 'SEML', 'HS1']) assert.ok(ROUTE_META[r], `Missing ROUTE_META.${r}`);
+  for (const r of ['WCML', 'ECML', 'MML', 'BML', 'TL', 'SWML', 'PDL', 'WRL', 'WNR', 'GWML', 'GEML', 'SEML', 'HS1']) assert.ok(ROUTE_META[r], `Missing ROUTE_META.${r}`);
   // South Western rows are appended after the TL rows so earlier ids are unchanged
   assert.equal(FARES_DB[258].route, 'SWML');
 });
 
-test('Automated FARES_DB completeness: every non-terminus SWML/PDL/WRL station has Anytime and off-peak fares and the right caps', () => {
-  const nonTermini = STATIONS.filter((s) => ['SWML', 'PDL', 'WRL'].includes(s.route) && s.order >= 2);
-  assert.equal(nonTermini.length, 18);
+test('Automated FARES_DB completeness: every non-terminus SWML/PDL/WRL/WNR station has Anytime and off-peak fares and the right caps', () => {
+  const nonTermini = STATIONS.filter((s) => ['SWML', 'PDL', 'WRL', 'WNR'].includes(s.route) && s.order >= 2);
+  assert.equal(nonTermini.length, 22);
   for (const stn of nonTermini) {
     const direct = FARES_DB.filter(
       (f) => f.route === stn.route && f.lowOrder === 1 && f.highOrder === stn.order && !f.includesTravelcard
@@ -2971,4 +2971,43 @@ test('TICK-P09-11: Northampton to Birmingham are in the calculator, priced from 
   assert.equal(rugNet.options[0].daily, 43.9);
   const nmpNet = evaluateJourney({ ...base, from: 'Northampton', to: 'London Euston', railcard: 'Network Railcard' });
   assert.ok(nmpNet.options[0].daily < 42.0);
+});
+
+test('WNR: Windsor & Eton Riverside to Waterloo prices Anytime, Off-Peak, Travelcards, Zones 1-2, Contactless caps, Railcards and Seasons', () => {
+  const off = evaluateJourney({ ...base, from: 'Windsor & Eton Riverside', to: 'London Waterloo' });
+  assert.equal(off.route, 'WNR');
+  assert.equal(off.options[0].daily, 17.8);
+  assert.equal(off.options[3].daily, 17.8);
+  assert.equal(off.options[3].weeklyCap, 123.7);
+  assert.equal(off.corridor.contactlessLastOrder, 7);
+  assert.equal(off.corridor.oysterLastOrder, 2);
+
+  const peak = evaluateJourney({ ...base, from: 'Windsor & Eton Riverside', to: 'London Waterloo', travelWindow: 'Weekday Peak' });
+  assert.equal(peak.options[0].daily, 26.0);
+  assert.equal(peak.options[3].daily, 26.0);
+
+  const tcOff = evaluateJourney({ ...base, from: 'Windsor & Eton Riverside', to: 'London Waterloo', londonZones: 'Zones 1-6 Travelcard' });
+  assert.equal(tcOff.options[2].daily, 26.8);
+  const tcPeak = evaluateJourney({ ...base, from: 'Windsor & Eton Riverside', to: 'London Waterloo', travelWindow: 'Weekday Peak', londonZones: 'Zones 1-6 Travelcard' });
+  assert.equal(tcPeak.options[2].daily, 37.8);
+
+  const z2Off = evaluateJourney({ ...base, from: 'TfL Zone 2', to: 'Windsor & Eton Riverside' });
+  assert.equal(z2Off.route, 'WNR');
+  assert.equal(z2Off.options[0].daily, 23.6);
+  const z2Peak = evaluateJourney({ ...base, from: 'TfL Zone 2', to: 'Windsor & Eton Riverside', travelWindow: 'Weekday Peak' });
+  assert.equal(z2Peak.options[0].daily, 33.0);
+
+  const netRc = evaluateJourney({ ...base, from: 'Windsor & Eton Riverside', to: 'London Waterloo', railcard: 'Network Railcard' });
+  assert.equal(netRc.options[0].daily, 13.0); // Network Railcard £13.00 Mon-Fri minimum fare
+  const y1625 = evaluateJourney({ ...base, from: 'Windsor & Eton Riverside', to: 'London Waterloo', railcard: '16-25 Railcard' });
+  assert.equal(y1625.options[0].daily, 11.85);
+
+  const weekly = evaluateJourney({ ...base, from: 'Windsor & Eton Riverside', to: 'London Waterloo', travelWindow: 'Weekday Peak', daysLabel: '5+ days' });
+  assert.equal(weekly.seasonComparison.sevenDay.weekly, 98.1);
+  assert.equal(weekly.seasonComparison.flexi.bundle8, 182.5);
+
+  // Shared Staines/Feltham inner stops still work alongside Windsor branch stations
+  const wnrSns = evaluateJourney({ ...base, from: 'Windsor & Eton Riverside', to: 'Staines' });
+  assert.equal(wnrSns.route, 'WNR');
+  assert.equal(wnrSns.options[0].daily, 7.2);
 });

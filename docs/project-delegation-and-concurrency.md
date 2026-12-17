@@ -295,3 +295,18 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 #### Wave 10.7 — Launch
 
 - [ ] **Stream D (`P3`):** `TICK-P10-08` (Launch)
+
+### Queue Batch 12 — Milestone M12: SWR London Commuter Expansion
+
+#### Wave 12.1 — Waterloo to Windsor & Eton Riverside & SWR Planner Patterns
+
+- [x] **Stream A (`P1`):** `TICK-P12-01` (Add Waterloo - Windsor & Eton Riverside (`WNR`) fares and SWR commuter planner routes)
+
+#### Wave 12.2 — SWR Suburban & Outer Commuter Fares
+
+- [ ] **Stream A (`P2`):** `TICK-P12-02` (Add SWR Kingston Loop, Shepperton, Hampton Court & Chessington calculator fares)
+- [ ] **Stream A (`P2`):** `TICK-P12-03` (Add SWR Epsom, Dorking, Cobham & outer Surrey/Hants calculator fares)
+
+#### Wave 12.3 — Derived Datasets, Benchmark & Boot Budget
+
+- [ ] **Stream B (`P3`):** `TICK-P12-04` (Refresh SWR commuter miner splits, anomalies, explainer & benchmark)
