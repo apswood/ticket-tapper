@@ -102,8 +102,21 @@ Every row that can overflow (`.segmented`, `.anomaly-tabs`, `.planner-tabs`, `.c
 - Left-align text, right-align money and durations, `--fs-table`.
 - On phones, hide secondary columns (operator, platform) rather than shrinking text; the first column stays sticky.
 - Ranked lists with an action per row (fare anomalies) become **cards** at 820 px and below: `initResponsiveTables()` in `ui-utils.js` copies each heading onto its cells as `data-label`, and CSS lays the row out as a labelled card. Add new tables of this kind to its selector rather than letting them scroll sideways.
+- Plain lookup tables (stations, TfL zones) become cards at 640 px and below: add the `card-table` class, a class naming the table, and a rule that makes the name cell the full-width card title.
 - Style cells with classes, never inline `style=""` attributes.
 - Durations like "18 min" never break across lines (`white-space: nowrap`).
+
+### Icons
+- Toolbar buttons may carry a 14-16 px stroke icon (`<svg class="icon" aria-hidden="true">`, `stroke="currentColor"`, 1.5 px stroke) before a text label. The label is the accessible name: keep it, and on the narrowest phones hide it visually with the `.sr-only` pattern rather than deleting it.
+- Change a button's label through its label `<span>`, never `textContent` on the button, or the icon is lost.
+
+### Loading states
+- While content loads, show shimmer placeholders (`skeletonHtml()` in `ui-utils.js`, or the `.skel` markup in static HTML) the rough shape of what is coming, not a "Loading..." sentence. They carry `role="status"` and a screen-reader label.
+- Data that updates by itself says how fresh it is ("Updated 20 s ago") next to its Refresh button.
+
+### Sound (departure board only)
+- All sound goes through `nf-sound.js`: one master volume and limiter, synthesised, no audio files. Off until the person turns it on; the choice is remembered.
+- A sound follows something on screen (a flap turning, a sign lighting) and is timed to it. No sound on the main site.
 
 ---
 
@@ -124,6 +137,13 @@ Check every change at **360, 412, 768, 1024 and 1440 px**, light and dark.
 - Use `--t-ui` for hover and press, `--t-calm` for entrances, with `--ease-out`.
 - Animate opacity and transform only.
 - Everything has a `prefers-reduced-motion: reduce` fallback with no movement.
+- Page changes cross-fade the page area with the View Transitions API (`withViewTransition()` in `app.js`): 120 ms out, 200 ms in. Instant where unsupported or with reduced motion.
+
+## 8b. Performance budget
+
+- `npm run check:dist` fails if the calculator page's boot (HTML, CSS, scripts and modulepreloads, gzipped) passes **30 requests or 220 KB**, or the explainer passes **10 requests or 60 KB**. Raise a budget only with a reason in the PR.
+- New views, charts and big data files load with `import()` or `loadCharts()` the first time they are needed, not at boot.
+- Never put `?v=` on imports or add `/js/*` or `/styles/*` rules to `_headers`: the build fingerprints file names and marks them immutable.
 
 ---
 
@@ -155,4 +175,6 @@ Check every change at **360, 412, 768, 1024 and 1440 px**, light and dark.
 - [ ] No sideways page scroll at 320 to 1440 px; screenshots at 412 and 1440 px attached
 - [ ] Light and dark checked, AA contrast
 - [ ] Reduced-motion fallback for any new animation
+- [ ] Loading states use shimmer placeholders; icon buttons keep their text label
+- [ ] `npm run check:dist` load budget passes after `npm run build`
 - [ ] `npm test`, `npm run check`, `npm run test:ui` pass

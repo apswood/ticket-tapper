@@ -4,8 +4,9 @@
 // short), a PAYG + rail split, a Day Travelcard or Contactless beating a plain return.
 // Pure and deterministic: scripts/build-anomalies.mjs writes the result to anomalies-data.js, and the tests
 // check that file is up to date.
-import { STATIONS, STATION_BY_NAME, FARES_DB, TRAVEL_WINDOWS, ROUTE_META } from './data.js?v=7';
-import { evaluateJourney, round2 } from './engine.js?v=8';
+import { STATIONS, STATION_BY_NAME, FARES_DB, TRAVEL_WINDOWS, ROUTE_META } from './data.js';
+import { evaluateJourney, round2 } from './engine.js';
+import { savingBarHtml } from './ui-utils.js';
 
 const KIND_LABELS = {
   'start-short': 'Cheaper longer journey',
@@ -290,7 +291,7 @@ export function buildAnomaliesTablesHtml(data, { escapeHtml, formatGBP, corridor
         </td>
         <td>${fare(a.direct)}<div class="strategy-route">${escapeHtml(a.direct.ticket)}${a.direct.operator ? ` · ${escapeHtml(a.direct.operator)}` : ''}</div></td>
         <td>${fare(a.best)}<div class="strategy-route">${escapeHtml(a.best.ticket)}${a.best.route ? ` · ${escapeHtml(a.best.route)}` : ''}</div>${also}</td>
-        <td class="n money"><strong class="num">${formatGBP(a.saving)}</strong><div class="strategy-route">${a.pct.toFixed(0)}% less</div></td>
+        <td class="n money"><strong class="num">${formatGBP(a.saving)}</strong>${savingBarHtml(a.pct)}<div class="strategy-route">${a.pct.toFixed(0)}% less</div></td>
         <td><button type="button" class="btn compact" data-anomaly-idx="${idx}" aria-label="Open ${escapeHtml(a.from)} to ${escapeHtml(a.to)} in the fare calculator">Open in calculator</button></td>
       </tr>`;
           })
@@ -310,7 +311,7 @@ export function buildAnomaliesTablesHtml(data, { escapeHtml, formatGBP, corridor
         </td>
         <td><span class="num">${formatGBP(z.payg.daily)}</span><div class="strategy-route">${escapeHtml(z.payg.label)}</div></td>
         <td><span class="num">${formatGBP(z.ticket.daily)}</span><div class="strategy-route">${escapeHtml(z.ticket.name)}</div></td>
-        <td class="n money"><strong class="num">${formatGBP(z.saving)}</strong><div class="strategy-route">${z.pct.toFixed(0)}% less</div></td>
+        <td class="n money"><strong class="num">${formatGBP(z.saving)}</strong>${savingBarHtml(z.pct)}<div class="strategy-route">${z.pct.toFixed(0)}% less</div></td>
         <td><button type="button" class="btn compact" data-zonal-idx="${idx}" aria-label="Open ${escapeHtml(z.from)} to Zones 1-2 in the fare calculator">Open in calculator</button></td>
       </tr>`;
           })

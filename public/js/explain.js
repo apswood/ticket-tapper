@@ -2,7 +2,7 @@
 // Matches a price someone has seen against the real walk-up fares the feed lists for a station pair (explain-data.js),
 // and says what the ticket is, which trains it is valid on, when it is barred and whether it looks like a limited-quota fare.
 // The data is passed in, so the view can load it lazily and tests can use the generated module directly.
-import { calcEffectiveFare, floorTo5p } from './engine.js?v=8';
+import { calcEffectiveFare, floorTo5p } from './engine.js';
 import { restrictionDay } from './travel-date.js';
 
 /** Match states of a result. `list` is the answer when no price was given. */

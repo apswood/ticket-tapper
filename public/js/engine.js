@@ -14,8 +14,8 @@ import {
   TFL_PAYG_ZONAL_FARES,
   TFL_WEEKLY_CAPS_EXCL_ZONE1,
   pricingWindow,
-} from './data.js?v=7';
-import { resolveStation, mapZoneToCalcZone, getTflStationByName, tflZoneCandidates } from './tfl-lookup.js?v=5';
+} from './data.js';
+import { resolveStation, mapZoneToCalcZone, getTflStationByName, tflZoneCandidates } from './tfl-lookup.js';
 
 export function isYouthRailcard(railcard) {
   return railcard === '16-25 Railcard' || railcard === '26-30 Railcard' || railcard === '16-17 Saver';

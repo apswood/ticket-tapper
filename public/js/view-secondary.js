@@ -7,8 +7,8 @@ import {
   buildMkcBaselines,
   buildMkcComparisons,
   stationRoutes,
-} from './data.js?v=7';
-import { evaluateJourney, calcEffectiveFare, formatGBP } from './engine.js?v=8';
+} from './data.js';
+import { evaluateJourney, calcEffectiveFare, formatGBP } from './engine.js';
 import {
   ensureTflZonesLoaded,
   isTflZonesLoaded,
@@ -20,9 +20,9 @@ import {
   mapTflStationToCalculator,
   getZoneChartCounts,
   isSelectableNrStation,
-} from './tfl-lookup.js?v=5';
-import { $, tok, escapeHtml, announceStatus, initSegmentedKeyboard } from './ui-utils.js';
-import { cleanTflName } from './view-calculator.js?v=2';
+} from './tfl-lookup.js';
+import { $, tok, escapeHtml, announceStatus, initSegmentedKeyboard, withCharts } from './ui-utils.js';
+import { cleanTflName } from './view-calculator.js';
 
 let zonesControlsPopulated = false;
 let anomaliesData = null;
@@ -196,7 +196,7 @@ export function renderFaresDb(state) {
   $('fares-count').textContent = `${rows.length} of ${res.pricedFares.length} fares`;
 
   if (rows.length === 0) {
-    $('fares-tbody').innerHTML = `<tr><td colspan="8"><div class="empty-state"><p>No fares match your current search and filter criteria.</p><button type="button" class="btn compact" data-fares-reset style="margin-top:8px;">Reset filters</button></div></td></tr>`;
+    $('fares-tbody').innerHTML = `<tr><td colspan="8"><div class="empty-state"><p>No fares match your current search and filter criteria.</p><button type="button" class="btn compact empty-state-action" data-fares-reset>Reset filters</button></div></td></tr>`;
     return;
   }
 
@@ -228,7 +228,7 @@ export function renderFaresDb(state) {
           <td class="n num money fare-eff${f.discounted ? ' is-discounted' : ''}">${formatGBP(f.effectivePrice)}</td>
           <td class="fare-notes">
             <div class="fare-notes-main${f.clamped ? ' is-clamped' : ''}">${escapeHtml(f.effectiveNote)}</div>
-            <div class="fare-notes-sub">${escapeHtml(f.notes)}</div>
+            ${f.notes ? `<details class="fare-notes-more"><summary>Details</summary><div class="fare-notes-sub">${escapeHtml(f.notes)}</div></details>` : ''}
           </td>
         </tr>
       `;
@@ -265,7 +265,7 @@ export function renderStations(state) {
     const maxCap = Math.max(...values);
     const maxIdx = values.indexOf(maxCap);
 
-    window.Charts.bars(stage, {
+    withCharts((C) => C.bars(stage, {
       labels,
       values,
       highlight: maxIdx,
@@ -282,7 +282,7 @@ export function renderStations(state) {
           colour: tok('--chart-1', '#1463c9'),
         },
       ],
-    });
+    }));
   }
 
   $('stations-tbody').innerHTML = rows
@@ -322,7 +322,7 @@ export function renderZonesLookup(state) {
     const hiIdx = { 1: 0, 2: 1, '2/3': 2, 3: 3, '4-6': [4, 5, 6], '7+': 7 }[zoneGroup] ?? [0, 1, 2, 3, 4, 5, 6];
     const bucketToGroup = ['1', '2', '2/3', '3', '4-6', '4-6', '4-6', '7+'];
 
-    window.Charts.bars($('zones-dist-chart'), {
+    withCharts((C) => C.bars($('zones-dist-chart'), {
       labels,
       values,
       highlight: hiIdx,
@@ -346,7 +346,7 @@ export function renderZonesLookup(state) {
             : `Filtered TfL Zone Lookup to TfL Zone ${state.zonesLookup.zoneGroup}.`
         );
       },
-    });
+    }));
   }
 
   const shown = matches.slice(0, limit);
@@ -381,7 +381,7 @@ export function renderZonesLookup(state) {
           </div>`
         : `<span class="strategy-na" title="Calculator covers TfL Zones 1–6, WCML, ECML, MML, BML, SWML, PDL and WRL">Zone ${escapeHtml(s.zone)}</span>`;
 
-      return `<tr><td><div style="font-weight:500;">${escapeHtml(s.name)}</div>${s.postcode ? `<div style="margin-top:2px;"><span class="crs-tag">${escapeHtml(s.postcode)}</span></div>` : ''}</td><td><span class="${pillClass}">${escapeHtml(zoneLabel)}</span></td><td style="font-size:13px; color:var(--muted);">${s.linesText ? escapeHtml(s.linesText) : '—'}</td><td style="font-size:13px;"><div class="num">${escapeHtml(tariff.summary)}</div><div class="strategy-route num">${escapeHtml(tariff.cap)}</div></td><td class="n">${actionHtml}</td></tr>`;
+      return `<tr><td><div class="zone-name">${escapeHtml(s.name)}</div>${s.postcode ? `<div class="zone-postcode"><span class="crs-tag">${escapeHtml(s.postcode)}</span></div>` : ''}</td><td><span class="${pillClass}">${escapeHtml(zoneLabel)}</span></td><td class="zone-lines">${s.linesText ? escapeHtml(s.linesText) : '—'}</td><td class="zone-tariff"><div class="num">${escapeHtml(tariff.summary)}</div><div class="strategy-route num">${escapeHtml(tariff.cap)}</div></td><td class="n">${actionHtml}</td></tr>`;
     })
     .join('');
 }
@@ -423,7 +423,7 @@ export function renderAnomalies(state = null, opts = {}) {
 async function renderTopAnomalies(
   corridor = 'ALL',
   {
-    loadTop = () => Promise.all([import('./anomalies-data.js?v=3'), import('./anomalies.js?v=4')]),
+    loadTop = () => Promise.all([import('./anomalies-data.js'), import('./anomalies.js')]),
     logger = console,
   } = {}
 ) {
@@ -461,7 +461,7 @@ async function renderMinedAnomalies(
   corridor = 'ALL',
   {
     loadMined = () =>
-      Promise.all([import('./mined-anomalies-data.js?v=1'), import('./mined-anomalies.js?v=1')]),
+      Promise.all([import('./mined-anomalies-data.js'), import('./mined-anomalies.js')]),
     logger = console,
   } = {}
 ) {
@@ -544,7 +544,21 @@ function toggleMinedRows(btn) {
   else btn.scrollIntoView({ block: 'nearest' });
 }
 
+// TICK-P11-05 (U8): the subtitle says what the open tab shows
+export const ANOMALY_TAB_SUBTITLES = {
+  'anomaly-tab-savings': 'The five biggest savings over the obvious ticket.',
+  'anomaly-tab-zones': 'Where a Zones 1-2 ticket costs less than tapping in and out.',
+  'anomaly-tab-routes': 'Where a restricted-route ticket costs less for the same journey.',
+  'anomaly-tab-further-out': 'Where starting from a station further out costs less.',
+  'anomaly-tab-splits': 'Where splitting the ticket on the same train costs less.',
+  'anomaly-tab-operator': 'Where a ticket for one train company costs less than Any Permitted.',
+  'anomaly-tab-combination': 'The cheapest mix of split tickets and contactless for each journey.',
+  'anomaly-tab-open-return': 'Where one open return covers a trip across two days for less.',
+};
+
 function selectAnomalyTab(tab) {
+  const sub = $('anomalies-sub');
+  if (sub && ANOMALY_TAB_SUBTITLES[tab.id]) sub.textContent = ANOMALY_TAB_SUBTITLES[tab.id];
   const list = $('anomaly-tabs');
   list.querySelectorAll('[role="tab"]').forEach((t) => {
     const on = t === tab;

@@ -7,6 +7,7 @@
  * It never fetches: view-planner.js owns the data and calls update().
  */
 import { escapeHtml } from './ui-utils.js';
+import { createBoardSound } from './nf-sound.js';
 
 export const PAGE_SECONDS = 12;
 export const STALE_AFTER_MS = 3 * 60 * 1000;
@@ -192,7 +193,7 @@ export function normalizeBoardTheme(value) {
  * `reducedMotion` is true. Skips work if `el` already displays `target` (cell diffing).
  * Returns true if a flap animation was started.
  */
-export function flapCell(el, target, { reducedMotion = false, timers = [], prevText } = {}) {
+export function flapCell(el, target, { reducedMotion = false, timers = [], prevText, schedule = null } = {}) {
   if (!el) return false;
   const next = String(target ?? '');
   const prev = prevText !== undefined
@@ -256,7 +257,11 @@ export function flapCell(el, target, { reducedMotion = false, timers = [], prevT
     const baseDelay = idx * 30;
     for (let k = 1; k <= steps; k++) {
       const isLast = k === steps;
+      // TICK-P11-03 (S1): report each flip so the sound can follow the animation
+      if (schedule) schedule.push({ at: baseDelay + k * 60, settle: isLast });
       const id = setTimeout(() => {
+        // TICK-P11-04 (U5): the old letter's top half folds down over the new one
+        if (sp.dataset) sp.dataset.from = sp.textContent;
         sp.textContent = isLast
           ? goal
           : FLAP_ALPHABET[Math.floor(Math.random() * (FLAP_ALPHABET.length - 1))];
@@ -268,6 +273,107 @@ export function flapCell(el, target, { reducedMotion = false, timers = [], prevT
     }
   });
   return true;
+}
+
+/** Word-module drums: the words printed on one wide flap unit, in drum order. */
+export const WORD_DRUMS = {
+  status: ['On time', 'Delayed', 'Cancelled', 'Late', 'Starts here'],
+  mins: ['15 min', '30 min', '45 min', '1h 00', '1h 30'],
+};
+
+/**
+ * The faces a word or number module shows on its way from `prev` to `next`, ending on `next`.
+ * Number modules (`size` set, e.g. 24 hours or 60 minutes) step forward round their drum and
+ * show at most the last three faces. Word modules show up to two other words from the drum.
+ */
+export function wordFlapSequence(prev, next, { drum = [], size = 0 } = {}) {
+  const to = String(next ?? '');
+  const from = String(prev ?? '');
+  if (from === to) return [to];
+  if (size > 0 && /^\d+$/.test(to)) {
+    const target = Number(to);
+    const start = /^\d+$/.test(from) ? Number(from) : (target - 3 + size) % size;
+    const dist = (target - start + size) % size;
+    const faces = [];
+    for (let k = Math.max(1, dist - 2); k <= dist; k++) faces.push(String((start + k) % size).padStart(to.length, '0'));
+    return faces.length ? faces : [to];
+  }
+  const pool = drum.filter((w) => w.toUpperCase() !== to.toUpperCase() && w.toUpperCase() !== from.toUpperCase());
+  let h = 0;
+  for (const c of to) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const mids = [];
+  for (let i = 0; i < Math.min(2, pool.length); i++) mids.push(pool[(h + i) % pool.length]);
+  return [...mids, to];
+}
+
+/**
+ * Render `target` into `el` as one wide Solari word or number module (a single flap, like the
+ * AM/PM or ON TIME units on real boards), instead of one tile per letter. The whole unit flips
+ * in one go, so there are a few DOM writes per cell rather than one per letter.
+ * Returns true if a flap animation was started.
+ */
+export function wordFlapCell(el, target, { reducedMotion = false, timers = [], prevText, schedule = null, kind = 'word', drum = [], size = 0, delay = 0 } = {}) {
+  if (!el) return false;
+  const next = String(target ?? '');
+  const prev = prevText !== undefined ? String(prevText ?? '') : (el.dataset?.flapText ?? '');
+  if (el.dataset?.flapRendered === '1' && prev === next && el.querySelector?.('.sf-word')) return false;
+
+  const isReduced = Boolean(
+    reducedMotion ||
+    (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  );
+  if (el.dataset) {
+    el.dataset.flapText = next;
+    el.dataset.flapRendered = '1';
+  }
+  if (!next.trim()) {
+    el.removeAttribute?.('aria-label');
+    el.textContent = next;
+    return false;
+  }
+
+  const doc = el.ownerDocument || document;
+  el.setAttribute('aria-label', next);
+  el.textContent = '';
+  const w = doc.createElement('span');
+  w.className = `sf-word sf-word-${kind}`;
+  w.setAttribute('aria-hidden', 'true');
+  el.appendChild(w);
+
+  if (isReduced || prev === next) {
+    w.textContent = next;
+    return false;
+  }
+  const faces = wordFlapSequence(prev, next, { drum, size });
+  w.textContent = prev.trim() ? prev : '\u00a0';
+  faces.forEach((face, k) => {
+    const at = delay + (k + 1) * 80;
+    const isLast = k === faces.length - 1;
+    if (schedule) schedule.push({ at, settle: isLast, word: true });
+    timers.push(setTimeout(() => {
+      if (w.dataset) w.dataset.from = w.textContent;
+      w.textContent = face;
+      w.classList.remove('sf-flip');
+      void w.offsetWidth;
+      w.classList.add('sf-flip');
+    }, at));
+  });
+  return true;
+}
+
+/** Arrival time as hour and minute number modules ("19" and "33"), so Solari can flip each as a unit. */
+export function arrivalHtml(hhmm) {
+  const m = /^(\d{2}):(\d{2})$/.exec(String(hhmm || ''));
+  if (!m) return `<span class="nfd-arr-time">${escapeHtml(String(hhmm || ''))}</span>`;
+  return `<span class="nfd-arr-time"><span class="nfd-arr-hh">${m[1]}</span>:<span class="nfd-arr-mm">${m[2]}</span></span>`;
+}
+
+/** Journey length for the Arrives cell: "48 min", or "2h 33" once it passes an hour. */
+export function journeyLabel(minutes) {
+  const m = Math.round(Number(minutes));
+  if (!Number.isFinite(m) || m < 0) return '';
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}`;
 }
 
 /** Restore a split-flap cell back to plain static text (for Modern theme). */
@@ -497,9 +603,9 @@ export function createNfDashboard({ root, getState, onClose }) {
   let paused = false;
   let manualPause = false;
   let crtSignLit = true;
-  let soundOn = false;
-  let audioCtx = null;
-  let noiseBuf = null;
+  const sound = createBoardSound();
+  let lastNextKey = '';
+  let lastNextDue = '';
   let tickTimer = null;
   let pageTimer = null;
   let hideTimer = null;
@@ -615,76 +721,25 @@ export function createNfDashboard({ root, getState, onClose }) {
     }
   }
 
-  function ensureAudio() {
-    if (audioCtx) return true;
-    const Ctx = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
-    if (!Ctx) return false;
-    try {
-      audioCtx = new Ctx();
-      const len = Math.floor(audioCtx.sampleRate * 0.04);
-      noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-      const ch = noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
-      return true;
-    } catch {
-      audioCtx = null;
-      return false;
-    }
-  }
-
-  function playFlapBurst() {
-    if (!soundOn || !ensureAudio() || !audioCtx || !noiseBuf) return;
-    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const count = reduced ? 1 : 6;
-    const t = audioCtx.currentTime + 0.01;
-    for (let k = 0; k < count; k++) {
-      const at = t + k * 0.05;
-      const src = audioCtx.createBufferSource();
-      src.buffer = noiseBuf;
-      const bp = audioCtx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(2100, at);
-      bp.Q.value = 2.0;
-      const g = audioCtx.createGain();
-      g.gain.setValueAtTime(0.001, at);
-      g.gain.linearRampToValueAtTime(k === count - 1 ? 0.14 : 0.09, at + 0.002);
-      g.gain.exponentialRampToValueAtTime(0.001, at + 0.016);
-      src.connect(bp);
-      bp.connect(g);
-      g.connect(audioCtx.destination);
-      src.start(at);
-      src.stop(at + 0.022);
-    }
-  }
-
-  function playConcourseChime() {
-    if (!soundOn || !ensureAudio() || !audioCtx) return;
-    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-    const t = audioCtx.currentTime + 0.01;
-    [392.0, 493.88, 587.33].forEach((hz, idx) => {
-      const at = t + idx * 0.145;
-      const osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(hz, at);
-      g.gain.setValueAtTime(0.001, at);
-      g.gain.linearRampToValueAtTime(0.11, at + 0.014);
-      g.gain.exponentialRampToValueAtTime(0.001, at + 0.48);
-      osc.connect(g);
-      g.connect(audioCtx.destination);
-      osc.start(at);
-      osc.stop(at + 0.52);
-    });
-  }
-
   function toggleSound() {
-    soundOn = !soundOn;
-    if (soundOn) {
-      if (theme === 'solari') playFlapBurst();
-      else playConcourseChime();
-    }
+    sound.setOn(!sound.isOn());
+    if (sound.isOn()) sound.ping();
     syncToolbar(getState());
+  }
+
+  // S6: browsers only start audio after a tap, so a remembered Sound on waits for the first one
+  function armSoundUnlock() {
+    if (!sound.isOn()) return;
+    sound.unlock();
+    if (sound.isRunning()) return;
+    const go = () => {
+      root.removeEventListener('pointerdown', go, true);
+      root.removeEventListener('keydown', go, true);
+      const wasRunning = sound.isRunning();
+      if (open && sound.unlock() && !wasRunning) sound.ping();
+    };
+    root.addEventListener('pointerdown', go, true);
+    root.addEventListener('keydown', go, true);
   }
 
   function syncGraphicClock(c, colonDim) {
@@ -701,6 +756,27 @@ export function createNfDashboard({ root, getState, onClose }) {
     }
   }
 
+  // TICK-P11-04 (U6): TV mode in full screen, or a phone turned on its side
+  const tvQuery = typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(orientation: landscape) and (max-height: 540px)')
+    : null;
+  function syncTvMode() {
+    root.classList.toggle('is-tv', Boolean(open && (fullscreenEl() === root || tvQuery?.matches)));
+  }
+
+  // TICK-P11-04 (D7): keyboard shortcuts panel on "?"
+  function keysPanel() {
+    return root.querySelector('#nfd-keys');
+  }
+  function toggleKeys(force) {
+    const panel = keysPanel();
+    if (!panel) return;
+    const show = force ?? panel.hidden;
+    panel.hidden = !show;
+    root.querySelector('#nfd-keys-btn')?.setAttribute('aria-expanded', String(show));
+    if (show) showControls();
+  }
+
   function toggleCrtSign() {
     crtSignLit = !crtSignLit;
     root.classList.toggle('is-crt-unlit', !crtSignLit);
@@ -709,6 +785,7 @@ export function createNfDashboard({ root, getState, onClose }) {
     if (crtSignLit) {
       void root.offsetWidth;
       root.classList.add('is-crt-flicker');
+      sound.tubeOn();
     }
   }
 
@@ -726,10 +803,20 @@ export function createNfDashboard({ root, getState, onClose }) {
     }
   }
 
+  // Solari word and number modules: one wide flap per unit (TICK-P11-04 follow-up)
+  const WORD_CELLS = [
+    ['.nfd-status', { kind: 'status', drum: WORD_DRUMS.status }],
+    ['.nfd-arr-hh', { kind: 'num', size: 24 }],
+    ['.nfd-arr-mm', { kind: 'num', size: 60 }],
+    ['.nfd-arr-mins', { kind: 'mins', drum: WORD_DRUMS.mins }],
+    ['.nfd-due', { kind: 'due' }],
+  ];
+
   function flapVisibleRows({ forceAll = false } = {}) {
     if (theme !== 'solari') return;
-    const sel = '.nfd-dest, .nfd-time, .nfd-plat, .nfd-status';
-    el.board.querySelectorAll('.nfd-row[data-dep]:not([hidden])').forEach((row) => {
+    const schedule = [];
+    const sel = '.nfd-dest, .nfd-time, .nfd-plat';
+    el.board.querySelectorAll('.nfd-row[data-dep]:not([hidden])').forEach((row, rowIdx) => {
       const key = row.dataset.key || '';
       row.querySelectorAll(sel).forEach((cell) => {
         const cls = cell.classList[0] || '';
@@ -757,10 +844,46 @@ export function createNfDashboard({ root, getState, onClose }) {
           cell.dataset.flapRendered = '1';
           return;
         }
-        flapCell(cell, nextText, { timers: flapTimers, prevText });
+        flapCell(cell, nextText, { timers: flapTimers, prevText, schedule });
         prevCells.set(mapKey, nextText);
       });
+      for (const [wsel, opts] of WORD_CELLS) {
+        const cell = row.querySelector(wsel);
+        if (!cell) continue;
+        const mapKey = `${key}|${wsel}`;
+        const nextText = cell.dataset.flapText ?? cell.textContent ?? '';
+        const prevText = forceAll ? '' : (prevCells.get(mapKey) ?? '');
+        const unchanged = prevText === nextText && !forceAll;
+        if (unchanged && cell.dataset.flapRendered === '1' && cell.querySelector('.sf-word')) continue;
+        wordFlapCell(cell, nextText, { ...opts, timers: flapTimers, prevText, schedule, reducedMotion: unchanged, delay: rowIdx * 20 });
+        prevCells.set(mapKey, nextText);
+      }
     });
+    if (schedule.length) sound.flips(schedule);
+    return schedule.length;
+  }
+
+  /** Countdown cells change once a minute: on Solari they flip as one word module. */
+  function setDueText(cell, label, { visible = true, schedule = null } = {}) {
+    if (theme === 'solari' && visible) {
+      const shown = cell.querySelector('.sf-word');
+      if (shown && cell.dataset.flapText === label) return;
+      if (!shown && !cell.dataset.flapRendered && cell.closest('.nfd-row')) {
+        // Not drawn yet: flapVisibleRows draws it with the rest of the row
+        cell.dataset.flapText = label;
+        if (cell.textContent !== label) cell.textContent = label;
+        return;
+      }
+      if (!shown && !label && !cell.textContent) return;
+      wordFlapCell(cell, label, { kind: 'due', timers: flapTimers, prevText: shown ? (cell.dataset.flapText ?? '') : '', schedule });
+      return;
+    }
+    if (cell.dataset.flapRendered) {
+      cell.removeAttribute('aria-label');
+      delete cell.dataset.flapRendered;
+    }
+    cell.dataset.flapText = label;
+    if (cell.textContent !== label) cell.textContent = label;
   }
 
   function restoreAllStaticCells() {
@@ -785,8 +908,7 @@ export function createNfDashboard({ root, getState, onClose }) {
     }
     if (theme === 'solari') {
       clearFlapTimers();
-      flapVisibleRows({ forceAll: true });
-      playFlapBurst();
+      if (!flapVisibleRows({ forceAll: true })) sound.pageTurn('solari');
     } else {
       restoreAllStaticCells();
     }
@@ -828,7 +950,7 @@ export function createNfDashboard({ root, getState, onClose }) {
         ${multi ? `<span class="nfd-from"><span class="crs-tag">${escapeHtml(r.originCrs)}</span></span>` : ''}
         <span class="nfd-plat num">${escapeHtml(r.platform || '-')}</span>
         <span class="nfd-status is-${statusTone(r)}">${escapeHtml(statusLabel(r))}</span>
-        <span class="nfd-arr num">${escapeHtml(r.arrival)} <small>${escapeHtml(String(r.journeyMinutes))} min</small></span>
+        <span class="nfd-arr num">${arrivalHtml(r.arrival)} <small class="nfd-arr-mins">${escapeHtml(journeyLabel(r.journeyMinutes))}</small></span>
         <span class="nfd-due num" data-due></span>
       </div>`)
       .join('');
@@ -843,6 +965,9 @@ export function createNfDashboard({ root, getState, onClose }) {
     const key = r ? rowKey(r) : '';
     if (key === nextKey && el.next.dataset.filled) return;
     nextKey = key;
+    // S4: ding-dong when the next train to go changes (not when the board first fills)
+    if (key && lastNextKey && key !== lastNextKey) sound.dingDong();
+    if (key) lastNextKey = key;
     el.next.dataset.filled = '1';
     if (!r) {
       clearNextTimers();
@@ -877,10 +1002,11 @@ export function createNfDashboard({ root, getState, onClose }) {
     const live = state.mode !== 'scheduled';
     const list = el.board.querySelectorAll('.nfd-row[data-dep]');
     let changedVisibility = false;
+    const dueFlips = [];
     list.forEach((row) => {
       const diff = secondsUntil(Number(row.dataset.dep), nowSec);
       const due = row.querySelector('[data-due]');
-      if (due) due.textContent = live ? countdownLabel(diff) : '';
+      if (due) setDueText(due, live ? countdownLabel(diff) : '', { visible: !row.hidden, schedule: dueFlips });
       if (!live) {
         row.classList.remove('is-departed');
         if (row.classList.contains('is-gone')) {
@@ -899,8 +1025,13 @@ export function createNfDashboard({ root, getState, onClose }) {
     const nextDue = el.next.querySelector('[data-next-due]');
     if (nextDue) {
       const r = nextToGo(rows, nowSec);
-      nextDue.textContent = live && r ? countdownLabel(secondsUntil(r.depMin, nowSec)) : '';
+      const label = live && r ? countdownLabel(secondsUntil(r.depMin, nowSec)) : '';
+      setDueText(nextDue, label, { schedule: dueFlips });
+      // S4: and when it turns Due
+      if (label === 'Due' && lastNextDue && lastNextDue !== 'Due') sound.dingDong();
+      lastNextDue = label;
     }
+    if (dueFlips.length) sound.flips(dueFlips);
     const head = el.board.querySelector('.nfd-due-h');
     if (head) head.textContent = live ? 'Due' : '';
     return changedVisibility;
@@ -970,10 +1101,10 @@ export function createNfDashboard({ root, getState, onClose }) {
     for (const r of pages[page] || []) r.hidden = false;
     if (theme === 'solari') {
       clearFlapTimers();
-      flapVisibleRows({ forceAll: didTurn });
-      if (didTurn) playFlapBurst();
+      const flipped = flapVisibleRows({ forceAll: didTurn });
+      if (didTurn && !flipped) sound.pageTurn('solari');
     } else if (didTurn) {
-      playConcourseChime();
+      sound.pageTurn(theme);
     }
     const pauseNote = manualPause ? ' · Paused' : '';
     el.dots.innerHTML = pages.length > 1
@@ -990,17 +1121,24 @@ export function createNfDashboard({ root, getState, onClose }) {
   function syncToolbar(state) {
     root.querySelectorAll('button[data-nfd-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nfdTheme === theme)));
     el.origins.textContent = [(state.origins || []).join(' · '), state.filter ? `Filtered: "${state.filter}"` : ''].filter(Boolean).join('  |  ');
+    // TICK-P11-06 (D2): buttons carry an icon, so only their label text changes
+    const setLabel = (btn, text) => {
+      const label = btn.querySelector('.nfd-tool-label');
+      if (label) label.textContent = text;
+      else btn.textContent = text;
+    };
     if (el.fx) {
       el.fx.setAttribute('aria-pressed', String(fxOn));
-      el.fx.textContent = fxOn ? 'Effects on' : 'Effects off';
+      setLabel(el.fx, fxOn ? 'Effects on' : 'Effects off');
     }
     if (el.sound) {
-      el.sound.setAttribute('aria-pressed', String(soundOn));
-      el.sound.textContent = soundOn ? 'Sound on' : 'Sound off';
+      el.sound.setAttribute('aria-pressed', String(sound.isOn()));
+      setLabel(el.sound, sound.isOn() ? 'Sound on' : 'Sound off');
+      el.sound.classList.toggle('is-muted', !sound.isOn());
     }
     const supportsFs = typeof (root.requestFullscreen || root.webkitRequestFullscreen) === 'function';
     el.fs.hidden = !supportsFs;
-    el.fs.textContent = fullscreenEl() ? 'Exit full screen' : 'Full screen';
+    setLabel(el.fs, fullscreenEl() ? 'Exit full screen' : 'Full screen');
   }
 
   function showControls() {
@@ -1072,6 +1210,7 @@ export function createNfDashboard({ root, getState, onClose }) {
       close();
       return;
     }
+    syncTvMode();
     syncToolbar(getState());
   }
 
@@ -1096,8 +1235,18 @@ export function createNfDashboard({ root, getState, onClose }) {
     showControls();
     if (e.key === 'Escape') {
       e.preventDefault();
+      if (keysPanel() && !keysPanel().hidden) { toggleKeys(false); return; }
       close();
       return;
+    }
+    const typing = ['input', 'select', 'textarea'].includes(String(e.target?.tagName || '').toLowerCase());
+    if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === '?') { e.preventDefault(); toggleKeys(); return; }
+      const k = e.key.toLowerCase();
+      if (k === 's') { e.preventDefault(); toggleSound(); return; }
+      if (k === 'f') { e.preventDefault(); toggleFullscreen(); return; }
+      if (k === 'e') { e.preventDefault(); toggleFx(); return; }
+      if (k === 'l' && theme === 'crt') { e.preventDefault(); toggleCrtSign(); return; }
     }
     if (e.key === 'ArrowRight') {
       e.preventDefault();
@@ -1148,6 +1297,8 @@ export function createNfDashboard({ root, getState, onClose }) {
     if (target.closest('#nfd-fx')) { toggleFx(); return; }
     if (target.closest('#nfd-sound')) { toggleSound(); return; }
     if (target.closest('#nfd-fullscreen')) { toggleFullscreen(); return; }
+    if (target.closest('#nfd-keys-btn')) { toggleKeys(); return; }
+    if (target.closest('#nfd-keys-close')) { toggleKeys(false); return; }
     if (theme === 'crt' && target.closest('.nfd-head')) {
       toggleCrtSign();
     }
@@ -1187,11 +1338,17 @@ export function createNfDashboard({ root, getState, onClose }) {
     document.addEventListener('webkitfullscreenchange', onFullscreenChange);
     page = 0;
     prevCells.clear();
+    lastNextKey = '';
+    lastNextDue = '';
     applyThemeClasses();
+    tvQuery?.addEventListener?.('change', syncTvMode);
+    syncTvMode();
     update();
     schedulePaging();
     showControls();
     acquireWake();
+    armSoundUnlock();
+    if (sound.isRunning()) sound.ping();
     root.focus?.({ preventScroll: true });
     if (fullscreen) {
       requestFs().then((ok) => {
@@ -1221,6 +1378,9 @@ export function createNfDashboard({ root, getState, onClose }) {
     document.removeEventListener('fullscreenchange', onFullscreenChange);
     document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
     if (fullscreenEl()) exitFs();
+    tvQuery?.removeEventListener?.('change', syncTvMode);
+    toggleKeys(false);
+    root.classList.remove('is-tv');
     root.hidden = true;
     root.classList.remove('is-idle');
     document.body.classList.remove('nfd-open');

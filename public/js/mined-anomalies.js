@@ -1,6 +1,7 @@
 // HTML builders for the mined sections of the Fare anomalies view. Pure functions: the rows come from
 // mined-anomalies-data.js (schema in scripts/miner/CONTRACT.md) and view-secondary.js puts the HTML on the page.
 
+import { savingBarHtml } from './ui-utils.js';
 export const MINED_VISIBLE_ROWS = 5;
 
 /** Data key, DOM id prefix and empty-state text for each section, in page order. */
@@ -110,7 +111,7 @@ function rowHtml(key, row, { idx, rank, hidden }, helpers) {
           <ol class="mined-legs">${row.best.legs.map((leg) => legHtml(leg, helpers)).join('')}</ol>
           ${notes}${rules}
         </td>
-        <td role="cell" class="n money"><span class="mined-label" aria-hidden="true">Saving</span><strong class="num">${formatGBP(row.saving)}</strong><div class="strategy-route">${row.pct.toFixed(0)}% less</div></td>
+        <td role="cell" class="n money"><span class="mined-label" aria-hidden="true">Saving</span><strong class="num">${formatGBP(row.saving)}</strong>${savingBarHtml(row.pct)}<div class="strategy-route">${row.pct.toFixed(0)}% less</div></td>
         <td role="cell" class="mined-action">${
           row.inCalculator === false
             ? `<button type="button" class="btn compact" data-mined-key="${key}" data-mined-idx="${idx}" disabled title="This station is mined but not in the calculator yet">Not in calculator yet</button>`
