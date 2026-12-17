@@ -22,6 +22,7 @@ TICK-P09-05 added `scripts/miner/interchange.mjs` (minimum connection times and 
   - `TICK-P09-05`
 - **Blocks (Downstream tickets waiting on this):**
   - `TICK-P09-06`
+  - `TICK-P09-11`
 
 ---
 
