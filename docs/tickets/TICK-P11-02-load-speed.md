@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M11 (UI polish)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `feat/m11-polish-phase1`
-- **Status:** In review (11 Dec 2026). Ships in 2.9.0 from `feat/m11-polish-phase1`
+- **Status:** Done. Shipped in 2.9.0 (PR #15, `1803c0b`, 17 Dec 2026)
 
 ---
 
