@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M12 (SWR London Commuter Expansion)
 - **Stream Classification:** Stream A (Core/Engine)
 - **Target Branch:** `feat/m12-swr-outer-fares`
-- **Status:** Open (16 Dec 2026)
+- **Status:** Done (17 Dec 2026)
 
 ---
 
@@ -45,8 +45,8 @@ Complete SWR London commuter fare coverage across the outer Surrey, Berkshire, a
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Epsom, Leatherhead, Dorking, Cobham, Chertsey, Aldershot, Farnham, and Alton price accurately in the calculator.
-- [ ] `npm run verify:fares`, `npm test`, `npm run check`, and `npm run check:dist` exit `0`.
+- [x] Epsom, Leatherhead, Dorking, Cobham, Chertsey, Aldershot, Farnham, and Alton price accurately in the calculator.
+- [x] `npm run verify:fares`, `npm test`, `npm run check`, and `npm run check:dist` exit `0`.
 
 ---
 

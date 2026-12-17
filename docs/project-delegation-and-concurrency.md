@@ -305,7 +305,7 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 #### Wave 12.2 — SWR Suburban & Outer Commuter Fares
 
 - [x] **Stream A (`P2`):** `TICK-P12-02` (Add SWR Kingston Loop, Shepperton, Hampton Court & Chessington calculator fares)
-- [ ] **Stream A (`P2`):** `TICK-P12-03` (Add SWR Epsom, Dorking, Cobham & outer Surrey/Hants calculator fares)
+- [x] **Stream A (`P2`):** `TICK-P12-03` (Add SWR Epsom, Dorking, Cobham & outer Surrey/Hants calculator fares)
 
 #### Wave 12.3 — Derived Datasets, Benchmark & Boot Budget
 

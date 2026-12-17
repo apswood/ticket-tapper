@@ -431,7 +431,7 @@ test('Next fastest board picks the earliest arrival per destination across sever
 // ---- Contextual links + arbitrary 3-letter NR CRS planner support (TICK-P03-05) ----
 import { evaluateJourney } from '../public/js/engine.js';
 import { ensureTflZonesLoaded } from '../public/js/tfl-lookup.js';
-import { buildContextualLinksData } from '../public/js/view-calculator.js';
+import { buildContextualLinksData } from '../public/js/calc-context-links.js';
 
 test('Scheduled and ranked planning supports non-RDM 3-letter NR CRS stations such as BSH (Bushey)', () => {
   const boards = buildScheduledBoards('BSH', { origins: ['EUS'], departTime: '09:00', horizonMinutes: 60 });
