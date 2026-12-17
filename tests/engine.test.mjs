@@ -75,8 +75,8 @@ test('Lazy TfL lookup: safe before ensureTflZonesLoaded() and loads 659 stations
 });
 
 test('Dataset integrity: FARES_META, exact counts, and valid station references', () => {
-  assert.equal(STATIONS.length, 104);
-  assert.equal(FARES_DB.length, 1858);
+  assert.equal(STATIONS.length, 120);
+  assert.equal(FARES_DB.length, 1983);
   assert.equal(FARES_META.lastVerified, 'Dec 2026');
   assert.equal(FARES_META.tariffPeriod, '2026');
   assert.equal(FARES_META.fareCount, FARES_DB.length);
@@ -92,19 +92,19 @@ test('Dataset integrity: FARES_META, exact counts, and valid station references'
     assert.ok(stationNames.has(fare.destination), `Unknown fare destination: ${fare.destination}`);
     assert.ok(fare.lowOrder <= fare.highOrder, `Invalid order on fare #${fare.id}`);
     assert.ok(Number.isFinite(fare.baseAdultFare) && fare.baseAdultFare > 0, `Invalid price on fare #${fare.id}`);
-    assert.ok(['WCML', 'ECML', 'MML', 'BML', 'TL', 'XR', 'SWML', 'PDL', 'WRL', 'WNR', 'GWML', 'GEML', 'SEML', 'HS1'].includes(fare.route), `Unexpected route on fare #${fare.id}`);
+    assert.ok(['WCML', 'ECML', 'MML', 'BML', 'TL', 'XR', 'SWML', 'PDL', 'WRL', 'WNR', 'SHP', 'HMC', 'CSS', 'HOU', 'GWML', 'GEML', 'SEML', 'HS1'].includes(fare.route), `Unexpected route on fare #${fare.id}`);
   }
   // Appended MML/BML/TL rows start at id 87 so VERIFIED_SINGLE_FARES and MKC ids are unchanged
   assert.ok(FARES_DB.slice(0, 86).every((f) => f.route === 'WCML' || f.route === 'ECML'));
   assert.equal(FARES_DB[86].route, 'MML');
-  for (const r of ['WCML', 'ECML', 'MML', 'BML', 'TL', 'SWML', 'PDL', 'WRL', 'WNR', 'GWML', 'GEML', 'SEML', 'HS1']) assert.ok(ROUTE_META[r], `Missing ROUTE_META.${r}`);
+  for (const r of ['WCML', 'ECML', 'MML', 'BML', 'TL', 'SWML', 'PDL', 'WRL', 'WNR', 'SHP', 'HMC', 'CSS', 'HOU', 'GWML', 'GEML', 'SEML', 'HS1']) assert.ok(ROUTE_META[r], `Missing ROUTE_META.${r}`);
   // South Western rows are appended after the TL rows so earlier ids are unchanged
   assert.equal(FARES_DB[258].route, 'SWML');
 });
 
-test('Automated FARES_DB completeness: every non-terminus SWML/PDL/WRL/WNR station has Anytime and off-peak fares and the right caps', () => {
-  const nonTermini = STATIONS.filter((s) => ['SWML', 'PDL', 'WRL', 'WNR'].includes(s.route) && s.order >= 2);
-  assert.equal(nonTermini.length, 22);
+test('Automated FARES_DB completeness: every non-terminus SWML/PDL/WRL/WNR/SHP/HMC/CSS/HOU station has Anytime and off-peak fares and the right caps', () => {
+  const nonTermini = STATIONS.filter((s) => ['SWML', 'PDL', 'WRL', 'WNR', 'SHP', 'HMC', 'CSS', 'HOU'].includes(s.route) && s.order >= 2);
+  assert.equal(nonTermini.length, 38);
   for (const stn of nonTermini) {
     const direct = FARES_DB.filter(
       (f) => f.route === stn.route && f.lowOrder === 1 && f.highOrder === stn.order && !f.includesTravelcard
@@ -3010,4 +3010,35 @@ test('WNR: Windsor & Eton Riverside to Waterloo prices Anytime, Off-Peak, Travel
   const wnrSns = evaluateJourney({ ...base, from: 'Windsor & Eton Riverside', to: 'Staines' });
   assert.equal(wnrSns.route, 'WNR');
   assert.equal(wnrSns.options[0].daily, 7.2);
+});
+
+test('TICK-P12-02: SHP, HMC, CSS, and HOU suburban SWR branches price PAYG, walk-up, U12, Travelcard and Season fares', () => {
+  const shpOff = evaluateJourney({ ...base, from: 'Shepperton', to: 'London Waterloo' });
+  assert.equal(shpOff.route, 'SHP');
+  assert.equal(shpOff.options[0].daily, 15.6);
+  assert.equal(shpOff.options[3].weeklyCap, 106.2);
+  const shpWeek = evaluateJourney({ ...base, from: 'Shepperton', to: 'London Waterloo', travelWindow: 'Weekday Peak', daysLabel: '5+ days' });
+  assert.equal(shpWeek.seasonComparison.sevenDay.weekly, 85.0);
+  assert.equal(shpWeek.seasonComparison.flexi.bundle8, 156.8);
+
+  const kngOff = evaluateJourney({ ...base, from: 'Kingston', to: 'London Waterloo' });
+  assert.equal(kngOff.route, 'SHP');
+  assert.equal(kngOff.options[0].daily, 10.4); // Contactless PAYG Off-Peak beats SDR
+  const kngTc = evaluateJourney({ ...base, from: 'Kingston', to: 'London Waterloo', londonZones: 'Zones 1-6 Travelcard' });
+  assert.equal(kngTc.options[2].daily, 16.6); // Zone 1-6 ODT Travelcard
+
+  const hmcPeak = evaluateJourney({ ...base, from: 'Hampton Court', to: 'London Waterloo', travelWindow: 'Weekday Peak' });
+  assert.equal(hmcPeak.route, 'HMC');
+  assert.equal(hmcPeak.options[0].daily, 17.0); // Contactless PAYG Peak beats £18.50 SDR
+  const hmcTc = evaluateJourney({ ...base, from: 'Hampton Court', to: 'London Waterloo', londonZones: 'Zones 1-6 Travelcard' });
+  assert.equal(hmcTc.options[2].daily, 16.6);
+
+  const cssOff = evaluateJourney({ ...base, from: 'Chessington South', to: 'London Waterloo' });
+  assert.equal(cssOff.route, 'CSS');
+  assert.equal(cssOff.options[0].daily, 10.4);
+
+  const houPeak = evaluateJourney({ ...base, from: 'Hounslow', to: 'London Waterloo', travelWindow: 'Weekday Peak' });
+  assert.equal(houPeak.route, 'HOU');
+  assert.equal(houPeak.options[0].daily, 13.2);
+  assert.equal(houPeak.options[3].weeklyCap, 76.4);
 });

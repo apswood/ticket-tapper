@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M12 (SWR London Commuter Expansion)
 - **Stream Classification:** Stream A (Core/Engine)
 - **Target Branch:** `feat/m12-swr-suburban-fares`
-- **Status:** Open (16 Dec 2026)
+- **Status:** Done (17 Dec 2026)
 
 ---
 
@@ -45,8 +45,8 @@ Extend the fare calculator database beyond the core Waterloo main lines (`SWML`,
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Kingston, Shepperton, Hampton Court, Chessington South, and Hounslow Loop stations price accurately in the calculator.
-- [ ] `npm run verify:fares`, `npm test`, `npm run check`, and `npm run check:dist` exit `0`.
+- [x] Kingston, Shepperton, Hampton Court, Chessington South, and Hounslow Loop stations price accurately in the calculator.
+- [x] `npm run verify:fares`, `npm test`, `npm run check`, and `npm run check:dist` exit `0`.
 
 ---
 

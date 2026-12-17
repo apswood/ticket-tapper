@@ -257,13 +257,13 @@ export const FARE_ANOMALIES = {
   ],
   "meta": {
     "routeGroups": 72,
-    "zonalGroups": 102,
-    "stations": 104,
-    "pairs": 5356,
+    "zonalGroups": 114,
+    "stations": 120,
+    "pairs": 7140,
     "travelWindows": 4,
     "journeyTypes": 2,
-    "evaluations": 42848,
-    "anomalyGroups": 164,
+    "evaluations": 57120,
+    "anomalyGroups": 176,
     "basis": "Adult, no Railcard, terminus to terminus, one day"
   },
   "anomalies": [
