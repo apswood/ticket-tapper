@@ -44,6 +44,7 @@ The full-screen departure board (`.nfd`) is the one exception: it has its own `-
 - Green, red and amber are for meaning only (cheaper, dearer, warning). Always pair colour with text or an icon.
 - Contrast: WCAG 2.1 AA in both themes (4.5:1 body, 3:1 large text and control edges). Check both light and dark before merging.
 - Operator names are plain text. No operator logos or brand colours (licence rule, ADR-0007).
+- TfL line colours (`--line-*` tokens) are for wayfinding only: cross-London route strips and their leg edges. National Rail legs stay neutral. No roundels or TfL logos.
 
 ---
 
@@ -114,6 +115,13 @@ Every row that can overflow (`.segmented`, `.anomaly-tabs`, `.planner-tabs`, `.c
 - While content loads, show shimmer placeholders (`skeletonHtml()` in `ui-utils.js`, or the `.skel` markup in static HTML) the rough shape of what is coming, not a "Loading..." sentence. They carry `role="status"` and a screen-reader label.
 - Data that updates by itself says how fresh it is ("Updated 20 s ago") next to its Refresh button.
 
+### Empty and error states
+- Build them with `emptyStateHtml()` and `errorStateHtml()` in `ui-utils.js`: an icon, one plain line, and at most one button that does something useful (Reset filters, Retry).
+- Say what happened and what to do next in everyday words. No "CRS", "OSI" or feed names.
+
+### Station search
+- Every station dropdown gets type-ahead search: add `data-station-picker` to the `<select>` and `initStationPickers()` does the rest. The select stays the source of truth and fires `change`.
+
 ### Sound (departure board only)
 - All sound goes through `nf-sound.js`: one master volume and limiter, synthesised, no audio files. Off until the person turns it on; the choice is remembered.
 - A sound follows something on screen (a flap turning, a sign lighting) and is timed to it. No sound on the main site.
@@ -176,5 +184,6 @@ Check every change at **360, 412, 768, 1024 and 1440 px**, light and dark.
 - [ ] Light and dark checked, AA contrast
 - [ ] Reduced-motion fallback for any new animation
 - [ ] Loading states use shimmer placeholders; icon buttons keep their text label
+- [ ] Empty and error states use `emptyStateHtml()` / `errorStateHtml()`; station dropdowns have `data-station-picker`
 - [ ] `npm run check:dist` load budget passes after `npm run build`
 - [ ] `npm test`, `npm run check`, `npm run test:ui` pass

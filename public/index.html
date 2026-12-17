@@ -562,7 +562,7 @@
           <div class="planner-controls">
             <div class="field planner-field-corridor">
               <label for="planner-destination">Going to</label>
-              <select id="planner-destination" class="input"></select>
+              <select id="planner-destination" data-station-picker class="input"></select>
             </div>
 
             <div class="field planner-field-split">
@@ -579,7 +579,7 @@
             </div>
             <div class="planner-origin-row">
               <div class="origin-chips" id="planner-origin-chips" role="group" aria-label="Origin stations"></div>
-              <select id="planner-add-origin" class="input planner-add-origin-select" aria-label="Add another origin station"></select>
+              <select id="planner-add-origin" data-station-picker class="input planner-add-origin-select" aria-label="Add another origin station"></select>
             </div>
           </div>
 
@@ -637,7 +637,7 @@
           <div class="nf-controls">
             <div class="planner-origin-row">
               <div class="origin-chips" id="nf-origin-chips" role="group" aria-label="Boarding stations (tap to remove)"></div>
-              <select id="nf-add-origin" class="input planner-add-origin-select" aria-label="Add a boarding station"></select>
+              <select id="nf-add-origin" data-station-picker class="input planner-add-origin-select" aria-label="Add a boarding station"></select>
             </div>
             <div class="field nf-filter-field">
               <label for="nf-filter">Find a destination</label>
@@ -732,14 +732,14 @@
           <div class="pathfinder-controls">
             <div class="field">
               <label for="pathfinder-from">From station</label>
-              <select id="pathfinder-from" class="input"></select>
+              <select id="pathfinder-from" data-station-picker class="input"></select>
             </div>
             <div class="pathfinder-swap-wrap">
               <button type="button" class="btn" id="pathfinder-swap" aria-label="Swap origin and destination" title="Swap stations">Swap</button>
             </div>
             <div class="field">
               <label for="pathfinder-to">To station</label>
-              <select id="pathfinder-to" class="input"></select>
+              <select id="pathfinder-to" data-station-picker class="input"></select>
             </div>
             <div class="field">
               <label for="pathfinder-window">Travel window</label>

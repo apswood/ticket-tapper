@@ -584,6 +584,16 @@
   z-index: 45;
 }
 
+/* TICK-P11-07 (D1): the same search on every station dropdown */
+.station-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.station-picker:focus-within {
+  z-index: 45;
+}
+
 .quick-zone-box {
   position: absolute;
   top: calc(100% + 4px);

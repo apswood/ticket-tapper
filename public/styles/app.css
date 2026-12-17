@@ -12,6 +12,7 @@
   font-weight: 400 900;
   font-style: normal;
   font-display: swap;
+  unicode-range: U+0020-007E, U+00A3, U+00A7, U+00B7, U+00D7, U+00E9, U+2013-2014, U+2018-201D, U+2022, U+2026;
 }
 
 :root {
@@ -52,6 +53,29 @@
 
   /* Signals */
   --positive: light-dark(#137a4b, #34d399);
+  /* TfL line colours (digital colour standard 2022; Overground lines 2024) for route strips */
+  --line-bakerloo: #B26300;
+  --line-central: #DC241F;
+  --line-circle: #FFC80A;
+  --line-district: #007D32;
+  --line-hc: #F589A6;
+  --line-jubilee: #838D93;
+  --line-met: #9B0058;
+  --line-northern: light-dark(#000000, #d1d5db);
+  --line-piccadilly: light-dark(#0019A8, #4a63e0);
+  --line-victoria: #039BE5;
+  --line-waterloo: #76D0BD;
+  --line-elizabeth: #60399E;
+  --line-dlr: #00AFAD;
+  --line-overground: #FA7B05;
+  --line-lioness: #FFA600;
+  --line-mildmay: #006FE6;
+  --line-windrush: #DC241F;
+  --line-weaver: #9B0058;
+  --line-suffragette: #18A95D;
+  --line-liberty: #61686B;
+  --line-nr: light-dark(#475569, #94a3b8);
+  --line-walk: var(--muted);
   --negative: light-dark(#b91c1c, #f87171);
   --warning: light-dark(#92400e, #fbbf24);
   --pill-positive-bg: light-dark(#e3f6ec, rgba(16, 185, 129, 0.16));
@@ -1087,6 +1111,43 @@ select.input {
   font-size: var(--fs-body);
 }
 
+/* TICK-P11-07 (D6): icon, one line, optional button, stacked and centred */
+.empty-state.is-empty,
+.empty-state.is-error {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.empty-state-text {
+  margin: 0;
+  max-width: 52ch;
+}
+
+.empty-state-icon {
+  width: 22px;
+  height: 22px;
+  background: currentColor;
+  opacity: 0.7;
+  -webkit-mask: var(--empty-icon) center / contain no-repeat;
+  mask: var(--empty-icon) center / contain no-repeat;
+  --empty-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+}
+
+.empty-state.is-error {
+  border-style: solid;
+  border-color: var(--notice-warn-border);
+  background: var(--notice-warn-bg);
+  color: var(--notice-warn-ink);
+}
+
+.empty-state.is-error .empty-state-icon {
+  opacity: 1;
+  --empty-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 21h20L12 3z'/%3E%3Cpath d='M12 10v5M12 18h.01'/%3E%3C/svg%3E");
+}
+
+.empty-state .empty-state-action { margin-top: 2px; }
+
 /* ---------- Entrances ---------- */
 /* Each view arrives with an 8px fade-up, its blocks following one after another. */
 .view:not([hidden]) > *,
@@ -1775,7 +1836,6 @@ select.input {
 /* ---------- Fares database (TICK-P11-05 U10) ---------- */
 /* Railcard notes fold into a Details line; on wider screens the table scrolls inside the panel so
    the filter bar above it and the column heads stay in view. */
-.empty-state-action { margin-top: 8px; }
 .fare-notes-more { margin-top: 2px; }
 .fare-notes-more > summary {
   display: inline-flex;
@@ -1902,3 +1962,11 @@ select.input {
 .zone-postcode { margin-top: 2px; }
 .zone-lines { font-size: var(--fs-small); color: var(--muted); }
 .zone-tariff { font-size: var(--fs-small); }
+
+/* D6: an empty state inside a sideways-scrolling table stays in view on phones */
+td > .empty-state {
+  position: sticky;
+  left: 0;
+  max-width: calc(100vw - 48px);
+  box-sizing: border-box;
+}

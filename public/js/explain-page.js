@@ -3,6 +3,8 @@
 import { explainPrice } from './explain.js';
 import { buildLadder } from './explain-ladder.js';
 import { registerServiceWorker } from './sw-register.js';
+import { initStationPickers } from './station-picker.js';
+import { bindMobileNav } from './ui-utils.js';
 
 const THEME_STORAGE_KEY = 'ticket-tapper-theme';
 const PARAMS = ['from', 'to', 'date', 'time', 'price', 'fare', 'op', 'rc'];
@@ -35,12 +37,20 @@ function initTheme() {
   };
   const sync = () => {
     const dark = effective() === 'dark';
-    const btn = $('theme-toggle');
-    btn.setAttribute('aria-pressed', String(dark));
-    btn.textContent = dark ? 'Day service' : 'Night service';
-    btn.setAttribute('aria-label', dark ? 'Switch to Day service (light mode)' : 'Switch to Night service (dark mode)');
+    const action = dark ? 'Switch to Day service (light mode)' : 'Switch to Night service (dark mode)';
+    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(dark));
+      btn.setAttribute('aria-label', action);
+      btn.title = action;
+      const sun = btn.querySelector('.ico-sun');
+      const moon = btn.querySelector('.ico-moon');
+      if (sun) sun.hidden = !dark;
+      if (moon) moon.hidden = dark;
+      const lbl = btn.querySelector('.theme-toggle-label');
+      if (lbl) lbl.textContent = dark ? 'Day service' : 'Night service';
+    });
   };
-  $('theme-toggle').addEventListener('click', () => {
+  document.querySelectorAll('[data-theme-toggle]').forEach((btn) => btn.addEventListener('click', () => {
     const next = effective() === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = next;
     try {
@@ -49,7 +59,7 @@ function initTheme() {
       // Storage can be blocked
     }
     sync();
-  });
+  }));
   sync();
 }
 
@@ -175,6 +185,7 @@ async function renderLadder(result, input, data) {
 
 async function main() {
   initTheme();
+  bindMobileNav();
   registerServiceWorker();
   let data;
   try {
@@ -186,10 +197,20 @@ async function main() {
   const names = Object.entries(data.stations).sort((a, b) => (a[1] < b[1] ? -1 : 1));
   fillSelect($('ex-from'), names, 'Choose a station');
   fillSelect($('ex-to'), names, 'Choose a station');
+  initStationPickers(document);
   fillSelect($('ex-op'), Object.entries(data.operators).sort((a, b) => (a[1] < b[1] ? -1 : 1)), 'Not sure');
   fillSelect($('ex-rc'), data.meta.railcardNames.map((n) => [n, n]), 'No Railcard');
   const corridors = data.meta.corridors.map(([, long]) => long.replace(/\s*\(.*$/, '')).concat(data.meta.throughLines.map(([, n]) => `${n} through fares`));
-  $('explain-scope').textContent = `Covers journeys to London on the corridors in Ticket Tapper: ${corridors.join(', ')}. Other journeys may be missing or wrong.`;
+  // U13: one line, with the list of lines one tap away
+  const scope = $('explain-scope');
+  scope.textContent = `Covers journeys into London on ${corridors.length} lines and through routes. Other journeys may be missing or wrong. `;
+  const more = document.createElement('details');
+  more.className = 'scope-lines';
+  more.innerHTML = '<summary>Which lines</summary>';
+  const list = document.createElement('p');
+  list.textContent = corridors.join(', ');
+  more.append(list);
+  scope.append(more);
   $('explain-asof').textContent = `Fares data: Rail Data Marketplace fares file ${data.meta.faresSequence}, produced ${data.meta.feedGenerated}. Restriction times are for a weekday, a Saturday and a Sunday around ${data.meta.generatedFor}. Adult standard class, no Railcard unless you choose one.`;
 
   const form = $('explain-form');

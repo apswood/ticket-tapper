@@ -311,3 +311,55 @@ export function savingBarHtml(pct) {
   const step = Math.max(1, Math.min(10, Math.round(pct / 10)));
   return `<span class="saving-bar" aria-hidden="true"><span class="saving-bar-fill sb-${step}"></span></span>`;
 }
+
+/**
+ * TICK-P11-07 (D6): one look for every empty state. `text` is one short line; `action` adds a
+ * button, e.g. { label: 'Reset filters', attr: 'data-fares-reset' }. Attribute names only, no values.
+ */
+export function emptyStateHtml(text, { action = null, tone = 'empty' } = {}) {
+  const role = tone === 'error' ? 'alert' : 'status';
+  const btn = action
+    ? `<button type="button" class="btn compact empty-state-action" ${action.attr}>${escapeHtml(action.label)}</button>`
+    : '';
+  return `<div class="empty-state is-${tone}" role="${role}"><span class="empty-state-icon" aria-hidden="true"></span><p class="empty-state-text">${escapeHtml(text)}</p>${btn}</div>`;
+}
+
+/** D6: a load failure, with a Retry button (reloads the app, which also picks up a newer version). */
+export function errorStateHtml(text, { action = { label: 'Retry', attr: 'data-reload-app' } } = {}) {
+  return emptyStateHtml(text, { action, tone: 'error' });
+}
+
+// ---- Mobile navigation drawer, shared by every page (TICK-P11-07 U13) ----
+
+/** Open or close the sidebar drawer on small screens, moving focus in and back out. */
+export function toggleMobileNav(open) {
+  const sb = document.getElementById('app-sidebar');
+  const bd = document.getElementById('sidebar-backdrop');
+  const btn = document.getElementById('menu-open');
+  const canvas = document.querySelector('.canvas');
+  const mobileBar = document.querySelector('header.mobile-bar');
+  const wasOpen = sb ? sb.classList.contains('open') : false;
+  if (sb) sb.classList.toggle('open', open);
+  if (bd) bd.classList.toggle('open', open);
+  if (btn) btn.setAttribute('aria-expanded', String(open));
+  if (canvas) canvas.inert = Boolean(open);
+  if (mobileBar) mobileBar.inert = Boolean(open);
+  if (open && !wasOpen) {
+    const target = document.getElementById('menu-close') || sb?.querySelector('.nav-item');
+    if (target && typeof target.focus === 'function') target.focus();
+  } else if (!open && wasOpen) {
+    if (btn && typeof btn.focus === 'function') btn.focus();
+  }
+}
+
+/** Wire the menu button, Close, the backdrop and Esc. */
+export function bindMobileNav() {
+  const sb = document.getElementById('app-sidebar');
+  if (!sb) return;
+  document.getElementById('menu-open')?.addEventListener('click', () => toggleMobileNav(!sb.classList.contains('open')));
+  document.getElementById('menu-close')?.addEventListener('click', () => toggleMobileNav(false));
+  document.getElementById('sidebar-backdrop')?.addEventListener('click', () => toggleMobileNav(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sb.classList.contains('open')) toggleMobileNav(false);
+  });
+}

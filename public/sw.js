@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ticket-tapper-v41';
+const CACHE_NAME = 'ticket-tapper-v42';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -52,6 +52,8 @@ const PRECACHE_ASSETS = [
   '/js/nf-dashboard.js',
   '/js/nf-sound.js',
   '/js/recent-searches.js',
+  '/js/station-picker.js',
+  '/js/line-colours.js',
   '/js/view-cross-london.js',
 ];
 
@@ -87,6 +89,49 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/** The cache key of a page shell, or null for any other page. */
+function shellKey(pathname) {
+  if (pathname === '/' || pathname === '/index.html') return '/';
+  if (pathname === '/why-this-price' || pathname === '/why-this-price.html') return '/why-this-price.html';
+  return null;
+}
+
+function offlineShell(url) {
+  return caches
+    .match(url.pathname)
+    .then((cached) => cached || (url.pathname === '/why-this-price' ? caches.match('/why-this-price.html') : null))
+    .then((cached) => cached || caches.match('/index.html'))
+    .then((cached) => cached || caches.match('/'));
+}
+
+// Only keep a fresh shell if every script and stylesheet it names is already cached. A shell from
+// a newer deploy names new fingerprinted files: storing it would break the page offline, so it
+// waits for the new worker, which precaches that build's shell and files together.
+async function shellAssetsCached(html, cache) {
+  const refs = [...html.matchAll(/(?:src|href)="(?:\.?\/)?((?:js|styles)\/[^"?#]+\.(?:js|css))"/g)].map((m) => `/${m[1]}`);
+  for (const ref of refs) {
+    if (!(await cache.match(ref))) return false;
+  }
+  return true;
+}
+
+async function shellFirst(event, request, key) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(key);
+  const refresh = fetch(request).then(async (response) => {
+    if (response && response.ok && response.type === 'basic') {
+      const html = await response.clone().text();
+      if (await shellAssetsCached(html, cache)) await cache.put(key, response.clone());
+    }
+    return response;
+  });
+  if (cached) {
+    event.waitUntil(refresh.catch(() => {}));
+    return cached;
+  }
+  return refresh.catch(() => offlineShell(new URL(request.url)));
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -100,23 +145,14 @@ self.addEventListener('fetch', (event) => {
     (request.headers.get('accept') || '').includes('text/html');
 
   if (isNavigation) {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() =>
-          caches
-            .match(request)
-            .then((cached) => cached || (url.pathname === '/why-this-price' ? caches.match('/why-this-price.html') : null))
-            .then((cached) => cached || caches.match('/index.html'))
-            .then((cached) => cached || caches.match('/'))
-        )
-    );
+    const key = shellKey(url.pathname);
+    // TICK-P11-07 (P6): the two page shells open from cache at once and refresh in the
+    // background; everything else that navigates stays network-first
+    if (key) {
+      event.respondWith(shellFirst(event, request, key));
+      return;
+    }
+    event.respondWith(fetch(request).catch(() => offlineShell(url)));
     return;
   }
 
