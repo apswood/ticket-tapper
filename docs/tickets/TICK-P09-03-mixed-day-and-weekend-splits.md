@@ -25,6 +25,8 @@ In the probe, peak out and evening back gave 225 returns where a split saves 50p
   - `TICK-P09-02`
 - **Blocks (Downstream tickets waiting on this):**
   - `TICK-P09-06`
+  - `TICK-P09-07`
+  - `TICK-P09-10`
 
 ---
 

@@ -21,7 +21,7 @@ The Solari era played the same burst of 6 clicks on every page turn, whatever te
 - **Input Prerequisites (Must be fulfilled before start):**
   - `TICK-P11-01`
 - **Blocks (Downstream tickets waiting on this):**
-  - None
+  - `TICK-P11-07`
 
 ---
 

@@ -21,7 +21,7 @@ Items chosen from the site-wide audit of 11 Dec 2026.
 - **Input Prerequisites (Must be fulfilled before start):**
   - `TICK-P11-01`
 - **Blocks (Downstream tickets waiting on this):**
-  - None
+  - `TICK-P11-07`
 
 ---
 

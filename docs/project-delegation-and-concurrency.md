@@ -245,53 +245,98 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 - [x] **Stream D (`P3`):** `TICK-P08-04` (Dashboard themes: Modern LED and Classic NSE split-flap; dashboard follows the main page selection and filter; Live dashboard button beside Refresh)
 
-### Queue Batch 9 — Milestone M9: Super-Split (proposed, waiting for go-ahead)
+### Queue Batch 9 - Milestone M9: Super-Split
 
-#### Wave 9.1 — Benchmark against other split-ticket sites
+#### Wave 9.1 - Benchmark against other split-ticket sites
 
 - [x] **Stream F (`P2`):** `TICK-P09-01` (Benchmark our splits against other split-ticket sites)
 
-#### Wave 9.2 — Calculator rail splits and coverage (2-way parallel)
+#### Wave 9.2 - Calculator rail splits and coverage (2-way parallel)
 
 - [x] **Stream A (`P1`):** `TICK-P09-02` (Show every rail split in the calculator)
-- [ ] **Stream B (`P3`):** `TICK-P09-05` (More stations, more journeys and journeys with a change)
+- [x] **Stream B (`P3`):** `TICK-P09-05` (More stations, more journeys and journeys with a change)
 
-#### Wave 9.3 — Mixed-day and Railcard splits (2-way parallel)
+#### Wave 9.3 - Mixed-day, Railcard, and one-change splits (3-way parallel)
 
-- [ ] **Stream B (`P2`):** `TICK-P09-03` (Mixed-time days, weekends and different splits each way)
-- [ ] **Stream A (`P2`):** `TICK-P09-04` (Price splits with a Railcard)
+- [x] **Stream B (`P2`):** `TICK-P09-03` (Mixed-time days, weekends and different splits each way)
+- [x] **Stream A (`P2`):** `TICK-P09-04` (Price splits with a Railcard)
+- [x] **Stream B (`P3`):** `TICK-P09-09` (Journeys with a change in the miner, and the restriction codes they surface)
 
-#### Wave 9.4 — Full super-split
+#### Wave 9.4 - Calculator follow-ups and mined stations (4-way parallel)
 
-- [ ] **Stream A (`P2`):** `TICK-P09-06` (One search for the full super-split)
+- [x] **Stream A (`P2`):** `TICK-P09-07` (Mixed-time days in the calculator)
+- [x] **Stream B (`P2`):** `TICK-P09-08` (Railcard validity per ticket from the official discount records)
+- [x] **Stream A (`P2`):** `TICK-P09-10` (Suggest an open return when it beats two singles on different days)
+- [x] **Stream A (`P3`):** `TICK-P09-11` (Mined-only stations and journeys with a change in the calculator)
 
-### Queue Batch 10 — Milestone M10: Convenience Cost explainer
+#### Wave 9.5 - Full super-split
 
-#### Wave 10.1 — Spike
+- [x] **Stream A (`P2`):** `TICK-P09-06` (One search for the full super-split)
+
+#### Wave 9.6 - Contactless, Day Travelcards, and daily caps
+
+- [x] **Stream A (`P3`):** `TICK-P09-12` (Contactless, Day Travelcards and daily caps in the super-split)
+
+### Queue Batch 10 - Milestone M10: Convenience Cost explainer
+
+#### Wave 10.1 - Spike
 
 - [x] **Stream F (`P2`):** `TICK-P10-01` (ADR-0008, fixtures and data sizing)
 
-#### Wave 10.2 — Explain data
+#### Wave 10.2 - Explain data
 
 - [x] **Stream B (`P2`):** `TICK-P10-02` (Explain data build: feed fares, routes and restrictions per pair, including Lumo-only fares)
 
-#### Wave 10.3 — Decoder engine
+#### Wave 10.3 - Decoder engine
 
 - [x] **Stream A (`P2`):** `TICK-P10-03` (Decoder engine with match states, restriction bars and railcards)
 
-#### Wave 10.4 — View
+#### Wave 10.4 - View
 
 - [x] **Stream D (`P2`):** `TICK-P10-04` (The /why-this-price view and traffic path)
 
-#### Wave 10.5 — Coverage and ladder (2-way parallel)
+#### Wave 10.5 - Coverage and ladder (2-way parallel)
 
-- [ ] **Stream B (`P2`):** `TICK-P10-05` (All-pairs coverage across the 95 core stations)
-- [ ] **Stream A (`P2`):** `TICK-P10-06` (Savings ladder)
+- [x] **Stream B (`P2`):** `TICK-P10-05` (All-pairs coverage across the 95 core stations)
+- [x] **Stream A (`P2`):** `TICK-P10-06` (Savings ladder)
 
-#### Wave 10.6 — Refresh runbook and write-up
+#### Wave 10.6 - Refresh runbook and write-up
 
-- [ ] **Stream B (`P3`):** `TICK-P10-07` (Refresh runbook and Convenience Cost write-up)
+- [x] **Stream B (`P3`):** `TICK-P10-07` (Refresh runbook and Convenience Cost write-up)
 
-#### Wave 10.7 — Launch
+#### Wave 10.7 - Launch
 
-- [ ] **Stream D (`P3`):** `TICK-P10-08` (Launch)
+- [x] **Stream D (`P3`):** `TICK-P10-08` (Launch - Done in `v2.11.0`, `62/62` landed)
+
+### Queue Batch 11 - Milestone M11: UI Polish
+
+#### Wave 11.1 - Declutter crowded pages and adopt design rules
+
+- [x] **Stream D (`P3`):** `TICK-P11-01` (Declutter crowded pages and adopt design rules)
+
+#### Wave 11.2 - Polish phase 1 (5-way parallel)
+
+- [x] **Stream D (`P2`):** `TICK-P11-02` (Faster first load and repeat visits)
+- [x] **Stream D (`P3`):** `TICK-P11-03` (Departure board sound that matches what you see)
+- [x] **Stream D (`P3`):** `TICK-P11-04` (Departure board: folding split-flaps, TV mode and shortcuts)
+- [x] **Stream D (`P3`):** `TICK-P11-05` (Page polish: calculator, Next train, anomalies, fares, stations and zones)
+- [x] **Stream D (`P3`):** `TICK-P11-06` (Site-wide polish: toolbar icons, page fades, placeholders and light theme)
+
+#### Wave 11.3 - Polish phase 2
+
+- [x] **Stream D (`P4`):** `TICK-P11-07` (Polish phase 2)
+
+### Queue Batch 12 — Milestone M12: SWR London Commuter Expansion
+
+#### Wave 12.1 — Waterloo to Windsor & Eton Riverside & SWR Planner Patterns
+
+- [x] **Stream A (`P1`):** `TICK-P12-01` (Add Waterloo - Windsor & Eton Riverside (`WNR`) fares and SWR commuter planner routes)
+
+#### Wave 12.2 — SWR Suburban & Outer Commuter Fares
+
+- [x] **Stream A (`P2`):** `TICK-P12-02` (Add SWR Kingston Loop, Shepperton, Hampton Court & Chessington calculator fares)
+- [x] **Stream A (`P2`):** `TICK-P12-03` (Add SWR Epsom, Dorking, Cobham & outer Surrey/Hants calculator fares)
+
+#### Wave 12.3 — Derived Datasets, Benchmark & Boot Budget
+
+- [x] **Stream B (`P3`):** `TICK-P12-04` (Refresh SWR commuter miner splits, anomalies, explainer & benchmark)

@@ -24,6 +24,7 @@ Journeys with a change of train are not mined at all. The new GWML, GEML and Ken
   - `TICK-P09-01`
 - **Blocks (Downstream tickets waiting on this):**
   - `TICK-P09-06`
+  - `TICK-P09-09`
 
 ---
 

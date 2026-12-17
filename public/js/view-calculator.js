@@ -31,8 +31,27 @@ import {
 import { renderCorridor } from './corridor-svg.js';
 import { renderSeasonCallout } from './season-callout.js';
 import { renderRailSplit } from './rail-splits.js';
-import { buildContextualLinksData, renderContextualLinks } from './calc-context-links.js';
-export { renderCorridor, buildContextualLinksData };
+export { renderCorridor };
+
+let contextLinksModPromise = null;
+let contextLinksGen = 0;
+
+function scheduleContextualLinks(res) {
+  const gen = ++contextLinksGen;
+  if (!res || res.sameStation || res.walkingEgg) {
+    const slot = $('calc-context-links');
+    if (slot) {
+      slot.hidden = true;
+      slot.innerHTML = '';
+    }
+    return;
+  }
+  (contextLinksModPromise ||= import('./calc-context-links.js'))
+    .then((m) => {
+      if (gen === contextLinksGen) m.renderContextualLinks(res);
+    })
+    .catch(() => {});
+}
 
 export const isTflZone = (v) =>
   typeof v === 'string' && (v.startsWith('TfL Zone ') || STATION_BY_NAME.get(v)?.route === 'CROSS');
@@ -703,7 +722,7 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
     )
     .join('');
 
-  renderContextualLinks(res);
+  scheduleContextualLinks(res);
 
   requestAnimationFrame(() => {
     syncSegmentedThumb($('in-days'));
@@ -718,7 +737,7 @@ function renderStationSearchResults(which) {
   const container = $(`results-${which}`);
   if (!q) {
     searchEl.removeAttribute('aria-activedescendant');
-    container.innerHTML = `<div class="quick-zone-empty">Type any WCML, ECML, MML, BML, SWML, PDL, WRL, GWML, GEML, SEML, HS1, London NR or Tube station, CRS code, or postcode.</div>`;
+    container.innerHTML = `<div class="quick-zone-empty">Type any WCML, ECML, MML, BML, SWML, PDL, WRL, WNR, GWML, GEML, SEML, HS1, London NR or Tube station, CRS code, or postcode.</div>`;
     return;
   }
   const matches = searchUnifiedStations(q, 8);

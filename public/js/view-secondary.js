@@ -243,7 +243,7 @@ export function renderStations(state) {
   $('stations-count').textContent = `${rows.length} stations`;
   $('stations-chart-title').textContent =
     filter === 'ALL'
-      ? 'Mon–Sun Contactless weekly cap across WCML, ECML, MML, BML, SWML, PDL, WRL and TfL Zones 1–6'
+      ? 'Mon–Sun Contactless weekly cap across WCML, ECML, MML, BML, SWML, PDL, WRL, WNR and TfL Zones 1–6'
       : filter === 'CROSS'
         ? 'Mon–Sun Contactless weekly cap for TfL Zones 1–6'
         : `Mon–Sun Contactless weekly cap along ${filter}`;
@@ -377,7 +377,7 @@ export function renderZonesLookup(state) {
             <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}"${tflNameAttr} data-use-target="from" aria-label="Set ${escapeHtml(s.name)} as From station">From</button>
             <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}"${tflNameAttr} data-use-target="to" aria-label="Set ${escapeHtml(s.name)} as To station">To</button>
           </div>`
-        : `<span class="strategy-na" title="Calculator covers TfL Zones 1–6, WCML, ECML, MML, BML, SWML, PDL and WRL">Zone ${escapeHtml(s.zone)}</span>`;
+        : `<span class="strategy-na" title="Calculator covers TfL Zones 1–6, WCML, ECML, MML, BML, SWML, PDL, WRL and WNR">Zone ${escapeHtml(s.zone)}</span>`;
 
       return `<tr><td><div class="zone-name">${escapeHtml(s.name)}</div>${s.postcode ? `<div class="zone-postcode"><span class="crs-tag">${escapeHtml(s.postcode)}</span></div>` : ''}</td><td><span class="${pillClass}">${escapeHtml(zoneLabel)}</span></td><td class="zone-lines">${s.linesText ? escapeHtml(s.linesText) : '—'}</td><td class="zone-tariff"><div class="num">${escapeHtml(tariff.summary)}</div><div class="strategy-route num">${escapeHtml(tariff.cap)}</div></td><td class="n">${actionHtml}</td></tr>`;
     })

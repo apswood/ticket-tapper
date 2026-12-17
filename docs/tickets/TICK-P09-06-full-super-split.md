@@ -26,8 +26,12 @@ A forum example of the last kind uses a Milton Keynes to Bow Brickhill ticket fo
   - `TICK-P09-03`
   - `TICK-P09-04`
   - `TICK-P09-05`
+  - `TICK-P09-07`
+  - `TICK-P09-08`
+  - `TICK-P09-09`
+  - `TICK-P09-11`
 - **Blocks (Downstream tickets waiting on this):**
-  - None
+  - `TICK-P09-12`
 
 ---
 
@@ -59,7 +63,7 @@ A forum example of the last kind uses a Milton Keynes to Bow Brickhill ticket fo
 
 ---
 
-## 6. What v2.5.0 delivers
+### What v2.5.0 delivers
 - Split parts can use tickets printed from up to 3 stops further back or to 3 stops further on, or to a station a stop or two past the split on another line (the ticket must go via the split station). Only where break of journey is allowed, and valid on both the stretch ridden and the one printed.
 - A Zones 1-2 rail and Tube ticket as the last part, from any station the train calls at.
 - The fewest tickets within 50p of the cheapest is offered alongside the cheapest (never instead, so nothing gets dearer).
@@ -68,7 +72,9 @@ A forum example of the last kind uses a Milton Keynes to Bow Brickhill ticket fo
 
 Moved to TICK-P09-12: contactless from stations outside the zones (with "leave the train to touch in"), Day Travelcards (Zones 1-6) as the last part, and daily caps over several London trips.
 
-## 7. Verification Method & Commands
+---
+
+## 6. Verification Method & Commands
 ```bash
 npm run build:mined-anomalies
 npm test
