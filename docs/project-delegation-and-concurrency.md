@@ -309,4 +309,4 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 12.3 — Derived Datasets, Benchmark & Boot Budget
 
-- [ ] **Stream B (`P3`):** `TICK-P12-04` (Refresh SWR commuter miner splits, anomalies, explainer & benchmark)
+- [x] **Stream B (`P3`):** `TICK-P12-04` (Refresh SWR commuter miner splits, anomalies, explainer & benchmark)

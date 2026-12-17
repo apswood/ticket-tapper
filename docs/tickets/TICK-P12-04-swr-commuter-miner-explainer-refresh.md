@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M12 (SWR London Commuter Expansion)
 - **Stream Classification:** Stream B (Build/Data)
 - **Target Branch:** `feat/m12-swr-miner-explainer-refresh`
-- **Status:** Open (16 Dec 2026)
+- **Status:** Done (17 Dec 2026)
 
 ---
 
@@ -46,8 +46,8 @@ Once all new SWR commuter branches are present in `public/js/data.js`, regenerat
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Mined splits, anomalies, and `/why-this-price` include the new SWR commuter branches cleanly.
-- [ ] `npm run benchmark:splits`, `npm run verify:fares`, `npm test`, `npm run check`, `npm run check:dist`, and `npm run test:ui` exit `0`.
+- [x] Mined splits, anomalies, and `/why-this-price` include the new SWR commuter branches cleanly.
+- [x] `npm run benchmark:splits`, `npm run verify:fares`, `npm test`, `npm run check`, `npm run check:dist`, and `npm run test:ui` exit `0`.
 
 ---
 
