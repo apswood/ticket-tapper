@@ -217,3 +217,13 @@ test('fastest never prefers a leg whose time is unknown to one whose time is kno
   const { best } = solve({ ...base, calls: calls('AAA', 'CCC'), options: { ...base.options, optimise: 'fastest' }, edgeProviders: [mk('cheap', null), mk('known', 5)] });
   assert.equal(best.tickets[0].label, 'known');
 });
+
+test('journey type is explicit: results say one-way, and a return gives no answer instead of mixing fare types', () => {
+  const table = { 'AAA-CCC': [tier(10)], 'AAA-BBB': [tier(3)], 'BBB-CCC': [tier(4)] };
+  const args = { ...base, calls: calls('AAA', 'BBB', 'CCC'), edgeProviders: [rail(table)] };
+  assert.equal(solve(args).best.journeyType, 'single');
+  const r = solve({ ...args, options: { ...base.options, journeyType: 'return' } });
+  assert.equal(r.best, null);
+  assert.equal(r.journeyType, 'return');
+  assert.match(r.unsupported, /not priced yet/);
+});

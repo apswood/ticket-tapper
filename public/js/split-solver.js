@@ -312,6 +312,7 @@ function pickSimplest(cands) {
  * @returns {{best: Result|null, alternatives: Result[]}}
  *
  * @typedef {object} Result
+ * @property {'single'} journeyType  one-way tickets; savings are against a one-way through fare
  * @property {number} totalPence
  * @property {{from:string,to:string,type:string,pence:number,restriction:string,confidence:string,label:string,minutes:number}[]} tickets
  * @property {number} savingVsThroughPence  against the cheapest single ticket for the whole journey; 0 when there is none
@@ -334,6 +335,10 @@ export function solve({
   destination = null,
 }) {
   if (!Array.isArray(calls) || calls.length < 2) return { best: null, alternatives: [] };
+  // Tickets here are one-way. A return needs outward and return trains priced together, which is not modelled yet, so it
+  // gives no answer rather than a one-way price that would be compared with a return fare.
+  const journeyType = options.journeyType === 'return' ? 'return' : 'single';
+  if (journeyType === 'return') return { best: null, alternatives: [], journeyType, unsupported: 'Return journeys are not priced yet.' };
   const maxTickets = Math.max(1, Math.min(MAX_TICKETS, Math.floor(options.maxTickets ?? 3)));
   const optimise = options.optimise || 'cheapest';
   const penceOfMinute = ((options.valueOfTimePerHour ?? 0) * 100) / 60;
@@ -444,6 +449,7 @@ export function solve({
     if (p.legs.some((e) => e.type === 'payg')) notes.push('Contactless prices are estimates. Touch in and out with the same card, and check the fare on the day.');
     if (through == null) notes.push('There is no single ticket for the whole journey to compare with.');
     return {
+      journeyType,
       totalPence: p.pence,
       tickets: p.legs.map((e) => ({
         from: e.from,
