@@ -16,7 +16,13 @@ import { STACK_CORRIDORS, STACK_META, loadStackTiers } from './stack-corridors.j
 
 // Four tickets never beat three on the 669 sampled trains (scripts/build-stack-oracle.mjs), so the ceiling is three
 export const MAX_TICKETS = 3;
-export const CAPABILITIES = Object.freeze({ buses: true, maxTickets: MAX_TICKETS });
+// `buses` is true only once a bus provider is registered (see `preload`), so the screen can show a hint until then
+export const CAPABILITIES = Object.freeze({
+  get buses() {
+    return registered.has('bus');
+  },
+  maxTickets: MAX_TICKETS,
+});
 /** Nobody should carry three tickets to save 10p: the fewest tickets within this many pence of the cheapest wins "simplest". */
 export const SIMPLER_WITHIN_PENCE = 50;
 const CONFIDENCE_RANK = { exact: 0, estimate: 1, check: 2 };
@@ -78,9 +84,24 @@ export function corridorsFor(crsList) {
     .map(([id]) => id);
 }
 
+// Once the bus module is on main, set this to a function that dynamically imports it. Until then the caller can pass `loadBus`, and buses stay off.
+const DEFAULT_BUS_LOADER = null;
+
 /** Loads the ticket tables for the stops. Call, and await, before `solve`. Resolves to the corridor ids it found. */
-export async function preload(crsList) {
+export async function preload(crsList, { buses = false, busLinks = [], loadBus = DEFAULT_BUS_LOADER } = {}) {
   const ids = corridorsFor(crsList);
+  // Bus fares load only when asked for, so the bus code stays out of boot. A missing or failed module leaves buses off.
+  const bus =
+    buses && loadBus && !registered.has('bus')
+      ? Promise.resolve()
+          .then(loadBus)
+          .then((m) => {
+            const create = m.createBusProvider || m.createBusEdgeProvider;
+            if (create) registerEdgeProvider('bus', create({ enabled: true, links: busLinks }));
+          })
+          .catch(() => {})
+      : null;
+  await bus;
   const zones = tflZones
     ? null
     : import('./tfl-zones.js')
