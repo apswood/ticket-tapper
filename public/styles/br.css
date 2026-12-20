@@ -2647,3 +2647,6 @@ span.planner-origin-label {
 /* Column headers and phone labels in sentence case */
 .planner-table thead th,
 .planner-table td[data-label]::before { text-transform: none; letter-spacing: normal; }
+
+/* No empty band above the tabs when the heading is visually hidden */
+.journey-head[data-collapsed="true"] .title-row { margin-bottom: 0; min-height: 0; }

@@ -514,7 +514,7 @@ function renderSolverCards(trains, prices, ranked) {
         : '';
     const quickestSame = ranked?.quickest && ranked.quickest.serviceId === cheapest.serviceId;
     cheapEl.innerHTML = `
-      <div class="planner-card-head"><span class="pill pos">Cheapest Valid Ticket</span></div>
+      <div class="planner-card-head"><span class="pill pos">Cheapest valid ticket</span></div>
       <div class="planner-card-main num">${escapeHtml(priceLabel(p.totalPence))} <small>one way</small></div>
       <div class="planner-card-sub">
         <strong>${escapeHtml(svc.std)}</strong> from <span class="crs-tag">${escapeHtml(svc.originCrs)}</span> ${escapeHtml(svc.originName)} (arr ${escapeHtml(svc.estimatedArrival)}) · ${how}
@@ -625,7 +625,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
       const etdNote = q.etd && !/^on time$/i.test(q.etd) ? ` · Exp ${q.etd}` : '';
       quickestEl.innerHTML = `
         <div class="planner-card-head">
-          <span class="pill accent">Quickest Arrival</span>
+          <span class="pill accent">Quickest arrival</span>
           <span class="crs-tag">${escapeHtml(q.originCrs)}</span>
         </div>
         <div class="planner-card-main num">Arr ${escapeHtml(q.estimatedArrival)} <small>(${num(q.totalDoorToDoorMins)} min door-to-door)</small></div>
@@ -640,7 +640,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
       `;
     } else {
       quickestEl.innerHTML = `
-        <div class="planner-card-head"><span class="pill accent">Quickest Arrival</span></div>
+        <div class="planner-card-head"><span class="pill accent">Quickest arrival</span></div>
         <div class="planner-card-main">-</div>
         <div class="planner-card-sub">No matching departures found for the selected origins.</div>
       `;
@@ -659,7 +659,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
           : 'Matches quickest fare';
       cheapestEl.innerHTML = `
         <div class="planner-card-head">
-          <span class="pill pos">Cheapest Valid Ticket</span>
+          <span class="pill pos">Cheapest valid ticket</span>
         </div>
         <div class="planner-card-main num">${escapeHtml(formatGbp(tier.price))} <small>${escapeHtml(tier.label)}</small></div>
         <div class="planner-card-sub">
@@ -671,7 +671,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
       `;
     } else {
       cheapestEl.innerHTML = `
-        <div class="planner-card-head"><span class="pill pos">Cheapest Valid Ticket</span></div>
+        <div class="planner-card-head"><span class="pill pos">Cheapest valid ticket</span></div>
         <div class="planner-card-main">-</div>
         <div class="planner-card-sub">No valid ticket tiers available on listed services.</div>
       `;
