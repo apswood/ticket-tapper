@@ -38,7 +38,6 @@ const PRECACHE_ASSETS = [
   '/js/planner-fares.js',
   '/js/split-solver.js',
   '/js/stack-corridors.js',
-  '/js/stack-tiers-wcml.js',
   '/js/journey-planner.js',
   '/js/line-patterns.js',
   '/js/london-graph.js',

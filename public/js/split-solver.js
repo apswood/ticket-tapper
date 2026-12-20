@@ -14,7 +14,8 @@ import { tflZonalFare, cheapestTflZonePair } from './engine.js';
 import { getRdmStationInfo } from './rdm-stations.js';
 import { STACK_CORRIDORS, STACK_META, loadStackTiers } from './stack-corridors.js';
 
-export const MAX_TICKETS = 4;
+// Four tickets never beat three on the 669 sampled trains (scripts/build-stack-oracle.mjs), so the ceiling is three
+export const MAX_TICKETS = 3;
 export const CAPABILITIES = Object.freeze({ buses: true, maxTickets: MAX_TICKETS });
 /** Nobody should carry three tickets to save 10p: the fewest tickets within this many pence of the cheapest wins "simplest". */
 export const SIMPLER_WITHIN_PENCE = 50;
@@ -212,9 +213,24 @@ export function createPaygProvider({ zonesOf }) {
   };
 }
 
-/** Providers the screen can use without building its own: rail, contactless and `extra` (for example buses). Pass `zonesOf: null` to leave contactless out. */
-export function defaultEdgeProviders({ zonesOf = zonesOfCrs, extra = [] } = {}) {
-  return [createRailProvider(), ...(zonesOf ? [createPaygProvider({ zonesOf })] : []), ...extra];
+const registered = new Map();
+/** Lets another module offer a provider by name, so the screen never needs to know about it. Buses register as 'bus'. */
+export function registerEdgeProvider(id, provider) {
+  if (provider) registered.set(id, provider);
+  else registered.delete(id);
+}
+
+/**
+ * Providers the screen can use without building its own: rail, contactless, the bus provider when `buses` is true and one is
+ * registered, and `extra`. Pass `zonesOf: null` to leave contactless out.
+ */
+export function defaultEdgeProviders({ zonesOf = zonesOfCrs, extra = [], buses = false } = {}) {
+  return [
+    createRailProvider(),
+    ...(zonesOf ? [createPaygProvider({ zonesOf })] : []),
+    ...(buses && registered.has('bus') ? [registered.get('bus')] : []),
+    ...extra,
+  ];
 }
 
 // --- Step-free -------------------------------------------------------------------------------------------------------
@@ -306,6 +322,23 @@ export function solve({
   // One-tap step-free mode: a ticket whose start or end is not known to be step-free is dropped, never guessed
   const stepFreeOf = options.stepFreeOf || stepFreeOfCrs;
   const needStepFree = Boolean(options.stepFree);
+  // Only where the passenger actually gets on or off matters: the ends of the journey and of the train. A split stop is not one,
+  // because they stay on board there.
+  const firstCall = nodes.findIndex((n) => n.isCall);
+  const lastCall = N - 1 - [...nodes].reverse().findIndex((n) => n.isCall);
+  const access = new Set([0, N - 1, firstCall, lastCall]);
+  const accessCrs = new Set([...access].map((idx) => nodes[idx].crs));
+  // A ticket's status counts only the stations where the passenger boards or alights, not a split stop they stay on board at
+  const ticketStepFree = (e) => {
+    const ends = [e.from, e.to].filter((crs) => accessCrs.has(crs)).map(stepFreeOf);
+    return ends.every((v) => v === 'full') ? 'full' : ends.includes('unknown') ? 'unknown' : 'partial';
+  };
+  const okStepFree = (idx) => !access.has(idx) || stepFreeOf(nodes[idx].crs) === 'full';
+
+  // An unknown time never beats a known one when ranking by speed
+  const UNKNOWN_MINUTES = 1e4;
+  const score = (e) =>
+    optimise === 'fastest' ? (e.minutes ?? UNKNOWN_MINUTES) * 1e7 + e.pence : e.pence + (e.minutes || 0) * penceOfMinute;
 
   // Every usable edge, cheapest per (pair, ticket count) so that "simplest" can still choose
   const edges = Array.from({ length: N }, () => Array.from({ length: N }, () => []));
@@ -315,13 +348,13 @@ export function solve({
       // Tickets start where passengers can board and end where they can alight, which is what makes a split stop legal
       if (!nodes[i].pickUp || !nodes[j].setDown) continue;
       const pairCtx = { ...ctx, tapMinute: parseHHMM(nodes[i].arr ?? nodes[i].dep), dayTaps: options.dayTaps || [], stepFree: needStepFree };
-      if (needStepFree && !(stepFreeOf(nodes[i].crs) === 'full' && stepFreeOf(nodes[j].crs) === 'full')) continue;
+      if (needStepFree && !(okStepFree(i) && okStepFree(j))) continue;
       for (const p of edgeProviders) {
         for (const e of p.edgesFor(nodes[i], nodes[j], pairCtx) || []) {
           if (!e?.validity?.ok || !Number.isFinite(e.pence) || e.pence < 0) continue;
           const tickets = e.tickets ?? 1;
           // minutes: null means the provider does not know. It ranks as 0 but the result says the effort is not fully known
-          const cost = e.pence + (e.minutes || 0) * penceOfMinute;
+          const cost = score(e);
           const cur = best.get(tickets);
           if (!cur || cost < cur.cost) best.set(tickets, { cost, edge: { minutes: 0, tickets, ...e } });
         }
@@ -332,7 +365,6 @@ export function solve({
 
   // Dynamic programme. cost[j][k]: cheapest way to reach node j having bought k tickets.
   // 'fastest' puts walking and waiting first and money second.
-  const score = (e) => (optimise === 'fastest' ? (e.minutes || 0) * 1e7 + e.pence : e.pence + (e.minutes || 0) * penceOfMinute);
   const INF = Infinity;
   const cost = Array.from({ length: N }, () => new Array(maxTickets + 1).fill(INF));
   const back = Array.from({ length: N }, () => new Array(maxTickets + 1).fill(null));
@@ -401,7 +433,7 @@ export function solve({
         confidence: e.confidence,
         label: e.label,
         minutes: e.minutes === null ? null : e.minutes || 0,
-        stepFree: stepFreeOf(e.from) === 'full' && stepFreeOf(e.to) === 'full' ? 'full' : stepFreeOf(e.from) === 'unknown' || stepFreeOf(e.to) === 'unknown' ? 'unknown' : 'partial',
+        stepFree: ticketStepFree(e),
         stepFreeNotes: [stepFreeNote(e.from), stepFreeNote(e.to)],
       })),
       throughPence: through,

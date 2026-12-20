@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
-import { createRailProvider, createPaygProvider, dayTypeOf, defaultEdgeProviders, preload, registerTiers, solve, zonesOfCrs } from '../public/js/split-solver.js';
+import { MAX_TICKETS, CAPABILITIES, registerEdgeProvider, createRailProvider, createPaygProvider, dayTypeOf, defaultEdgeProviders, preload, registerTiers, solve, zonesOfCrs } from '../public/js/split-solver.js';
 import { STACK_TIERS } from '../public/js/stack-tiers-wcml.js';
 
 const calls = (...crs) => crs.map((c, i) => ({ crs: c, arr: i ? `10:${String(i * 10).padStart(2, '0')}` : null, dep: i < crs.length - 1 ? `10:${String(i * 10).padStart(2, '0')}` : null }));
@@ -96,15 +96,6 @@ test('effort: value of time prices a walk, and unknown minutes are reported as u
   assert.equal(run(0, 10).confidence, 'estimate');
 });
 
-test('step-free mode drops tickets that start or end at a station not known to be step-free', () => {
-  const table = { 'AAA-CCC': [tier(10)], 'AAA-BBB': [tier(3)], 'BBB-CCC': [tier(4)] };
-  const opts = { ...base.options, stepFree: true, stepFreeOf: (crs) => (crs === 'BBB' ? 'unknown' : 'full') };
-  const { best } = solve({ ...base, calls: calls('AAA', 'BBB', 'CCC'), options: opts, edgeProviders: [rail(table)] });
-  assert.equal(best.totalPence, 1000);
-  assert.ok(best.tickets.every((t) => t.stepFree === 'full'));
-  assert.ok(best.tickets[0].stepFreeNotes.length === 2);
-});
-
 test('contactless is priced from the zones and loses to a cheaper rail ticket', () => {
   const zones = { AAA: [1], BBB: [3] };
   const payg = createPaygProvider({ zonesOf: (c) => zones[c] || null });
@@ -126,10 +117,10 @@ test('oracle fixture covers both days and a spread of journeys', () => {
   assert.ok(new Set(oracle.cases.map((c) => `${c.from}-${c.to}`)).size >= 12);
 });
 
-test('matches the miner to the penny on every sample train, for 1 to 4 tickets', () => {
+test('matches the miner to the penny on every sample train, for 1 to 3 tickets', () => {
   const wrong = [];
   for (const c of oracle.cases) {
-    for (let k = 1; k <= 4; k++) {
+    for (let k = 1; k <= 3; k++) {
       const miner = Math.min(...Object.entries(c.miner).filter(([n]) => +n <= k).map(([, v]) => v));
       const { best } = solve({ calls: c.calls, departIso: `${c.date}T${c.dep}`, options: { maxTickets: k, stepFreeOf: stepFree }, operatorCode: c.toc, edgeProviders: [createRailProvider()] });
       const mine = best ? best.totalPence : Infinity;
@@ -187,4 +178,30 @@ test('Watford Junction to Euston: paper ticket to Harrow, contactless inside the
   assert.deepEqual(best.tickets.map((t) => t.type), ['single', 'payg']);
   assert.equal(best.confidence, 'estimate');
   assert.ok(best.notes.some((n) => /Contactless/.test(n)));
+});
+
+test('step-free mode checks only where the passenger boards and alights, not a split stop', () => {
+  const table = { 'AAA-CCC': [tier(10)], 'AAA-BBB': [tier(3)], 'BBB-CCC': [tier(4)] };
+  const opts = { ...base.options, stepFree: true, stepFreeOf: (crs) => (crs === 'BBB' ? 'unknown' : 'full') };
+  const { best } = solve({ ...base, calls: calls('AAA', 'BBB', 'CCC'), options: opts, edgeProviders: [rail(table)] });
+  assert.equal(best.totalPence, 700, 'the split at BBB is allowed: they stay on the train');
+  assert.deepEqual(best.tickets.map((t) => t.stepFree), ['full', 'full']);
+  const end = { ...opts, stepFreeOf: (crs) => (crs === 'CCC' ? 'unknown' : 'full') };
+  assert.equal(solve({ ...base, calls: calls('AAA', 'BBB', 'CCC'), options: end, edgeProviders: [rail(table)] }).best, null, 'an alighting station that is not step-free rules every ticket out');
+});
+
+test('the ticket ceiling is three, and the bus provider is included only when buses is on', () => {
+  assert.equal(MAX_TICKETS, 3);
+  assert.equal(CAPABILITIES.maxTickets, 3);
+  registerEdgeProvider('bus', { id: 'bus', edgesFor: () => [] });
+  assert.deepEqual(defaultEdgeProviders({ buses: true }).map((p) => p.id), ['rail', 'payg', 'bus']);
+  assert.deepEqual(defaultEdgeProviders({ buses: false }).map((p) => p.id), ['rail', 'payg']);
+  registerEdgeProvider('bus', null);
+  assert.deepEqual(defaultEdgeProviders({ buses: true }).map((p) => p.id), ['rail', 'payg']);
+});
+
+test('fastest never prefers a leg whose time is unknown to one whose time is known', () => {
+  const mk = (id, minutes) => ({ id, edgesFor: (a, b) => (a.crs === 'AAA' && b.crs === 'CCC' ? [{ from: 'AAA', to: 'CCC', pence: id === 'cheap' ? 100 : 900, minutes, validity: { ok: true }, confidence: 'exact', label: id, type: 'walk' }] : []) });
+  const { best } = solve({ ...base, calls: calls('AAA', 'CCC'), options: { ...base.options, optimise: 'fastest' }, edgeProviders: [mk('cheap', null), mk('known', 5)] });
+  assert.equal(best.tickets[0].label, 'known');
 });
