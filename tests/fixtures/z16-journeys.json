@@ -1,0 +1,274 @@
+{
+  "schemaVersion": 1,
+  "description": "Milestone M13 Zones 1-6, NR Z4-6, dual-zone, cross-corridor, Thames-barrier negative walks, Battersea Power Station integrity, duplicate hub disambiguation, and security helper golden regression matrix.",
+  "meta": {
+    "minTflStationCount": 663,
+    "latencyBudgetMs": 50
+  },
+  "intraLondon": [
+    {
+      "id": "stratford-to-canary-wharf",
+      "input": {
+        "from": "TfL Zone 2/3",
+        "fromTflName": "Stratford",
+        "to": "TfL Zone 2",
+        "toTflName": "Canary Wharf",
+        "railcard": "None",
+        "travelWindow": "Weekday Off-Peak",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day",
+        "journeyType": "Return (Same Day)"
+      },
+      "expect": {
+        "daily": 4.4,
+        "provenance": "zone-estimate",
+        "sameStation": false
+      }
+    },
+    {
+      "id": "putney-to-euston",
+      "input": {
+        "from": "NR:Putney",
+        "to": "London Euston",
+        "railcard": "None",
+        "travelWindow": "Weekday Off-Peak",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day",
+        "journeyType": "Return (Same Day)"
+      },
+      "expect": {
+        "daily": 8.9,
+        "provenance": "zone-estimate",
+        "sameStation": false
+      }
+    },
+    {
+      "id": "richmond-to-stratford",
+      "input": {
+        "from": "NR:Richmond",
+        "to": "TfL Zone 2/3",
+        "toTflName": "Stratford",
+        "railcard": "None",
+        "travelWindow": "Weekday Off-Peak",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day",
+        "journeyType": "Return (Same Day)"
+      },
+      "expect": {
+        "daily": 4.6,
+        "provenance": "zone-estimate",
+        "sameStation": false
+      }
+    },
+    {
+      "id": "heathrow-to-liverpool-street",
+      "input": {
+        "from": "TfL Zone 6",
+        "fromTflName": "Heathrow Terminals 2 & 3",
+        "to": "London Liverpool Street",
+        "railcard": "None",
+        "travelWindow": "Weekday Off-Peak",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day",
+        "journeyType": "Return (Same Day)"
+      },
+      "expect": {
+        "daily": 8,
+        "provenance": "zone-estimate",
+        "sameStation": false
+      }
+    }
+  ],
+  "nrZ4To6": [
+    {
+      "id": "nr-barking",
+      "stationId": "NR:Barking",
+      "expect": { "name": "Barking", "zone": "4", "isNr": true }
+    },
+    {
+      "id": "nr-richmond",
+      "stationId": "NR:Richmond",
+      "expect": { "name": "Richmond", "crs": "RMD", "zone": "4", "isNr": true }
+    },
+    {
+      "id": "nr-bromley-south-to-watford-junction",
+      "stationId": "NR:Bromley South",
+      "expect": { "name": "Bromley South", "zone": "5", "isNr": true },
+      "journey": {
+        "from": "NR:Bromley South",
+        "to": "Watford Junction",
+        "railcard": "None",
+        "travelWindow": "Weekday Off-Peak",
+        "londonZones": "None (Terminus only)",
+        "daysLabel": "1 day",
+        "journeyType": "Return (Same Day)"
+      },
+      "expectJourney": {
+        "daily": 24.1,
+        "provenance": "check-contactless",
+        "sameStation": false
+      }
+    }
+  ],
+  "dualZone": [
+    {
+      "id": "bowes-park-to-bounds-green",
+      "fromName": "Bowes Park",
+      "toName": "Bounds Green",
+      "expect": {
+        "fromZone": "3/4",
+        "toZone": "3/4",
+        "fromCalcStation": "TfL Zone 3",
+        "toCalcStation": "TfL Zone 3",
+        "daily": 4.4,
+        "provenance": "zone-estimate",
+        "sameStation": false
+      }
+    },
+    {
+      "id": "hendon-to-hendon-central",
+      "fromName": "Hendon",
+      "toName": "Hendon Central",
+      "expect": {
+        "fromZone": "3/4",
+        "toZone": "3/4",
+        "fromCalcStation": "TfL Zone 3",
+        "toCalcStation": "TfL Zone 3",
+        "daily": 4.4,
+        "provenance": "zone-estimate",
+        "sameStation": false
+      }
+    }
+  ],
+  "crossCorridor": [
+    {
+      "id": "reading-to-chelmsford",
+      "from": "Reading",
+      "to": "Chelmsford",
+      "expect": {
+        "ok": true,
+        "minOptions": 2,
+        "sameRoute": false,
+        "provenance": "zone-estimate",
+        "fromHub": "PAD",
+        "toHub": "LST"
+      }
+    },
+    {
+      "id": "guildford-to-mkc",
+      "from": "Guildford",
+      "to": "Milton Keynes Central",
+      "expect": {
+        "ok": true,
+        "minOptions": 1,
+        "sameRoute": true,
+        "provenance": "zone-estimate"
+      }
+    },
+    {
+      "id": "brighton-to-mkc",
+      "from": "Brighton",
+      "to": "Milton Keynes Central",
+      "expect": {
+        "ok": true,
+        "minOptions": 2,
+        "sameRoute": false,
+        "provenance": "zone-estimate"
+      }
+    }
+  ],
+  "thamesBarriers": [
+    {
+      "id": "chiswick-to-kew-gardens",
+      "fromName": "Chiswick",
+      "toName": "Kew Gardens",
+      "expect": {
+        "crossesThames": true,
+        "barrierBlocked": true,
+        "barrierApplied": true,
+        "ok": false,
+        "crossingIncludes": "Kew Bridge"
+      }
+    },
+    {
+      "id": "barnes-to-putney-bridge",
+      "fromName": "Barnes",
+      "toName": "Putney Bridge",
+      "expect": {
+        "crossesThames": true,
+        "barrierBlocked": true,
+        "barrierApplied": true,
+        "ok": false,
+        "crossingIncludes": "Bridge"
+      }
+    },
+    {
+      "id": "greenwich-to-north-greenwich",
+      "fromName": "Greenwich",
+      "toName": "North Greenwich",
+      "expect": {
+        "crossesThames": true,
+        "barrierBlocked": true,
+        "barrierApplied": true,
+        "ok": false,
+        "crossingIncludes": "Greenwich Peninsula"
+      }
+    },
+    {
+      "id": "woolwich-arsenal-to-king-george-v",
+      "fromName": "Woolwich Arsenal",
+      "toName": "King George V",
+      "expect": {
+        "crossesThames": true,
+        "barrierBlocked": false,
+        "barrierApplied": true,
+        "ok": true,
+        "crossingIncludes": "Woolwich Foot Tunnel",
+        "requiresStepFreeCaveat": true
+      }
+    }
+  ],
+  "nameIntegrity": {
+    "batterseaPowerStation": {
+      "id": "940GZZBPSUST",
+      "exactName": "Battersea Power Station",
+      "forbiddenName": "Battersea Power"
+    },
+    "duplicateHubs": [
+      { "name": "Bethnal Green", "minCount": 2 },
+      { "name": "Edgware Road", "minCount": 2 },
+      { "name": "West Hampstead", "minCount": 2 },
+      { "name": "Paddington", "minCount": 3 },
+      { "name": "Hammersmith", "minCount": 2 },
+      { "name": "Shepherd's Bush", "minCount": 2 }
+    ]
+  },
+  "securityHelpers": {
+    "clampWalkMinutes": [
+      { "input": 0, "expected": 0 },
+      { "input": 5, "expected": 5 },
+      { "input": 10, "expected": 10 },
+      { "input": 20, "expected": 20 },
+      { "input": 30, "expected": 30 },
+      { "input": 45, "expected": 30 },
+      { "input": "15", "expected": 15 },
+      { "input": "99", "expected": 30 },
+      { "input": -5, "expected": 10 },
+      { "input": 7.5, "expected": 10 },
+      { "input": "abc", "expected": 10 },
+      { "input": "10;drop", "expected": 10 },
+      { "input": null, "expected": 10 }
+    ],
+    "buildSafeExternalUrl": [
+      { "input": "https://www.brfares.com/!faredetail?orig=EUS&dest=MKC", "valid": true },
+      { "input": "https://www.nationalrail.co.uk/", "valid": true },
+      { "input": "http://www.brfares.com/", "valid": false },
+      { "input": "https://evil.example.com/", "valid": false },
+      { "input": "javascript:alert(1)", "valid": false },
+      { "input": "https://user:pass@www.brfares.com/", "valid": false },
+      { "input": "https://www.brfares.com:8443/", "valid": false },
+      { "input": "https://www.brfares.com\\evil", "valid": false },
+      { "input": "", "valid": false }
+    ]
+  }
+}
