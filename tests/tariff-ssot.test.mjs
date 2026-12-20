@@ -146,19 +146,25 @@ test('walk-time presets, clampWalkMinutes, and buildSafeExternalUrl enforce stri
 
   assert.equal(clampWalkMinutes(0), 0);
   assert.equal(clampWalkMinutes('0'), 0);
-  assert.equal(clampWalkMinutes(-1), 0);
-  assert.equal(clampWalkMinutes(-5), 0);
-  assert.equal(clampWalkMinutes(15.7), 15);
-  assert.equal(clampWalkMinutes('15.7'), 15);
+  assert.equal(clampWalkMinutes(15), 15);
+  assert.equal(clampWalkMinutes('20'), 20);
+  assert.equal(clampWalkMinutes(45), 30);
+  assert.equal(clampWalkMinutes('99'), 30);
   assert.equal(clampWalkMinutes(999), 30);
+  assert.equal(clampWalkMinutes(-1), 10);
+  assert.equal(clampWalkMinutes(-5, 10), 10);
+  assert.equal(clampWalkMinutes('-5', 10), 10);
+  assert.equal(clampWalkMinutes(15.7), 10);
+  assert.equal(clampWalkMinutes('15.7'), 10);
   assert.equal(clampWalkMinutes(NaN), 10);
   assert.equal(clampWalkMinutes(Infinity), 10);
   assert.equal(clampWalkMinutes(-Infinity), 10);
   assert.equal(clampWalkMinutes('abc'), 10);
   assert.equal(clampWalkMinutes('15px'), 10);
   assert.equal(clampWalkMinutes(''), 10);
-  assert.equal(clampWalkMinutes(null), 10);
+  assert.equal(clampWalkMinutes(null, 5), 5);
   assert.equal(clampWalkMinutes(true), 10);
+  assert.equal(clampWalkMinutes(undefined, 99), 10);
 
   assert.equal(
     buildSafeExternalUrl('https://www.brfares.com/!fares?orig=EUS&dest=MKC&expert=on'),
@@ -168,11 +174,18 @@ test('walk-time presets, clampWalkMinutes, and buildSafeExternalUrl enforce stri
     buildSafeExternalUrl('https://www.nationalrail.co.uk/ticket-types/validity/km/'),
     'https://www.nationalrail.co.uk/ticket-types/validity/km/'
   );
+  assert.equal(buildSafeExternalUrl('https://WWW.NATIONALRAIL.CO.UK/journey'), 'https://www.nationalrail.co.uk/journey');
+  assert.equal(buildSafeExternalUrl('  https://www.brfares.com/  '), 'https://www.brfares.com/');
   assert.equal(buildSafeExternalUrl('javascript:alert(1)'), null);
   assert.equal(buildSafeExternalUrl('http://www.brfares.com/!fares?orig=EUS&dest=MKC'), null);
   assert.equal(buildSafeExternalUrl('https://www.brfares.com.evil.example/!fares'), null);
+  assert.equal(buildSafeExternalUrl('https://sub.www.brfares.com/!fares'), null);
   assert.equal(buildSafeExternalUrl('https://user:pass@www.brfares.com/!fares'), null);
   assert.equal(buildSafeExternalUrl('https://www.brfares.com:8443/!fares'), null);
+  assert.equal(buildSafeExternalUrl('https://evil.example\\@www.brfares.com/!fares'), null);
   assert.equal(buildSafeExternalUrl('https://www.brfares.com/\n!fares'), null);
   assert.equal(buildSafeExternalUrl('data:text/html,<script>alert(1)</script>'), null);
+  assert.equal(buildSafeExternalUrl('https://www.brfares.com/', []), null);
+  assert.equal(buildSafeExternalUrl('https://www.brfares.com/', null), null);
+  assert.equal(buildSafeExternalUrl('https://www.brfares.com/', 'www.brfares.com'), null);
 });

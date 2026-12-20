@@ -21,6 +21,7 @@ import {
 } from '../public/js/osi-data.js';
 import { TFL_STATIONS } from '../public/js/tfl-zones.js';
 import { findCrossLondonRoutes } from '../public/js/pathfinder.js';
+import { staticImports } from '../scripts/build-dist.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -35,14 +36,31 @@ function haversineM(a, b) {
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-test('london-graph.js stays lean (< 35 KB raw) and strictly lazy-loaded outside index.html boot', () => {
+test('london-graph.js stays lean (< 35 KB raw) and strictly lazy-loaded outside static boot graphs', () => {
   const graphPath = path.join(ROOT, 'public', 'js', 'london-graph.js');
   const bytes = fs.statSync(graphPath).size;
   assert.ok(bytes < 35 * 1024, `Expected london-graph.js < 35 KB raw, got ${bytes} bytes`);
 
-  const indexHtml = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
-  assert.doesNotMatch(indexHtml, /london-graph\.js/);
-  assert.doesNotMatch(indexHtml, /osi-data\.js/);
+  const pubDir = path.join(ROOT, 'public');
+  for (const page of ['index.html', 'why-this-price.html']) {
+    const html = fs.readFileSync(path.join(pubDir, page), 'utf8');
+    const entries = [...html.matchAll(/<script\s+type="module"\s+src="\.\/(js\/[^"]+)"/g)].map(
+      (m) => m[1].split('?')[0]
+    );
+    const seen = new Set();
+    const visit = (rel) => {
+      if (seen.has(rel)) return;
+      const file = path.join(pubDir, rel);
+      if (!fs.existsSync(file)) return;
+      seen.add(rel);
+      for (const spec of staticImports(fs.readFileSync(file, 'utf8'))) {
+        visit(path.posix.normalize(path.posix.join(path.posix.dirname(rel), spec.split('?')[0])));
+      }
+    };
+    entries.forEach(visit);
+    assert.equal(seen.has('js/london-graph.js'), false, `${page} statically imports london-graph.js`);
+    assert.equal(seen.has('js/osi-data.js'), false, `${page} statically imports osi-data.js`);
+  }
 });
 
 test('london-graph.js is fully connected, frozen, symmetric, and covers Zones 1-6 and all 7 modes', () => {

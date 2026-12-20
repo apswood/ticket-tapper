@@ -21,42 +21,6 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-const CONTROL_OR_BACKSLASH_RE = /[\u0000-\u001f\u007f\\]/;
-
-/** Return a normalised https URL when its exact hostname is allowlisted, else null. */
-export function safeExternalUrl(url, allowedHosts = []) {
-  if (typeof url !== 'string') return null;
-  const trimmed = url.trim();
-  if (!trimmed || CONTROL_OR_BACKSLASH_RE.test(trimmed)) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) return null;
-    const allowed = new Set([...allowedHosts].map((h) => String(h).toLowerCase()));
-    if (!allowed.has(parsed.hostname.toLowerCase())) return null;
-    return parsed.href;
-  } catch {
-    return null;
-  }
-}
-
-/** Clamp max walk time to an integer in 0..30; reject NaN/Infinity/negatives/floats to fallback. */
-export function clampWalkMinutes(val, fallback = 10) {
-  const fb = Number.isInteger(fallback) && fallback >= 0 && fallback <= 30 ? fallback : 10;
-  let n;
-  if (typeof val === 'number') {
-    if (!Number.isFinite(val) || !Number.isInteger(val) || val < 0) return fb;
-    n = val;
-  } else if (typeof val === 'string') {
-    const trimmed = val.trim();
-    if (!/^\d+$/.test(trimmed)) return fb;
-    n = Number(trimmed);
-    if (!Number.isFinite(n)) return fb;
-  } else {
-    return fb;
-  }
-  return Math.min(30, n);
-}
-
 export function announceStatus(msg) {
   const el = $('sr-status');
   if (!el) return;

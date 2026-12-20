@@ -320,18 +320,31 @@ export const DEFAULT_MAX_WALK_MIN = 10;
 export const MAX_WALK_CLAMP_MIN = 30;
 export function clampWalkMinutes(raw, fallback = DEFAULT_MAX_WALK_MIN) {
   const fb = Number.isInteger(fallback) && fallback >= 0 && fallback <= MAX_WALK_CLAMP_MIN ? fallback : DEFAULT_MAX_WALK_MIN;
-  if (raw == null || raw === '' || typeof raw === 'boolean') return fb;
-  const n = typeof raw === 'number' ? raw : (typeof raw === 'string' && /^-?\d+(?:\.\d+)?$/.test(raw.trim()) ? Number(raw.trim()) : NaN);
-  return Number.isFinite(n) ? Math.min(MAX_WALK_CLAMP_MIN, Math.max(0, Math.trunc(n))) : fb;
+  let n;
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw) || !Number.isInteger(raw) || raw < 0) return fb;
+    n = raw;
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!/^\d+$/.test(trimmed)) return fb;
+    n = Number(trimmed);
+    if (!Number.isFinite(n)) return fb;
+  } else {
+    return fb;
+  }
+  return Math.min(MAX_WALK_CLAMP_MIN, n);
 }
 const ALLOWED_EXT_HOSTS = Object.freeze(['www.brfares.com', 'www.nationalrail.co.uk']);
 export function buildSafeExternalUrl(url, allowedHosts = ALLOWED_EXT_HOSTS) {
-  if (typeof url !== 'string' || !url || /[\u0000-\u001f\u007f]/.test(url)) return null;
+  if (typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f\\]/.test(trimmed)) return null;
+  if (!Array.isArray(allowedHosts) || allowedHosts.length === 0) return null;
   let u;
-  try { u = new URL(url); } catch { return null; }
+  try { u = new URL(trimmed); } catch { return null; }
   if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) return null;
   const h = u.hostname.toLowerCase();
-  return (Array.isArray(allowedHosts) ? allowedHosts : ALLOWED_EXT_HOSTS).some((a) => typeof a === 'string' && a.toLowerCase() === h) ? u.href : null;
+  return allowedHosts.some((a) => typeof a === 'string' && a.toLowerCase() === h) ? u.href : null;
 }
 
 const RAILCARD_BY_ID = new Map(RAILCARDS.map((r) => [r.id, r]));

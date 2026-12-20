@@ -30,7 +30,7 @@ export const LONDON_NODES = Object.freeze({
   KGX: mkNode('KGX', "King's Cross St Pancras", [1], false, ['NR', 'LU'], 51.53106, -0.12426),
   STP: mkNode('STP', 'St Pancras International', [1], false, ['NR'], 51.53106, -0.12426),
   MOG: mkNode('MOG', 'Moorgate', [1], false, ['NR', 'LU'], 51.5184, -0.08857),
-  PAD: mkNode('PAD', 'Paddington', [1], false, ['NR', 'LU', 'EL'], 51.51669, -0.17657),
+  PAD: mkNode('PAD', 'Paddington', [1], false, ['NR', 'LU', 'EL'], 51.516, -0.17617),
   LST: mkNode('LST', 'Liverpool Street', [1], false, ['NR', 'LU', 'EL', 'LO'], 51.51769, -0.08196),
   VIC: mkNode('VIC', 'Victoria', [1], false, ['NR', 'LU'], 51.49596, -0.1435),
   LBG: mkNode('LBG', 'London Bridge', [1], false, ['NR', 'LU'], 51.5054, -0.08723),
@@ -64,8 +64,8 @@ export const LONDON_NODES = Object.freeze({
   BPS: mkNode('BPS', 'Battersea Power Station', [1], false, ['LU'], 51.4797, -0.14281),
 
   // Zone 2/3 Inner, Orbital, Thameslink, DLR & Pink Card Reader Hubs
-  HMD: mkNode('HMD', 'Hammersmith (Dist/Picc)', [2], false, ['LU'], 51.49275, -0.22406),
-  HMC: mkNode('HMC', 'Hammersmith (C&H)', [2], false, ['LU'], 51.49275, -0.22406),
+  HMD: mkNode('HMD', 'Hammersmith (Dist/Picc)', [2], false, ['LU'], 51.4923, -0.22362),
+  HMC: mkNode('HMC', 'Hammersmith (C&H)', [2], false, ['LU'], 51.49339, -0.22503),
   GHR: mkNode('GHR', 'Goldhawk Road', [2], false, ['LU'], 51.5019, -0.22674),
   PUT: mkNode('PUT', 'Putney', [2, 3], false, ['NR'], 51.46095, -0.2166),
   EPU: mkNode('EPU', 'East Putney', [2, 3], false, ['LU'], 51.45897, -0.21103),
@@ -75,7 +75,7 @@ export const LONDON_NODES = Object.freeze({
   CPN: mkNode('CPN', 'Clapham North', [2], false, ['LU'], 51.46519, -0.12975),
   WBP: mkNode('WBP', 'West Brompton', [2], true, ['LU', 'LO', 'NR'], 51.48709, -0.19533),
   KPA: mkNode('KPA', 'Kensington (Olympia)', [2], true, ['LO', 'NR'], 51.49782, -0.21005),
-  SPB: mkNode('SPB', "Shepherd's Bush", [2], false, ['LO', 'LU'], 51.50507, -0.21806),
+  SPB: mkNode('SPB', "Shepherd's Bush", [2], false, ['LO', 'LU'], 51.50529, -0.21765),
   WIJ: mkNode('WIJ', 'Willesden Junction', [2, 3], true, ['LO', 'LU'], 51.53232, -0.2435),
   WHP: mkNode('WHP', 'West Hampstead', [2], false, ['LO', 'LU', 'NR'], 51.54838, -0.19213),
   GPO: mkNode('GPO', 'Gospel Oak', [2], true, ['LO'], 51.55532, -0.15118),

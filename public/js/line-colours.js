@@ -72,8 +72,10 @@ export function routeStripHtml(legs, { escapeHtml = defaultEscapeHtml } = {}) {
   if (!Array.isArray(legs) || !legs.length) return '';
   const segs = legs
     .map((leg) => {
-      const title = `${leg?.fromName || ''} to ${leg?.toName || ''}: ${leg?.line || ''}`;
-      return `<span class="rs-seg rs-w${stripWidth(leg?.mins)} ${lineClasses(leg)}" title="${escapeHtml(title)}"><i class="rs-stop"></i></span>`;
+      const endpoints = [leg?.fromName, leg?.toName].filter(Boolean).join(' to ');
+      const title = [endpoints, leg?.line].filter(Boolean).join(': ');
+      const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
+      return `<span class="rs-seg rs-w${stripWidth(leg?.mins)} ${lineClasses(leg)}"${titleAttr}><i class="rs-stop"></i></span>`;
     })
     .join('');
   const first = legs[0]?.fromName || '';
