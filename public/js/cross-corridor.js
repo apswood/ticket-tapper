@@ -191,7 +191,7 @@ function mapPathWindow(rawWindow) {
 function formatTransferNote(osi) {
   const mins = Number.isFinite(osi.maxMins) ? ` within ${osi.maxMins} min` : '';
   if (osi.transferType === 'same-station') {
-    return `Stay inside the barriers at ${cleanName(osi.fromName)} (same-station interchange).`;
+    return `Change at ${cleanName(osi.fromName)} (inside the station).`;
   }
   if (osi.transferType === 'free-out-of-station') {
     return `Free transfer outside barriers: ${cleanName(osi.fromName)} to ${cleanName(osi.toName)} — tap back in${mins}.`;
@@ -241,11 +241,39 @@ function summarizeTransferNotes(crossSummary, startHubNode, endHubNode) {
   if (pinks.length > 0) {
     notes.push(`Touch a pink card reader at ${pinks.map(cleanName).join(', ')} to confirm your route avoids Zone 1.`);
   }
-  if (!notes.length && startHubNode && endHubNode && startHubNode !== endHubNode) {
-    const a = LONDON_NODES[startHubNode]?.name || startHubNode;
-    const b = LONDON_NODES[endHubNode]?.name || endHubNode;
-    const walk = crossSummary?.walkMins > 0 ? ` (${crossSummary.walkMins} min walk)` : '';
-    notes.push(`Change in London between ${cleanName(a)} and ${cleanName(b)}${walk}.`);
+  if (!notes.length) {
+    const crossLegs = Array.isArray(crossSummary?.legs) ? crossSummary.legs : [];
+    const seenChanges = new Set();
+    let pendingChanges = [];
+    const flushChanges = () => {
+      if (pendingChanges.length > 0) {
+        notes.push(`Change at ${pendingChanges.join(', ')}.`);
+        pendingChanges = [];
+      }
+    };
+    for (let i = 0; i < crossLegs.length; i++) {
+      const leg = crossLegs[i];
+      if (leg.mode === 'WALK') {
+        flushChanges();
+        const fromName = cleanName(leg.fromName || leg.from);
+        const toName = cleanName(leg.toName || leg.to);
+        const minsPart = leg.mins > 0 ? ` (${leg.mins} min)` : '';
+        notes.push(`Walk from ${fromName} to ${toName}${minsPart}.`);
+      } else if (i > 0 && crossLegs[i - 1].mode !== 'WALK') {
+        const via = cleanName(leg.fromName || leg.from);
+        if (via && !seenChanges.has(via)) {
+          seenChanges.add(via);
+          pendingChanges.push(via);
+        }
+      }
+    }
+    flushChanges();
+    if (!notes.length && crossLegs.length === 0 && startHubNode && endHubNode && startHubNode !== endHubNode) {
+      const a = LONDON_NODES[startHubNode]?.name || startHubNode;
+      const b = LONDON_NODES[endHubNode]?.name || endHubNode;
+      const walk = crossSummary?.walkMins > 0 ? ` (${crossSummary.walkMins} min walk)` : '';
+      notes.push(`Change in London between ${cleanName(a)} and ${cleanName(b)}${walk}.`);
+    }
   }
   return notes;
 }
@@ -259,7 +287,7 @@ function buildPlainSummary({ fastest, cheapest, sameRoute, provenance, isIntraLo
   if (provenance === FARE_PROVENANCE.CHECK_CONTACTLESS || fastest.totalGbp == null || cheapest.totalGbp == null) {
     return isIntraLondon
       ? 'Check contactless / TfL Single Fare Finder — exact fare is not stored locally.'
-      : 'Split across London hubs — check contactless for the unstored leg before travelling.';
+      : 'Split across London hubs — check contactless for this leg before travelling.';
   }
   if (sameRoute) {
     const via = fastest.viaLabel ? ` via ${fastest.viaLabel}` : '';
@@ -623,6 +651,7 @@ export function composeCrossCorridorJourney(fromRaw, toRaw, input = {}, deps = {
         legAFareGbp: legA?.fareGbp ?? 0,
         legBFareGbp: legB?.fareGbp ?? 0,
         crossMins: cross.totalMins ?? 0,
+        crossLegCount: crossLegs.length,
         walkMins: cross.walkMins ?? 0,
         avoidsZone1: Boolean(cross.avoidsZone1),
         transferType: cross.transferType || 'same-station',
@@ -653,7 +682,11 @@ export function composeCrossCorridorJourney(fromRaw, toRaw, input = {}, deps = {
   }
 
   const byFastest = [...candidates].sort(
-    (a, b) => a.crossMins - b.crossMins || (a.totalGbp ?? Infinity) - (b.totalGbp ?? Infinity) || a.walkMins - b.walkMins
+    (a, b) =>
+      a.crossMins - b.crossMins ||
+      a.crossLegCount - b.crossLegCount ||
+      (a.totalGbp ?? Infinity) - (b.totalGbp ?? Infinity) ||
+      a.walkMins - b.walkMins
   );
   const byCheapest = [...candidates].sort(
     (a, b) => (a.totalGbp ?? Infinity) - (b.totalGbp ?? Infinity) || a.crossMins - b.crossMins || a.walkMins - b.walkMins

@@ -25,13 +25,13 @@ import {
   calcZonePayg,
   evaluateJourney,
   evaluateWithNearbyAsync,
-  composeCrossCorridorAsync,
   calcWeeklyCurve,
   resolveSeasonData,
   cheapestTflZonePair,
   tflZonalFare,
 } from '../public/js/engine.js';
 import { renderSeasonCallout } from '../public/js/season-callout.js';
+import { composeCrossCorridorJourney } from '../public/js/cross-corridor.js';
 import {
   ensureTflZonesLoaded,
   isTflZonesLoaded,
@@ -3112,7 +3112,7 @@ test('TICK-P13-08: Putney parity, includesLondonZones, brfares URL encoding, wee
   // Lazy async seams work cleanly without static boot imports
   const withNearby = await evaluateWithNearbyAsync({ ...base, from: 'NR:Putney', to: 'Stevenage', travelWindow: 'Weekday Peak', maxWalkMin: 10 });
   assert.ok(withNearby.nearbyAlternatives);
-  const cc = await composeCrossCorridorAsync({ ...base, from: 'Reading', to: 'Chelmsford', travelWindow: 'Weekday Off-Peak', maxWalkMin: 10 });
+  const cc = composeCrossCorridorJourney('Reading', 'Chelmsford', { ...base, travelWindow: 'Weekday Off-Peak', maxWalkMin: 10 });
   assert.equal(cc.ok, true);
   assert.equal(cc.provenance, 'zone-estimate');
 
