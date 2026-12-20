@@ -12,6 +12,81 @@
 export const RDM_LDBWS_DEFAULT_BASE =
   'https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepBoardWithDetails';
 
+const ALLOWED_RDM_HOST = 'api1.raildata.org.uk';
+const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/;
+
+/**
+ * Self-contained allowlist of known UK/app 3-letter CRS station codes
+ * (derived from public/js/data.js, public/js/rdm-stations.js, and
+ * public/js/tfl-zones.js — zero runtime FS/data-module bloat in workerd).
+ */
+export const ALLOWED_CRS_CODES = Object.freeze(
+  new Set([
+    'AAP', 'ABW', 'ACC', 'ACT', 'AFK', 'AML', 'APS', 'BAL', 'BCE', 'BDM',
+    'BDS', 'BFR', 'BHM', 'BKM', 'BKO', 'BLY', 'BNM', 'BNS', 'BOP', 'BPK',
+    'BRE', 'BRS', 'BRX', 'BSH', 'BSK', 'BSP', 'BSY', 'BTN', 'BUG', 'CED',
+    'CHM', 'CHX', 'CIR', 'CLJ', 'CLP', 'CMD', 'CNN', 'COL', 'COV', 'CPK',
+    'CST', 'CTH', 'CTK', 'CTN', 'CUF', 'CWH', 'CWX', 'DEP', 'DID', 'DLJ',
+    'DLK', 'DMK', 'DYP', 'EAD', 'EAL', 'EBD', 'ECR', 'EGH', 'ELS', 'ENC',
+    'EPH', 'EUS', 'EXR', 'FEL', 'FLE', 'FLT', 'FNB', 'FNY', 'FOG', 'FPK',
+    'FST', 'GDH', 'GDP', 'GLD', 'GMY', 'GNW', 'GPK', 'GPO', 'GTW', 'GUN',
+    'HAN', 'HAT', 'HAY', 'HAZ', 'HDH', 'HDL', 'HDN', 'HDW', 'HGG', 'HGY',
+    'HHE', 'HHY', 'HIT', 'HKC', 'HKW', 'HLN', 'HML', 'HMN', 'HNH', 'HOK',
+    'HOX', 'HPD', 'HRN', 'HRO', 'HRW', 'HTE', 'HXX', 'IFD', 'IMW', 'INT',
+    'IVR', 'KBN', 'KBW', 'KGL', 'KGX', 'KNL', 'KNR', 'KNT', 'KPA', 'KTN',
+    'KTW', 'KWG', 'LBG', 'LBK', 'LBZ', 'LEA', 'LEW', 'LHS', 'LNY', 'LOF',
+    'LST', 'LTN', 'LUT', 'MAI', 'MIL', 'MKC', 'MNP', 'MOG', 'MTL', 'MYB',
+    'MYL', 'MZH', 'NBA', 'NEM', 'NMP', 'NRB', 'NSG', 'NSH', 'NWB', 'OKL',
+    'OLD', 'ORP', 'OXF', 'PAD', 'PAL', 'PBO', 'PBR', 'PLU', 'PMR', 'PUT',
+    'QPW', 'QRB', 'QRP', 'RAY', 'RDG', 'RDH', 'RDT', 'RMD', 'RMF', 'ROE',
+    'RUG', 'SAC', 'SAT', 'SBP', 'SDC', 'SDE', 'SEV', 'SFA', 'SLO', 'SMG',
+    'SNF', 'SNS', 'SOH', 'SOK', 'SPB', 'SQE', 'SRA', 'SRC', 'SRS', 'STE',
+    'STL', 'STP', 'SUR', 'SVG', 'SVK', 'SVS', 'TAP', 'TBD', 'TBW', 'TCR',
+    'TOM', 'TON', 'TOO', 'TRI', 'TTH', 'TUH', 'TWI', 'TWY', 'VIC', 'VIR',
+    'VXH', 'WAE', 'WAL', 'WAT', 'WBP', 'WCB', 'WDT', 'WEA', 'WEH', 'WFH',
+    'WFJ', 'WGC', 'WHD', 'WHP', 'WIH', 'WIJ', 'WIM', 'WKM', 'WLW', 'WMB',
+    'WMG', 'WNT', 'WOK', 'WPE', 'WSW', 'WTM', 'WTN', 'WWA', 'WWC', 'WWD',
+    'WWR', 'WYB', 'ZCW', 'ZFD', 'ZLW',
+  ])
+);
+
+export function isAllowedCrs(code) {
+  return typeof code === 'string' && CRS_RE.test(code) && ALLOWED_CRS_CODES.has(code);
+}
+
+/**
+ * Validates RDM_LDBWS_BASE_URL before attaching the secret x-apikey header.
+ * Strictly requires https://api1.raildata.org.uk on default port 443 with no
+ * embedded credentials, control characters, or backslashes.
+ */
+export function validateRdmBaseUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    throw new Error('Invalid RDM_LDBWS_BASE_URL');
+  }
+  if (CONTROL_CHARS_RE.test(rawUrl) || rawUrl.includes('\\')) {
+    throw new Error('Invalid RDM_LDBWS_BASE_URL');
+  }
+  let parsed;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new Error('Invalid RDM_LDBWS_BASE_URL');
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Disallowed RDM_LDBWS_BASE_URL protocol');
+  }
+  if (parsed.hostname.toLowerCase() !== ALLOWED_RDM_HOST) {
+    throw new Error('Disallowed RDM_LDBWS_BASE_URL host');
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Disallowed credentials in RDM_LDBWS_BASE_URL');
+  }
+  if (parsed.port && parsed.port !== '443') {
+    throw new Error('Disallowed RDM_LDBWS_BASE_URL port');
+  }
+  return parsed.toString().replace(/\/+$/, '');
+}
+
 export const RDM_LICENCE_ENVELOPE = Object.freeze({
   publisher: 'Rail Delivery Group',
   attribution: 'Powered by National Rail via Rail Data Marketplace',
@@ -144,26 +219,69 @@ export function normalizeDarwinBoard(rawBoard, originCrs, filterToCrs) {
   };
 }
 
-function isAllowedOrigin(request) {
+const LOCAL_DEV_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * Checks whether a request is permitted to access /api/departures under
+ * RDM Open Licence Schedule 1 s.10 (no third-party raw feed resale).
+ *
+ * - Exact same-origin requests are always allowed.
+ * - Optional comma-separated env.ALLOWED_ORIGINS provides exact extra origins.
+ * - Localhost/127.0.0.1 origins are only allowed when the request itself targets
+ *   localhost (local wrangler dev) or env.DEV_ALLOW_LOCALHOST === '1'.
+ * - When Origin is absent, rejects cross-site Sec-Fetch-Site headers and honours
+ *   optional env.REQUIRE_ORIGIN === '1'.
+ */
+export function isAllowedOrigin(request, env = {}) {
   const originHeader = request.headers.get('Origin');
-  if (!originHeader) return true;
+  let reqUrl;
   try {
-    const reqUrl = new URL(request.url);
+    reqUrl = new URL(request.url);
+  } catch {
+    return false;
+  }
+
+  if (!originHeader) {
+    if (env?.REQUIRE_ORIGIN === '1') return false;
+    const secFetchSite = (request.headers.get('Sec-Fetch-Site') || '').trim().toLowerCase();
+    if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+      return false;
+    }
+    return true;
+  }
+
+  try {
     const origUrl = new URL(originHeader);
     if (origUrl.origin === reqUrl.origin) return true;
-    if (['localhost', '127.0.0.1'].includes(origUrl.hostname)) return true;
+
+    const extraOrigins = String(env?.ALLOWED_ORIGINS || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (extraOrigins.includes(origUrl.origin)) return true;
+
+    const devLocalAllowed =
+      env?.DEV_ALLOW_LOCALHOST === '1' || LOCAL_DEV_HOSTS.has(reqUrl.hostname.toLowerCase());
+    if (devLocalAllowed && LOCAL_DEV_HOSTS.has(origUrl.hostname.toLowerCase())) {
+      return true;
+    }
   } catch {
     return false;
   }
   return false;
 }
 
+/**
+ * Handles GET /api/departures.
+ * Optional Cloudflare Workers Rate Limiting binding: env.DEPARTURES_RATE_LIMITER
+ * with `.limit({ key }) => Promise<{ success: boolean }>`.
+ */
 export async function handleDepartures(request, env, ctx, { fetchImpl = fetch, cacheImpl } = {}) {
   if (request.method !== 'GET') {
     return jsonResponse({ ok: false, error: 'Method not allowed', licence: RDM_LICENCE_ENVELOPE }, 405);
   }
 
-  if (!isAllowedOrigin(request)) {
+  if (!isAllowedOrigin(request, env)) {
     return jsonResponse(
       {
         ok: false,
@@ -174,6 +292,22 @@ export async function handleDepartures(request, env, ctx, { fetchImpl = fetch, c
     );
   }
 
+  if (typeof env?.DEPARTURES_RATE_LIMITER?.limit === 'function') {
+    const rateKey = request.headers.get('cf-connecting-ip') || 'global';
+    const outcome = await env.DEPARTURES_RATE_LIMITER.limit({ key: rateKey });
+    if (!outcome?.success) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: 'Rate limit exceeded. Please retry shortly.',
+          licence: RDM_LICENCE_ENVELOPE,
+        },
+        429,
+        { 'Retry-After': String(CACHE_TTL_SECONDS), 'Cache-Control': 'no-store' }
+      );
+    }
+  }
+
   const url = new URL(request.url);
   const rawOrigins = url.searchParams.get('origins') || url.searchParams.get('from') || '';
   const origins = rawOrigins
@@ -181,11 +315,11 @@ export async function handleDepartures(request, env, ctx, { fetchImpl = fetch, c
     .map((s) => s.trim().toUpperCase())
     .filter(Boolean);
 
-  if (origins.length === 0 || origins.length > MAX_ORIGINS || origins.some((c) => !CRS_RE.test(c))) {
+  if (origins.length === 0 || origins.length > MAX_ORIGINS || origins.some((c) => !isAllowedCrs(c))) {
     return jsonResponse(
       {
         ok: false,
-        error: `Provide 1 to ${MAX_ORIGINS} valid 3-letter CRS codes via ?from=KGX or ?origins=STP,KGX,MOG`,
+        error: `Provide 1 to ${MAX_ORIGINS} supported 3-letter UK station CRS codes via ?from=KGX or ?origins=STP,KGX,MOG`,
         licence: RDM_LICENCE_ENVELOPE,
       },
       400
@@ -193,9 +327,9 @@ export async function handleDepartures(request, env, ctx, { fetchImpl = fetch, c
   }
 
   const toRaw = (url.searchParams.get('to') || '').trim().toUpperCase();
-  if (toRaw && !CRS_RE.test(toRaw)) {
+  if (toRaw && !isAllowedCrs(toRaw)) {
     return jsonResponse(
-      { ok: false, error: 'Invalid destination CRS code in ?to=', licence: RDM_LICENCE_ENVELOPE },
+      { ok: false, error: 'Unsupported or invalid destination CRS code in ?to=', licence: RDM_LICENCE_ENVELOPE },
       400
     );
   }
@@ -208,6 +342,25 @@ export async function handleDepartures(request, env, ctx, { fetchImpl = fetch, c
         ok: false,
         mode: 'unconfigured',
         error: 'Live departures require RDM_LDBWS_API_KEY configured in Cloudflare Worker secrets or .dev.vars.',
+        generatedAt: new Date().toISOString(),
+        licence: RDM_LICENCE_ENVELOPE,
+      },
+      503,
+      { 'Cache-Control': 'no-store' }
+    );
+  }
+
+  let base;
+  try {
+    base = env?.RDM_LDBWS_BASE_URL
+      ? validateRdmBaseUrl(env.RDM_LDBWS_BASE_URL)
+      : RDM_LDBWS_DEFAULT_BASE;
+  } catch {
+    return jsonResponse(
+      {
+        ok: false,
+        mode: 'unconfigured',
+        error: 'Invalid live departures endpoint configuration.',
         generatedAt: new Date().toISOString(),
         licence: RDM_LICENCE_ENVELOPE,
       },
@@ -232,7 +385,6 @@ export async function handleDepartures(request, env, ctx, { fetchImpl = fetch, c
     }
   }
 
-  const base = env?.RDM_LDBWS_BASE_URL || RDM_LDBWS_DEFAULT_BASE;
   const uniqueOrigins = [...new Set(origins)];
 
   try {
@@ -245,13 +397,14 @@ export async function handleDepartures(request, env, ctx, { fetchImpl = fetch, c
           upstream.searchParams.set('filterType', 'to');
         }
         const res = await fetchImpl(upstream.toString(), {
+          redirect: 'error',
           headers: {
             'x-apikey': apiKey,
             Accept: 'application/json',
           },
         });
         if (!res.ok) {
-          throw new Error(`Upstream RDM LDBWS HTTP ${res.status} for ${crs}`);
+          throw new Error('Upstream RDM LDBWS request failed');
         }
         const data = await res.json();
         return normalizeDarwinBoard(data, crs, toRaw || null);
@@ -280,12 +433,12 @@ export async function handleDepartures(request, env, ctx, { fetchImpl = fetch, c
     }
 
     return response;
-  } catch (err) {
+  } catch {
     return jsonResponse(
       {
         ok: false,
         mode: 'upstream-error',
-        error: err?.message || 'Failed to fetch live departures from Rail Data Marketplace.',
+        error: 'Failed to fetch live departures from Rail Data Marketplace.',
         generatedAt: new Date().toISOString(),
         licence: RDM_LICENCE_ENVELOPE,
       },
