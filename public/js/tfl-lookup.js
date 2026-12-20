@@ -1,41 +1,130 @@
-import { STATIONS, STATION_BY_NAME, NR_MIXED_TARIFFS } from './data.js';
+import {
+  STATIONS,
+  STATION_BY_NAME,
+  NR_MIXED_TARIFFS,
+  FARE_PROVENANCE,
+  TFL_PAYG_ZONAL_FARES,
+  TFL_DAILY_CAPS_BY_ZONE,
+  TFL_WEEKLY_CAPS_BY_ZONE,
+} from './data.js';
+
+export const MAX_TFL_NAME_LENGTH = 80;
+const MAX_QUERY_LENGTH = 120;
+const DEFAULT_SEARCH_LIMIT = 12;
+const MAX_SEARCH_LIMIT = 1000;
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+
+/**
+ * Folds a station name or user query for apostrophe-, punctuation-, hyphen-, and case-insensitive matching.
+ * Uses pure linear string operations (no user-controlled RegExp, length-bounded).
+ */
+export function foldStationQuery(str) {
+  if (typeof str !== 'string') return '';
+  const bounded = str.length > MAX_QUERY_LENGTH ? str.slice(0, MAX_QUERY_LENGTH) : str;
+  return bounded
+    .toLowerCase()
+    .replace(/[\u2018\u2019'`]/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/[.\-\u2013\u2014_/()]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function matchesFoldedTokens(nameTokens, qTokens) {
+  if (qTokens.length < 2 || qTokens.length > nameTokens.length) return -1;
+  for (let start = 0; start <= nameTokens.length - qTokens.length; start++) {
+    let ok = true;
+    for (let j = 0; j < qTokens.length; j++) {
+      if (!nameTokens[start + j].startsWith(qTokens[j])) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return start;
+  }
+  return -1;
+}
 
 // Shared state across module specifier variants (e.g. ?v=5 vs bare specifier in Node tests)
 const TFL_STATE_KEY = Symbol.for('ticket-tapper.tflZonesState');
 const tflState = (globalThis[TFL_STATE_KEY] ||= {
   stations: [],
   feedDate: '',
-  byName: new Map(),
+  byId: new Map(),
   byNameList: new Map(),
+  byCrs: new Map(),
+  searchIndex: [],
   loaded: false,
   loadPromise: null,
 });
 
-function pickPreferredStation(a, b) {
-  // Prefer Underground (isTube) over non-Tube when two TfL entries share a name (e.g. Bethnal Green, West Hampstead);
-  // if both are Tube (e.g. Edgware Road), prefer the entry serving more lines.
-  if (Boolean(a.isTube) !== Boolean(b.isTube)) return a.isTube ? a : b;
-  return (a.lines?.length || 0) >= (b.lines?.length || 0) ? a : b;
+function pushMap(map, key, val) {
+  let list = map.get(key);
+  if (!list) {
+    list = [];
+    map.set(key, list);
+  }
+  list.push(val);
+}
+
+function getCrsEntry(stn) {
+  if (!stn) return null;
+  if (typeof stn.crs === 'string' && /^[A-Z]{3}$/.test(stn.crs)) {
+    return { crs: stn.crs, brFaresCode: stn.crs };
+  }
+  return NR_CRS_LOOKUP.get(stn.name) || null;
 }
 
 function buildLookupIndexes(stations) {
-  const byName = new Map();
+  const byId = new Map();
   const byNameList = new Map();
+  const byCrs = new Map();
+  const searchIndex = [];
+
   for (const s of stations) {
-    const key = s.name.toLowerCase();
-    if (!byNameList.has(key)) byNameList.set(key, []);
-    byNameList.get(key).push(s);
-    if (!byName.has(key)) {
-      byName.set(key, s);
-    } else {
-      byName.set(key, pickPreferredStation(byName.get(key), s));
-    }
+    if (s.id) byId.set(s.id, s);
+    pushMap(byNameList, s.name.toLowerCase(), s);
+
+    const crsEntry = getCrsEntry(s);
+    const crs = crsEntry ? crsEntry.crs : '';
+    const crsL = crs.toLowerCase();
+    if (crsL) pushMap(byCrs, crsL, s);
+
+    const nameF = foldStationQuery(s.name);
+    const pcF = foldStationQuery(s.postcode || '');
+    searchIndex.push({
+      s,
+      nameF,
+      nameTokens: nameF ? nameF.split(' ') : [],
+      qualF: foldStationQuery(s.qualifier || ''),
+      pcF,
+      pcCompact: pcF.replace(/\s+/g, ''),
+      linesF: foldStationQuery(s.linesText || ''),
+      zoneF: foldStationQuery(`tfl zone ${s.zone}`),
+      crs,
+      crsL,
+    });
   }
-  tflState.byName = byName;
+
+  tflState.byId = byId;
   tflState.byNameList = byNameList;
+  tflState.byCrs = byCrs;
+  tflState.searchIndex = searchIndex;
 }
 
-/** Lazily loads the 659-station TfL zones dataset once and builds lookup indexes. */
+function ensureIndexes() {
+  if (
+    tflState.loaded &&
+    (!(tflState.byId instanceof Map) ||
+      !(tflState.byCrs instanceof Map) ||
+      !Array.isArray(tflState.searchIndex) ||
+      (tflState.stations.length > 0 && tflState.byId.size === 0))
+  ) {
+    buildLookupIndexes(tflState.stations);
+  }
+}
+
+/** Lazily loads the 663-station TfL zones dataset once and builds lookup indexes. */
 export async function ensureTflZonesLoaded() {
   if (tflState.loaded) {
     return { stations: tflState.stations, feedDate: tflState.feedDate };
@@ -69,18 +158,34 @@ export function getTflFeedDate() {
   return tflState.feedDate;
 }
 
-// TfL March 2026 reference Tube/PAYG fares to Zone 1 and daily/weekly caps
-export const TFL_ZONE_TARIFFS = {
-  '1': { peak: '£3.10', offPeak: '£3.00', dailyCap: '£8.90', weeklyCap: '£44.70' },
-  '2': { peak: '£3.60', offPeak: '£3.10', dailyCap: '£8.90', weeklyCap: '£44.70' },
-  '3': { peak: '£3.90', offPeak: '£3.30', dailyCap: '£10.50', weeklyCap: '£52.50' },
-  '4': { peak: '£4.80', offPeak: '£3.60', dailyCap: '£12.80', weeklyCap: '£64.20' },
-  '5': { peak: '£5.30', offPeak: '£3.80', dailyCap: '£15.30', weeklyCap: '£76.40' },
-  '6': { peak: '£5.90', offPeak: '£4.00', dailyCap: '£16.30', weeklyCap: '£81.60' },
-};
+const fmtGbp = (v) => (typeof v === 'number' && Number.isFinite(v) ? `£${v.toFixed(2)}` : null);
+
+// TfL March 2026 reference Tube/PAYG fares to Zone 1 and daily/weekly caps (derived from data.js SSOT)
+export const TFL_ZONE_TARIFFS = Object.freeze(
+  Object.fromEntries(
+    ['1', '2', '3', '4', '5', '6'].map((z) => {
+      const fare = TFL_PAYG_ZONAL_FARES.via1[z];
+      const daily = TFL_DAILY_CAPS_BY_ZONE[z];
+      const weekly = TFL_WEEKLY_CAPS_BY_ZONE[z];
+      return [
+        z,
+        Object.freeze({
+          peak: fmtGbp(fare.peak),
+          offPeak: fmtGbp(fare.offPeak),
+          dailyCap: fmtGbp(daily.peak),
+          weeklyCap: fmtGbp(weekly),
+        }),
+      ];
+    })
+  )
+);
+const TFL_ZONE_TARIFF_MAP = new Map(Object.entries(TFL_ZONE_TARIFFS));
 
 const MAIN_STATION_LOOKUP = new Map(
   STATIONS.filter((s) => s.route !== 'CROSS').map((s) => [s.name.toLowerCase(), s.name])
+);
+const MAIN_STATION_FOLDED = new Map(
+  STATIONS.filter((s) => s.route !== 'CROSS').map((s) => [foldStationQuery(s.name), s.name])
 );
 
 // Also map common TfL names to our main-line station names (e.g. "Euston" -> "London Euston")
@@ -107,7 +212,27 @@ const ALIAS_TO_MAIN = new Map([
   ['potters bar', 'Potters Bar'],
 ]);
 
-const NR_Z1_3_ZONES = new Set(['1', '1/2', '2', '2/3', '3', '3/4', '3/Trams fare zone']);
+const ALIAS_TO_MAIN_FOLDED = new Map(
+  [...ALIAS_TO_MAIN.entries()].map(([k, v]) => [foldStationQuery(k), v])
+);
+
+const NR_Z1_6_ZONES = new Set([
+  '1',
+  '1/2',
+  '2',
+  '2/3',
+  '3',
+  '3/4',
+  '4',
+  '4/5',
+  '5',
+  '5/6',
+  '6',
+  '6/7',
+  '3/Trams fare zone',
+  '4/Trams fare zone',
+  '5/Trams fare zone',
+]);
 const TFL_RAIL_LINES = new Set([
   'Elizabeth line',
   'Liberty',
@@ -162,6 +287,7 @@ export const NR_CRS_MAP = {
   Greenwich: { crs: 'GNW', brFaresCode: 'GNW' },
   Limehouse: { crs: 'LHS', brFaresCode: 'LHS' },
 };
+const NR_CRS_LOOKUP = new Map(Object.entries(NR_CRS_MAP));
 
 export const LEGACY_STATION_ALIASES = new Map([
   ['Zone 1', 'TfL Zone 1'],
@@ -217,10 +343,45 @@ export function isDualZone(zoneStr) {
   return tflZoneCandidates(zoneStr).length > 1;
 }
 
+function cleanLookupInput(val) {
+  if (!tflState.loaded || typeof val !== 'string' || val.length === 0 || val.length > MAX_TFL_NAME_LENGTH || CONTROL_CHAR_RE.test(val)) return null;
+  const trimmed = val.trim();
+  if (!trimmed) return null;
+  ensureIndexes();
+  return trimmed;
+}
+
+/**
+ * Validates a candidate TfL station name (e.g. URL fn/tn or recent-search metadata) against loaded TFL_STATIONS.
+ * Rejects non-strings, control characters, inputs > 80 chars, and unknown names. Returns canonical name or null.
+ */
+export function validateTflName(name) {
+  const trimmed = cleanLookupInput(name);
+  const list = trimmed ? tflState.byNameList.get(trimmed.toLowerCase()) : null;
+  return list && list.length > 0 ? list[0].name : null;
+}
+
+export const isKnownTflStationName = (name) => validateTflName(name) !== null;
+export const isValidTflStationName = isKnownTflStationName;
+
+/** Looks up a loaded TfL station record by unique stable ID (null until ensureTflZonesLoaded() has run). */
+export function getTflStationById(id) {
+  const trimmed = cleanLookupInput(id);
+  return trimmed ? tflState.byId.get(trimmed) || null : null;
+}
+
+/** Returns all loaded TfL station records sharing a display name (preserving split-gateline hubs). */
+export function getTflStationsByName(name) {
+  const trimmed = cleanLookupInput(name);
+  const list = trimmed ? tflState.byNameList.get(trimmed.toLowerCase()) : null;
+  return list ? list.slice() : [];
+}
+
 /** Looks up a loaded TfL station record by display name (null until ensureTflZonesLoaded() has run). */
 export function getTflStationByName(name) {
-  if (!tflState.loaded || typeof name !== 'string' || !name.trim()) return null;
-  return tflState.byName.get(name.trim().toLowerCase()) || null;
+  const trimmed = cleanLookupInput(name);
+  const list = trimmed ? tflState.byNameList.get(trimmed.toLowerCase()) : null;
+  return list && list.length > 0 ? list[0] : null;
 }
 
 /**
@@ -238,10 +399,20 @@ export function isTflRailServed(stn) {
 }
 
 export function isSelectableNrStation(stn) {
-  if (!stn || !stn.isNr || !NR_Z1_3_ZONES.has(stn.zone)) return false;
+  if (!stn || !stn.isNr || !NR_Z1_6_ZONES.has(stn.zone)) return false;
   const mapped = mapTflStationToCalculator(stn);
   if (mapped && mapped.kind === 'main') return false;
   return true;
+}
+
+function lookupNrMixedTariff(zoneStr) {
+  if (typeof zoneStr !== 'string' || !zoneStr) return null;
+  if (Object.hasOwn(NR_MIXED_TARIFFS, zoneStr)) return NR_MIXED_TARIFFS[zoneStr];
+  const stripped = zoneStr.replace(/\/Trams fare zone$/i, '');
+  if (Object.hasOwn(NR_MIXED_TARIFFS, stripped)) return NR_MIXED_TARIFFS[stripped];
+  const inner = primaryInnerZone(zoneStr);
+  if (inner && Object.hasOwn(NR_MIXED_TARIFFS, inner)) return NR_MIXED_TARIFFS[inner];
+  return null;
 }
 
 /** Returns the closest inner zone number (e.g. "2/3" -> "2", "1/2" -> "1") for Zone 1 pricing */
@@ -252,6 +423,9 @@ export function primaryInnerZone(zoneStr) {
 }
 
 export function getZoneTariff(zoneStr) {
+  if (typeof zoneStr !== 'string' || !zoneStr) {
+    return { summary: 'Zone unknown', cap: 'Check TfL cap' };
+  }
   if (/tram/i.test(zoneStr)) {
     return { summary: '£1.75 Hopper flat', cap: '£5.25/day cap' };
   }
@@ -259,18 +433,23 @@ export function getZoneTariff(zoneStr) {
     return { summary: 'Outside London Zones', cap: 'Point-to-point PAYG' };
   }
   const inner = primaryInnerZone(zoneStr);
-  if (inner && TFL_ZONE_TARIFFS[inner]) {
-    const t = TFL_ZONE_TARIFFS[inner];
+  const t = inner ? TFL_ZONE_TARIFF_MAP.get(inner) : null;
+  if (t) {
     return { summary: `${t.peak} pk · ${t.offPeak} off-pk`, cap: `${t.dailyCap}/d · ${t.weeklyCap}/wk` };
   }
   return { summary: `Zone ${zoneStr} outer PAYG`, cap: 'Check TfL cap' };
 }
 
-/** Maps a TfL station record to a direct Calculator station option when supported (WCML/ECML/MML/BML/SWML/PDL/WRL or Zones 1–6) */
+/** Maps a TfL station record to a direct Calculator station option when supported (WCML/ECML/MML/BML/SWML/PDL/WRL/GWML/GEML/SEML/HS1 or Zones 1–6) */
 export function mapTflStationToCalculator(stn) {
   if (!stn || !stn.name) return null;
   const lower = stn.name.toLowerCase();
-  const directMain = MAIN_STATION_LOOKUP.get(lower) || ALIAS_TO_MAIN.get(lower);
+  const folded = foldStationQuery(stn.name);
+  const directMain =
+    MAIN_STATION_LOOKUP.get(lower) ||
+    ALIAS_TO_MAIN.get(lower) ||
+    MAIN_STATION_FOLDED.get(folded) ||
+    ALIAS_TO_MAIN_FOLDED.get(folded);
   if (directMain) {
     return { calcStation: directMain, actionLabel: 'Use station', kind: 'main' };
   }
@@ -294,40 +473,48 @@ export function matchesZoneGroup(zoneStr, group) {
 
 export function searchTflStations({ query = '', zoneGroup = 'ALL', line = 'ALL' } = {}) {
   if (!tflState.loaded) return [];
-  const q = query.trim().toLowerCase();
-  const qCompact = q.replace(/\s+/g, '');
+  ensureIndexes();
+  const qF = foldStationQuery(query);
+  const qCompact = qF.replace(/\s+/g, '');
+  const qTokens = qF ? qF.split(' ') : [];
 
-  const filtered = tflState.stations.filter((s) => {
-    if (!matchesZoneGroup(s.zone, zoneGroup)) return false;
-    if (line !== 'ALL' && !s.lines.includes(line)) return false;
-    if (!q) return true;
-    const nameL = s.name.toLowerCase();
-    const pcL = s.postcode.toLowerCase();
-    const pcCompact = pcL.replace(/\s+/g, '');
-    const linesL = s.linesText.toLowerCase();
-    const zoneL = `tfl zone ${s.zone}`.toLowerCase();
-    return (
-      nameL.includes(q) ||
-      pcL.includes(q) ||
-      (qCompact.length >= 2 && pcCompact.includes(qCompact)) ||
-      linesL.includes(q) ||
-      zoneL.includes(q)
-    );
-  });
-
-  // Rank exact & prefix station name matches first when a query is present
-  if (q) {
-    filtered.sort((a, b) => {
-      const aL = a.name.toLowerCase();
-      const bL = b.name.toLowerCase();
-      const aScore = aL === q ? 0 : aL.startsWith(q) ? 1 : aL.includes(q) ? 2 : 3;
-      const bScore = bL === q ? 0 : bL.startsWith(q) ? 1 : bL.includes(q) ? 2 : 3;
-      if (aScore !== bScore) return aScore - bScore;
-      return a.name.localeCompare(b.name, 'en-GB');
-    });
+  const matched = [];
+  for (const entry of tflState.searchIndex) {
+    const s = entry.s;
+    if (!matchesZoneGroup(s.zone, zoneGroup)) continue;
+    if (line !== 'ALL' && !s.lines.includes(line)) continue;
+    if (!qF) {
+      matched.push({ s, score: 0 });
+      continue;
+    }
+    let score = null;
+    if (entry.nameF === qF || (entry.crsL && entry.crsL === qF)) score = 0;
+    else if (entry.nameF.startsWith(qF) || (entry.crsL && entry.crsL.startsWith(qF))) score = 1;
+    else if (entry.nameF.includes(qF)) score = 2;
+    else if (matchesFoldedTokens(entry.nameTokens, qTokens) >= 0) score = 2;
+    else if (
+      entry.qualF.includes(qF) ||
+      entry.pcF.includes(qF) ||
+      (qCompact.length >= 2 && entry.pcCompact.includes(qCompact)) ||
+      entry.linesF.includes(qF) ||
+      entry.zoneF.includes(qF)
+    ) {
+      score = 3;
+    }
+    if (score !== null) matched.push({ s, score });
   }
 
-  return filtered;
+  if (qF) {
+    matched.sort(
+      (a, b) =>
+        a.score - b.score ||
+        a.s.name.localeCompare(b.s.name, 'en-GB') ||
+        (a.s.qualifier || '').localeCompare(b.s.qualifier || '', 'en-GB') ||
+        (a.s.id || '').localeCompare(b.s.id || '')
+    );
+  }
+
+  return matched.map((m) => m.s);
 }
 
 export function getAllTflLines() {
@@ -365,35 +552,52 @@ export function getZoneChartCounts() {
   return buckets;
 }
 
-/** Resolves core STATIONS names (including legacy "Zone 1"–"Zone 6" aliases) and "NR:<Name>" Zone 1-3 National Rail virtual stations */
+/** Resolves core STATIONS names (including legacy "Zone 1"–"Zone 6" aliases) and "NR:<id|Name>" Zone 1–6 National Rail virtual stations. */
 export function resolveStation(id) {
   if (!id || typeof id !== 'string') return null;
+  if (id.length > MAX_TFL_NAME_LENGTH + 3 || CONTROL_CHAR_RE.test(id)) return null;
   const normalized = normalizeStationId(id);
   if (STATION_BY_NAME.has(normalized)) return STATION_BY_NAME.get(normalized);
   if (!normalized.startsWith('NR:') || !tflState.loaded) return null;
 
-  const rawName = normalized.slice(3).trim();
-  const key = rawName.toLowerCase();
-  const candidates = tflState.byNameList.get(key) || [];
-  const stn =
-    candidates.find((s) => s.name === rawName && isSelectableNrStation(s)) ||
-    candidates.find((s) => isSelectableNrStation(s)) ||
-    tflState.byName.get(key);
+  ensureIndexes();
+  const raw = normalized.slice(3).trim();
+  if (!raw) return null;
+
+  let stn = null;
+  const byIdHit = tflState.byId.get(raw);
+  if (byIdHit && isSelectableNrStation(byIdHit)) {
+    stn = byIdHit;
+  } else {
+    const candidates = tflState.byNameList.get(raw.toLowerCase()) || [];
+    stn =
+      candidates.find((s) => s.name === raw && isSelectableNrStation(s)) ||
+      candidates.find((s) => isSelectableNrStation(s)) ||
+      null;
+  }
   if (!stn || !isSelectableNrStation(stn)) return null;
 
   const inner = primaryInnerZone(stn.zone);
-  const tariffKey = stn.zone === '2/3' ? '2/3' : inner;
   const calcZone = mapZoneToCalcZone(stn.zone);
-  const zoneTemplate = STATION_BY_NAME.get(calcZone);
-  const nrTariff = NR_MIXED_TARIFFS[tariffKey] || NR_MIXED_TARIFFS[inner];
+  const zoneTemplate = calcZone ? STATION_BY_NAME.get(calcZone) : null;
+  const nrTariff = lookupNrMixedTariff(stn.zone);
   const tflRail = isTflRailServed(stn);
-  const crsEntry = NR_CRS_MAP[stn.name];
+  if (tflRail ? !zoneTemplate : !nrTariff) return null;
+
+  const crsEntry = getCrsEntry(stn);
   const crs = crsEntry ? crsEntry.crs : `U${inner}`;
   const brFaresCode = crsEntry ? crsEntry.brFaresCode : (zoneTemplate?.brFaresCode || '0786');
+  const offPeakSingle = tflRail ? zoneTemplate.tubeOffPeakSingle : nrTariff.offPeakSingle;
+  const youthOffPeakSingle = tflRail ? zoneTemplate.tubeYouthOffPeakSingle : nrTariff.youthOffPeakSingle;
+  const provenance = tflRail
+    ? FARE_PROVENANCE.ZONE_ESTIMATE
+    : (nrTariff.offPeakProvenance || (offPeakSingle == null ? FARE_PROVENANCE.CHECK_CONTACTLESS : FARE_PROVENANCE.ZONE_ESTIMATE));
 
   return {
     id: `NR:${stn.name}`,
+    tflId: stn.id,
     name: stn.name,
+    qualifier: stn.qualifier || '',
     route: 'CROSS',
     order: 0,
     oysterValid: true,
@@ -407,115 +611,261 @@ export function resolveStation(id) {
     isNr: true,
     isTube: Boolean(stn.isTube),
     isTflRail: tflRail,
+    stepFree: stn.stepFree || 'unknown',
+    pinkReader: Boolean(stn.pinkReader),
     lines: stn.lines,
     linesText: stn.linesText,
     postcode: stn.postcode,
     nearestTube: stn.nearestTube,
     tubePeakSingle: tflRail ? zoneTemplate.tubePeakSingle : nrTariff.peakSingle,
-    tubeOffPeakSingle: tflRail ? zoneTemplate.tubeOffPeakSingle : nrTariff.offPeakSingle,
-    tubeYouthOffPeakSingle: tflRail ? zoneTemplate.tubeYouthOffPeakSingle : nrTariff.youthOffPeakSingle,
+    tubeOffPeakSingle: offPeakSingle,
+    tubeYouthOffPeakSingle: youthOffPeakSingle,
     paygDailyPeakCap: tflRail ? zoneTemplate.paygDailyPeakCap : nrTariff.dailyPeakCap,
     paygDailyOffPeakCap: tflRail ? zoneTemplate.paygDailyOffPeakCap : nrTariff.dailyOffPeakCap,
-    paygYouthOffPeakDailyCap: nrTariff.youthOffPeakDailyCap,
+    paygYouthOffPeakDailyCap: tflRail
+      ? (zoneTemplate.paygYouthOffPeakDailyCap ?? nrTariff?.youthOffPeakDailyCap ?? null)
+      : nrTariff.youthOffPeakDailyCap,
     paygWeeklyCap: tflRail ? zoneTemplate.paygWeeklyCap : nrTariff.weeklyCap,
+    provenance,
+    offPeakProvenance: provenance,
   };
 }
 
+const MAIN_SEARCH_INDEX = STATIONS.map((s) => {
+  const nameF = foldStationQuery(s.name);
+  const shortZoneF = s.route === 'CROSS' ? nameF.replace(/^tfl\s+/, '') : '';
+  return {
+    s,
+    nameF,
+    nameTokens: nameF ? nameF.split(' ') : [],
+    shortZoneF,
+    crsL: (s.crs || '').toLowerCase(),
+    routeF: (s.route || '').toLowerCase(),
+    zone: s.route === 'CROSS' ? s.name.replace(/^TfL Zone\s+/, '') : '',
+    lines: s.route === 'CROSS' ? [] : [s.route, ...(s.alsoRoutes || [])],
+    id: s.route === 'CROSS' ? `ZONE:${s.crs}` : `MAIN:${s.crs}`,
+  };
+});
+
+function buildMainResultItem(entry, rank) {
+  const s = entry.s;
+  let stepFree = 'unknown';
+  let pinkReader = false;
+  let zone = entry.zone;
+  if (tflState.loaded && s.route !== 'CROSS' && entry.crsL) {
+    ensureIndexes();
+    const hits = tflState.byCrs.get(entry.crsL);
+    if (hits && hits.length === 1) {
+      stepFree = hits[0].stepFree || 'unknown';
+      pinkReader = Boolean(hits[0].pinkReader);
+      zone = hits[0].zone || zone;
+    }
+  }
+  return {
+    id: entry.id,
+    name: s.name,
+    qualifier: '',
+    zone,
+    crs: s.crs || '',
+    lines: entry.lines,
+    stepFree,
+    pinkReader,
+    meta: s.route === 'CROSS' ? 'TfL Zone · Tube / DLR / Overground / Elizabeth' : `${s.route} · ${s.crs}`,
+    badge: s.route === 'CROSS' ? `TfL · ${s.crs}` : s.route,
+    badgeTone: 'pos',
+    calcStation: s.name,
+    rank,
+  };
+}
+
+function buildTflResultItem(s, crs, mapped, rank, forceZoneBadge = false) {
+  const base = {
+    id: s.id,
+    name: s.name,
+    qualifier: s.qualifier || '',
+    zone: s.zone,
+    crs: crs || '',
+    lines: Array.isArray(s.lines) ? s.lines : [],
+    stepFree: s.stepFree || 'unknown',
+    pinkReader: Boolean(s.pinkReader),
+    rank,
+  };
+  if (isSelectableNrStation(s)) {
+    const shortZone = s.zone.replace(/\/Trams fare zone$/i, '');
+    const detailParts = [s.qualifier, crs, s.linesText, s.postcode].filter(Boolean);
+    return {
+      ...base,
+      meta: detailParts.join(' · '),
+      badge: `NR · Z${shortZone}`,
+      badgeTone: 'pos',
+      calcStation: `NR:${s.name}`,
+    };
+  }
+  const zoneLabel = /tram|outside/i.test(s.zone) ? s.zone : `TfL Zone ${s.zone}`;
+  const detailParts = [s.qualifier, s.linesText, s.postcode].filter(Boolean);
+  if (mapped && mapped.kind === 'zone') {
+    detailParts.push(
+      isDualZone(s.zone) ? `Charged as cheapest of Zones ${s.zone.replace(/\/Trams fare zone$/i, '')}` : `Sets ${mapped.calcStation}`
+    );
+    if (!s.isNr) detailParts.push('No NR ticket printing');
+  } else if (mapped && mapped.kind === 'main' && forceZoneBadge) {
+    detailParts.push(`Routes as ${mapped.calcStation}`);
+  } else if (!mapped) {
+    detailParts.push('Outside Z1–6');
+  }
+  return {
+    ...base,
+    meta: detailParts.join(' · '),
+    badge: zoneLabel,
+    badgeTone: mapped ? 'pos' : '',
+    calcStation: mapped ? mapped.calcStation : null,
+  };
+}
+
+function parseSearchOptions(limitOrOpts) {
+  if (limitOrOpts && typeof limitOrOpts === 'object') {
+    const rawLimit = limitOrOpts.limit;
+    const rawOffset = limitOrOpts.offset;
+    const limitN = rawLimit === undefined || rawLimit === null || rawLimit === '' ? DEFAULT_SEARCH_LIMIT : Number(rawLimit);
+    const offsetN = rawOffset === undefined || rawOffset === null || rawOffset === '' ? 0 : Number(rawOffset);
+    return {
+      limit: Number.isFinite(limitN) && typeof rawLimit !== 'boolean' ? Math.max(0, Math.min(MAX_SEARCH_LIMIT, Math.trunc(limitN))) : DEFAULT_SEARCH_LIMIT,
+      offset: Number.isFinite(offsetN) && typeof rawOffset !== 'boolean' ? Math.max(0, Math.trunc(offsetN)) : 0,
+    };
+  }
+  const n = Number(limitOrOpts);
+  const limit = Number.isFinite(n) && limitOrOpts !== '' && limitOrOpts != null && typeof limitOrOpts !== 'boolean'
+    ? Math.max(0, Math.min(MAX_SEARCH_LIMIT, Math.trunc(n)))
+    : DEFAULT_SEARCH_LIMIT;
+  return { limit, offset: 0 };
+}
+
+function annotateSearchResults(sliced, total, offset, limit) {
+  Object.defineProperties(sliced, {
+    results: { value: sliced, enumerable: false, writable: false, configurable: false },
+    total: { value: total, enumerable: false, writable: false, configurable: false },
+    offset: { value: offset, enumerable: false, writable: false, configurable: false },
+    limit: { value: limit, enumerable: false, writable: false, configurable: false },
+    hasMore: { value: offset + sliced.length < total, enumerable: false, writable: false, configurable: false },
+  });
+  return sliced;
+}
+
+const POPULAR_HUB_KEYS = Object.freeze([
+  'London Euston',
+  "London King's Cross",
+  'London St Pancras',
+  'London Paddington',
+  'London Waterloo',
+  'London Victoria',
+  'London Bridge',
+  'London Liverpool Street',
+  'NR:Clapham Junction',
+  'NR:Stratford',
+  'NR:Farringdon',
+  'Canary Wharf',
+  'Ealing Broadway',
+  'East Croydon',
+  'NR:Richmond',
+  'NR:Wimbledon',
+]);
+
+/** Zero-query suggestions for popular London termini and interchange hubs in the same shape as searchUnifiedStations. */
+export function getPopularStationSuggestions(limit = DEFAULT_SEARCH_LIMIT) {
+  const { limit: safeLimit } = parseSearchOptions(limit);
+  const mainByName = new Map(MAIN_SEARCH_INDEX.map((e) => [e.s.name, e]));
+  const items = [];
+  for (const key of POPULAR_HUB_KEYS) {
+    if (items.length >= safeLimit) break;
+    if (mainByName.has(key)) {
+      items.push(buildMainResultItem(mainByName.get(key), items.length));
+      continue;
+    }
+    if (!tflState.loaded) continue;
+    ensureIndexes();
+    const tflKey = key.startsWith('NR:') ? key.slice(3) : key;
+    const hit = getTflStationByName(tflKey);
+    if (!hit) continue;
+    const crsEntry = getCrsEntry(hit);
+    items.push(buildTflResultItem(hit, crsEntry?.crs || '', mapTflStationToCalculator(hit), items.length));
+  }
+  return annotateSearchResults(items, items.length, 0, safeLimit);
+}
+
 /**
- * Unified search across all WCML, ECML, MML, BML, SWML, PDL, WRL, London Zone (1–6) calculator stations
- * AND (once loaded) all 659 TfL stations (by name, CRS code, line, corridor, or postcode).
+ * Unified search across all WCML, ECML, MML, BML, SWML, PDL, WRL, GWML, GEML, SEML, HS1, London Zone (1–6) calculator stations
+ * AND (once loaded) all 663 TfL stations (by name, CRS code, line, qualifier, corridor, or postcode).
+ * Returns an Array annotated with non-enumerable `{ results, total, offset, limit, hasMore }` for backward compatibility.
  */
-export function searchUnifiedStations(query = '', limit = 8) {
-  const q = query.trim().toLowerCase();
-  const qCompact = q.replace(/\s+/g, '');
-  if (!q) return [];
+export function searchUnifiedStations(query = '', limitOrOpts = DEFAULT_SEARCH_LIMIT) {
+  const { limit, offset } = parseSearchOptions(limitOrOpts);
+  const qF = foldStationQuery(query);
+  const qCompact = qF.replace(/\s+/g, '');
+  const qTokens = qF ? qF.split(' ') : [];
+  if (!qF) return annotateSearchResults([], 0, offset, limit);
 
   const results = [];
   const seenCalcMain = new Set();
 
-  // 1. Search all calculator stations (WCML, ECML, and TfL Zones 1–6)
-  for (const s of STATIONS) {
-    const nameL = s.name.toLowerCase();
-    const shortZoneL = s.route === 'CROSS' ? nameL.replace(/^tfl\s+/, '') : '';
-    const crsL = s.crs.toLowerCase();
-    const routeL = s.route.toLowerCase();
-
+  // 1. Search all calculator stations (main corridors and TfL Zones 1–6)
+  for (const entry of MAIN_SEARCH_INDEX) {
+    const s = entry.s;
     let rank = null;
-    if (crsL === q || nameL === q || (shortZoneL && shortZoneL === q)) rank = 0;
-    else if (nameL.startsWith(q) || crsL.startsWith(q) || (shortZoneL && shortZoneL.startsWith(q))) rank = 1;
-    // "waterloo" / "victoria" should list the London terminus ahead of e.g. NR:Waterloo East
-    else if (s.route !== 'CROSS' && nameL.startsWith('london ') && nameL.slice(7).startsWith(q)) rank = 1;
-    else if (nameL.includes(q) || routeL === q || (routeL === 'cross' && 'london underground tfl zone'.includes(q))) rank = 3;
+    if (entry.crsL === qF || entry.nameF === qF || (entry.shortZoneF && entry.shortZoneF === qF)) rank = 0;
+    else if (entry.nameF.startsWith(qF) || entry.crsL.startsWith(qF) || (entry.shortZoneF && entry.shortZoneF.startsWith(qF))) rank = 1;
+    // "waterloo" / "victoria" / "paddington" should list the London terminus ahead of secondary/Tube entries
+    else if (s.route !== 'CROSS' && entry.nameF.startsWith('london ') && entry.nameF.slice(7).startsWith(qF)) rank = 1;
+    else if (entry.nameF.includes(qF) || entry.routeF === qF || (entry.routeF === 'cross' && 'london underground tfl zone'.includes(qF))) rank = 3;
+    else if (matchesFoldedTokens(entry.nameTokens, qTokens) >= 0) rank = 3;
 
     if (rank != null) {
       if (s.route !== 'CROSS') seenCalcMain.add(s.name);
-      results.push({
-        name: s.name,
-        meta: s.route === 'CROSS' ? 'TfL Zone · Tube / DLR / Overground / Elizabeth' : `${s.route} · ${s.crs}`,
-        badge: s.route === 'CROSS' ? `TfL · ${s.crs}` : s.route,
-        badgeTone: 'pos',
-        calcStation: s.name,
-        rank,
-      });
+      results.push(buildMainResultItem(entry, rank));
     }
   }
 
-  // 2. Search loaded TfL stations (skipping duplicates already matched directly as WCML/ECML stations)
-  for (const s of tflState.stations) {
-    const mapped = mapTflStationToCalculator(s);
-    if (mapped && mapped.kind === 'main' && seenCalcMain.has(mapped.calcStation)) {
-      continue;
-    }
+  // 2. Search loaded TfL stations (preserve distinct split-gateline hubs; skip NR duplicate of already-matched main station)
+  if (tflState.loaded) {
+    ensureIndexes();
+    for (const entry of tflState.searchIndex) {
+      const s = entry.s;
+      const mapped = mapTflStationToCalculator(s);
+      const shadowedMain = Boolean(mapped && mapped.kind === 'main' && seenCalcMain.has(mapped.calcStation));
+      if (shadowedMain && (!s.qualifier || s.isNr)) {
+        continue;
+      }
 
-    const crsEntry = NR_CRS_MAP[s.name];
-    const crsL = crsEntry ? crsEntry.crs.toLowerCase() : '';
-    const nameL = s.name.toLowerCase();
-    const pcL = s.postcode.toLowerCase();
-    const pcCompact = pcL.replace(/\s+/g, '');
-    const linesL = s.linesText.toLowerCase();
-    const zoneL = `tfl zone ${s.zone}`.toLowerCase();
+      let rank = null;
+      if (entry.crsL && entry.crsL === qF) rank = 0;
+      else if (entry.nameF === qF) rank = shadowedMain ? 2 : 1;
+      else if (entry.nameF.startsWith(qF) || (entry.crsL && entry.crsL.startsWith(qF))) rank = 2;
+      else if (entry.nameF.includes(qF)) rank = 4;
+      else if (matchesFoldedTokens(entry.nameTokens, qTokens) >= 0) rank = 3;
+      else if (
+        entry.qualF.includes(qF) ||
+        entry.pcF.includes(qF) ||
+        (qCompact.length >= 2 && entry.pcCompact.includes(qCompact)) ||
+        entry.linesF.includes(qF) ||
+        entry.zoneF.includes(qF)
+      ) {
+        rank = 5;
+      }
 
-    let rank = null;
-    if (crsL && crsL === q) rank = 0;
-    else if (nameL === q) rank = 1;
-    else if (nameL.startsWith(q) || (crsL && crsL.startsWith(q))) rank = 2;
-    else if (nameL.includes(q)) rank = 4;
-    else if (pcL.includes(q) || (qCompact.length >= 2 && pcCompact.includes(qCompact)) || linesL.includes(q) || zoneL.includes(q)) rank = 5;
-
-    if (rank != null) {
-      if (isSelectableNrStation(s)) {
-        const shortZone = s.zone === '3/Trams fare zone' ? '3' : s.zone;
-        const detailParts = [crsEntry?.crs, s.linesText, s.postcode].filter(Boolean);
-        results.push({
-          name: s.name,
-          meta: detailParts.join(' · '),
-          badge: `NR · Z${shortZone}`,
-          badgeTone: 'pos',
-          calcStation: `NR:${s.name}`,
-          rank,
-        });
-      } else {
-        const zoneLabel = /tram|outside/i.test(s.zone) ? s.zone : `TfL Zone ${s.zone}`;
-        const detailParts = [s.linesText, s.postcode].filter(Boolean);
-        if (mapped && mapped.kind === 'zone') {
-          detailParts.push(
-            isDualZone(s.zone) ? `Charged as cheapest of Zones ${s.zone.replace(/\/Trams fare zone$/, '')}` : `Sets ${mapped.calcStation}`
-          );
-          if (!s.isNr) detailParts.push('No NR ticket printing');
-        } else if (!mapped) detailParts.push('Outside Z1–6');
-
-        results.push({
-          name: s.name,
-          meta: detailParts.join(' · '),
-          badge: zoneLabel,
-          badgeTone: mapped ? 'pos' : '',
-          calcStation: mapped ? mapped.calcStation : null,
-          rank,
-        });
+      if (rank != null) {
+        results.push(buildTflResultItem(s, entry.crs, mapped, rank, shadowedMain));
       }
     }
   }
 
-  results.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, 'en-GB'));
-  return results.slice(0, limit);
+  results.sort(
+    (a, b) =>
+      a.rank - b.rank ||
+      a.name.localeCompare(b.name, 'en-GB') ||
+      (a.qualifier || '').localeCompare(b.qualifier || '', 'en-GB') ||
+      (a.id || '').localeCompare(b.id || '')
+  );
+
+  const total = results.length;
+  const sliced = results.slice(offset, offset + limit);
+  return annotateSearchResults(sliced, total, offset, limit);
 }
