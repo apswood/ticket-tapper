@@ -8,7 +8,6 @@
  */
 import {
   MULTI_TERMINUS_GROUPS,
-  PLANNER_LINE_GROUPS,
   groupSameTrain,
   buildScheduledStationBoards,
   buildNextFastestBoard,
@@ -24,10 +23,10 @@ import { stationNameFor, allPatternStations } from './line-patterns.js';
 import { routeDiagram, renderRouteRow } from './planner-route.js';
 import { createNfDashboard, filterRows } from './nf-dashboard.js';
 import { skeletonHtml, emptyStateHtml, escapeHtml } from './ui-utils.js';
-import { enhanceStationSelect } from './station-picker.js';
+import { priceTrains } from './journey-solver.js';
+import { stationCrs } from './calc-context-links.js';
 
 const MAX_ORIGINS = 6;
-const GROUP_ORDER = PLANNER_LINE_GROUPS;
 const FALLBACK_ORIGINS = ['PAD', 'EAL', 'KGX', 'STP', 'VIC', 'WAT', 'LST', 'EUS'];
 
 const plannerState = {
@@ -38,11 +37,14 @@ const plannerState = {
   mode: 'live', // 'live' | 'scheduled'
   departTime: '09:00',
   dayType: 'weekday', // 'weekday' | 'weekend'
-  splitCrs: '',
   fetchSeq: 0,
   expandedRoutes: new Set(), // serviceIds whose calling-point diagram is open
   tab: readStoredTab(), // 'going' | 'nf': which board is showing
   stale: false, // a render was skipped while the "Going to" tab was hidden
+  journey: null, // the shared journey (From, To, When and options) set by the journey head
+  fromCrs: null, // the journey's From, as a station code, when it has one
+  unavailable: '', // station name the planner has no train times for
+  priceSeq: 0, // guards against late solver answers
 };
 
 // ==================== Tabs: "Going to" | "Next fastest from" ====================
@@ -324,11 +326,6 @@ function formatTimestamp(iso) {
   return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
-function normalizedSplitCrs() {
-  const cleaned = String(plannerState.splitCrs || '').trim().toUpperCase();
-  return /^[A-Z]{3}$/.test(cleaned) ? cleaned : null;
-}
-
 function suggestedOriginsFor(destCrs) {
   const dest = String(destCrs || '').toUpperCase();
   const preset = getOwn(MULTI_TERMINUS_GROUPS, dest);
@@ -368,74 +365,6 @@ function allChipCrsForDestination(destCrs) {
     if (!list.includes(c) && c !== destCrs) list.push(c);
   }
   return list;
-}
-
-function destLabelFor(crs) {
-  const c = String(crs || '').trim().toUpperCase();
-  const sName = stationNameFor(c);
-  return (
-    getOwn(MULTI_TERMINUS_GROUPS, c)?.label ||
-    getRdmStationInfo(c)?.name ||
-    STATIONS.find((s) => s.crs === c)?.name ||
-    (sName !== c ? sName : c)
-  );
-}
-
-function ensureDestinationOption(destEl, crs) {
-  if (!destEl || !/^[A-Z]{3}$/.test(crs)) return;
-  destEl.querySelectorAll('option[data-dynamic-dest]').forEach((o) => {
-    if (o.value !== crs) o.remove();
-  });
-  if (![...destEl.options].some((o) => o.value === crs)) {
-    const opt = document.createElement('option');
-    opt.value = crs;
-    opt.dataset.dynamicDest = 'true';
-    const label = destLabelFor(crs);
-    opt.textContent = label !== crs ? `${label} (${crs})` : crs;
-    destEl.prepend(opt);
-  }
-}
-
-function populateDestinationSelect() {
-  const destEl = byId('planner-destination');
-  if (!destEl || destEl.options.length > 0) return;
-
-  const grouped = GROUP_ORDER.map((groupName) => {
-    const items = Object.values(MULTI_TERMINUS_GROUPS).filter((g) => g.corridorGroup === groupName);
-    // Within a line: the destination order follows distance from London (journey time from the first origin).
-    items.sort((a, b) => {
-      const ja = a.typicalJourneyMins?.[a.origins[0]] ?? 0;
-      const jb = b.typicalJourneyMins?.[b.origins[0]] ?? 0;
-      return ja - jb || a.label.localeCompare(b.label, 'en-GB');
-    });
-    if (!items.length) return '';
-    return `
-      <optgroup label="${escapeHtml(groupName)}">
-        ${items
-          .map((g) => `<option value="${escapeHtml(g.destination)}">${escapeHtml(g.label)} (${escapeHtml(g.destination)}) · ${escapeHtml(g.lineSummary)}</option>`)
-          .join('')}
-      </optgroup>
-    `;
-  }).join('');
-
-  const presetSet = new Set(Object.keys(MULTI_TERMINUS_GROUPS));
-  const otherStations = Object.values(RDM_STATIONS)
-    .filter((s) => !presetSet.has(s.crs))
-    .sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
-
-  const otherHtml = otherStations.length
-    ? `
-      <optgroup label="Other RDM stations">
-        ${otherStations
-          .map((s) => `<option value="${escapeHtml(s.crs)}">${escapeHtml(s.name)} (${escapeHtml(s.crs)})</option>`)
-          .join('')}
-      </optgroup>
-    `
-    : '';
-
-  destEl.innerHTML = grouped + otherHtml;
-  ensureDestinationOption(destEl, plannerState.destination);
-  destEl.value = plannerState.destination;
 }
 
 function renderOriginSelector() {
@@ -485,45 +414,110 @@ function renderOriginSelector() {
 }
 
 function syncControlsFromState() {
-  const destEl = byId('planner-destination');
-  if (destEl) {
-    ensureDestinationOption(destEl, plannerState.destination);
-    destEl.value = plannerState.destination;
-  }
-
   renderOriginSelector();
+  const title = byId('planner-panel-title');
+  if (title) title.textContent = `Trains to ${destLabelFor(plannerState.destination)}`;
+  const meta = byId('planner-panel-meta');
+  if (meta) {
+    const w = plannerState.mode === 'scheduled' ? `Timetable for ${plannerState.departTime}` : 'Live departures';
+    meta.textContent = `${w}. Tap a train to see its calling points.`;
+  }
+  const grid = byId('planner-summary-cards');
+  if (grid) grid.dataset.optimise = plannerState.journey?.optimise || 'cheapest';
+}
 
-  const modeToggle = byId('planner-mode-toggle');
-  if (modeToggle) {
-    modeToggle.querySelectorAll('button[data-planner-mode]').forEach((btn) => {
-      btn.setAttribute('aria-pressed', String(btn.dataset.plannerMode === plannerState.mode));
+function destLabelFor(crs) {
+  const c = String(crs || '').trim().toUpperCase();
+  const sName = stationNameFor(c);
+  return (
+    getOwn(MULTI_TERMINUS_GROUPS, c)?.label ||
+    getRdmStationInfo(c)?.name ||
+    STATIONS.find((s) => s.crs === c)?.name ||
+    (sName !== c ? sName : c)
+  );
+}
+
+// ---------- Per-train prices (from the ticket solver) ----------
+const CONFIDENCE_LABEL = { exact: 'Exact price', estimate: 'Estimate', check: 'Check on the day' };
+
+function priceLabel(pence) {
+  const pounds = pence / 100;
+  return `£${Number.isInteger(pounds) ? pounds : pounds.toFixed(2)}`;
+}
+
+function whyPriceHref(svc, price) {
+  const j = plannerState.journey;
+  const p = new URLSearchParams({ from: svc.originCrs, to: plannerState.destination });
+  p.set('date', j?.when?.iso ? j.when.iso.slice(0, 10) : localIsoDate());
+  if (svc.std) p.set('time', svc.std);
+  if (price.tickets.length === 1) p.set('price', (price.totalPence / 100).toFixed(2));
+  if (j?.railcard && j.railcard !== 'None') p.set('rc', j.railcard);
+  return `/why-this-price?${p.toString()}`;
+}
+
+function localIsoDate(d = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function trainPriceHtml(svc, price) {
+  const names = price.splitAt.map((crs) => stationNameFor(crs));
+  const lines = [];
+  if (price.savingPence > 0) lines.push(`<span class="pill pos">Saves ${escapeHtml(priceLabel(price.savingPence))}</span>`);
+  const detail = names.length
+    ? `Tickets change at ${names.map(escapeHtml).join(', ')}`
+    : price.tickets.length > 1
+      ? `${price.tickets.length} tickets`
+      : 'One ticket';
+  return `
+    <div class="train-price">
+      <strong class="num train-price-total">${escapeHtml(priceLabel(price.totalPence))}</strong>
+      ${lines.join(' ')}
+      <div class="planner-sub-cell">${detail}</div>
+      <div class="planner-sub-cell train-price-meta">
+        <span class="train-price-conf is-${escapeHtml(price.confidence)}">${escapeHtml(CONFIDENCE_LABEL[price.confidence] || CONFIDENCE_LABEL.check)}</span>
+        · <a href="${escapeHtml(whyPriceHref(svc, price))}">Why this price?</a>
+      </div>
+    </div>`;
+}
+
+function clearTrainPrices() {
+  plannerState.priceSeq += 1;
+  byId('planner-departures-tbody')?.closest('table')?.classList.remove('has-train-prices');
+}
+
+/** Ask the solver to price each train row, then fill the price slots. Rows stay as they are when it has nothing. */
+async function fillTrainPrices(groups) {
+  const journey = plannerState.journey;
+  const table = byId('planner-departures-tbody')?.closest('table');
+  if (!journey || !table) return;
+  const seq = ++plannerState.priceSeq;
+  const dest = plannerState.destination;
+  const trains = groups
+    .map((g) => g.primary)
+    .filter((svc) => svc && !svc.isCancelled)
+    .map((svc) => {
+      const stops = [];
+      for (const cp of svc.callingPoints || []) {
+        stops.push({ crs: cp.crs, arr: cp.st || null, dep: cp.st || null });
+        if (String(cp.crs).toUpperCase() === dest) break;
+      }
+      return { serviceId: svc.serviceId, std: svc.std, svc, callingPoints: [{ crs: svc.originCrs, arr: null, dep: svc.std }, ...stops] };
     });
+  let result;
+  try {
+    result = await priceTrains(journey, trains.map(({ svc, ...t }) => t));
+  } catch {
+    return;
   }
-
-  const timeField = byId('planner-time-field');
-  const timeInput = byId('planner-depart-time');
-  if (timeField) timeField.hidden = plannerState.mode !== 'scheduled';
-  if (timeInput) {
-    timeInput.disabled = plannerState.mode !== 'scheduled';
-    if (timeInput.value !== plannerState.departTime) timeInput.value = plannerState.departTime;
-  }
-
-  const dayToggle = byId('planner-day-type');
-  if (dayToggle) {
-    dayToggle.querySelectorAll('button[data-day-type]').forEach((btn) => {
-      btn.setAttribute('aria-pressed', String(btn.dataset.dayType === plannerState.dayType));
-    });
-  }
-
-  const splitInput = byId('planner-split-crs');
-  if (splitInput && splitInput.value.toUpperCase() !== plannerState.splitCrs) {
-    const unknownOpt = splitInput.tagName === 'SELECT' && ![...splitInput.options].some((o) => o.value === plannerState.splitCrs);
-    if (!unknownOpt) splitInput.value = plannerState.splitCrs;
-  }
-  const splitHint = byId('planner-split-hint');
-  if (splitHint) {
-    const raw = String(plannerState.splitCrs || '').trim().toUpperCase();
-    splitHint.textContent = raw.length > 0 && !/^[A-Z]{3}$/.test(raw) ? 'Enter a 3-letter station code (e.g. FPK) or pick a station' : '';
+  if (seq !== plannerState.priceSeq) return;
+  const ids = Object.keys(result.prices);
+  table.classList.toggle('has-train-prices', ids.length > 0);
+  for (const t of trains) {
+    const price = result.prices[t.serviceId];
+    if (!price) continue;
+    const cell = table.querySelector(`td[data-price-for="${CSS.escape(t.serviceId)}"]`);
+    if (cell) cell.innerHTML = trainPriceHtml(t.svc, price);
   }
 }
 
@@ -549,8 +543,6 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
   const tbody = byId('planner-departures-tbody');
   const noticesEl = byId('planner-notices');
   const footerEl = byId('planner-meta-footer');
-
-  const splitCrs = normalizedSplitCrs();
 
   if (isLive) {
     renderStatusBadge('pos', 'Live departures');
@@ -634,12 +626,12 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
 
   if (tbody) {
     if (!ranked.candidates || ranked.candidates.length === 0) {
-      const note = !isLive && splitCrs
-        ? `No trains call at ${splitCrs} in the timetable estimate. Switch to Live now or clear the change-at station.`
-        : 'No departures match this destination, these stations or the change-at station.';
+      const note = 'No departures match this journey. Try another station or a different time.';
       tbody.innerHTML = `<tr><td colspan="7">${emptyStateHtml(note)}</td></tr>`;
+      clearTrainPrices();
     } else {
-      tbody.innerHTML = groupSameTrain(ranked.candidates)
+      const groups = groupSameTrain(ranked.candidates);
+      tbody.innerHTML = groups
         .map((group) => {
           // One row per physical train; other stations you could board it at are listed in the row.
           const svc = group.primary;
@@ -699,13 +691,6 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
             `;
           }
 
-          let splitCellHtml = '<span class="pill neutral">Direct / any</span>';
-          if (splitCrs) {
-            splitCellHtml = svc.callsAtSplit
-              ? `<span class="pill pos">Calls at ${escapeHtml(splitCrs)}</span>`
-              : `<span class="pill warn">Skips ${escapeHtml(splitCrs)}</span>`;
-          }
-
           const d2dText = Number.isFinite(Number(svc.totalDoorToDoorMins)) && svc.totalDoorToDoorMins !== svc.journeyMinutes
             ? `<div class="planner-sub-cell num">${num(svc.totalDoorToDoorMins)} min total</div>`
             : '';
@@ -735,12 +720,13 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
                 <div class="planner-sub-cell">${platText}</div>
               </td>
               <td>${fareCellHtml}</td>
-              <td>${splitCellHtml}</td>
+              <td class="planner-price-cell" data-price-for="${escapeHtml(svc.serviceId)}"></td>
             </tr>
             ${renderRouteRow(svc, { isLive, alsoBoard: others.map((o) => o.originCrs), expanded: plannerState.expandedRoutes.has(svc.serviceId) })}
           `;
         })
         .join('');
+      fillTrainPrices(groups);
     }
   }
 
@@ -794,11 +780,24 @@ async function renderMultiTerminusPanel({ quiet = false } = {}) {
     return;
   }
   plannerState.stale = false;
+  if (plannerState.unavailable) {
+    const which = plannerState.unavailable === 'to' ? plannerState.journey?.to : plannerState.journey?.from;
+    clearTrainPrices();
+    renderStatusBadge('neutral', 'No train times');
+    const tbody = byId('planner-departures-tbody');
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="7">${emptyStateHtml(`We have no train times for ${String(which || 'that station').replace(/^NR:/, '')}. Try a nearby station.`)}</td></tr>`;
+    }
+    for (const id of ['planner-card-quickest', 'planner-card-cheapest', 'planner-tradeoff-banner']) {
+      const el = byId(id);
+      if (el) { el.innerHTML = ''; if (id === 'planner-tradeoff-banner') el.hidden = true; }
+    }
+    return;
+  }
   const dest = plannerState.destination;
   const origins = plannerState.selectedOrigins.length
     ? plannerState.selectedOrigins
     : defaultSelectedOriginsFor(dest);
-  const splitCrs = normalizedSplitCrs();
   const seq = ++plannerState.fetchSeq;
 
   if (plannerState.mode === 'live') {
@@ -813,7 +812,7 @@ async function renderMultiTerminusPanel({ quiet = false } = {}) {
         boards: dropDeparted(liveRes.boards, currentLocalHHMM()),
         departTime: null,
         dayType: plannerState.dayType,
-        requiredSplitCrs: splitCrs,
+        requiredSplitCrs: null,
       });
       renderMultiTerminusResults(ranked, {
         isLive: true,
@@ -833,16 +832,16 @@ async function renderMultiTerminusPanel({ quiet = false } = {}) {
       boards: schedBoards,
       departTime: fallbackTime,
       dayType: plannerState.dayType,
-      requiredSplitCrs: splitCrs,
+      requiredSplitCrs: null,
     });
-    if (!ranked.quickest && !splitCrs) {
+    if (!ranked.quickest) {
       ranked = rankMultiTerminusDepartures({
         origins,
         destination: dest,
         boards: schedBoards,
         departTime: null,
         dayType: plannerState.dayType,
-        requiredSplitCrs: splitCrs,
+        requiredSplitCrs: null,
       });
     }
     const reason = liveRes.mode === 'unconfigured'
@@ -868,7 +867,7 @@ async function renderMultiTerminusPanel({ quiet = false } = {}) {
     boards: schedBoards,
     departTime,
     dayType: plannerState.dayType,
-    requiredSplitCrs: splitCrs,
+    requiredSplitCrs: null,
   });
   renderMultiTerminusResults(ranked, {
     isLive: false,
@@ -880,19 +879,6 @@ async function renderMultiTerminusPanel({ quiet = false } = {}) {
 }
 
 function bindEvents() {
-  const destEl = byId('planner-destination');
-  if (destEl) {
-    destEl.addEventListener('change', (e) => {
-      const nextDest = String(e.target.value || '').toUpperCase();
-      if (!nextDest) return;
-      plannerState.destination = nextDest;
-      plannerState.expandedRoutes.clear();
-      resetOriginsForDestination(nextDest);
-      syncControlsFromState();
-      renderMultiTerminusPanel();
-    });
-  }
-
   const chipsEl = byId('planner-origin-chips');
   if (chipsEl) {
     chipsEl.addEventListener('click', (e) => {
@@ -929,57 +915,6 @@ function bindEvents() {
     });
   }
 
-  const modeToggle = byId('planner-mode-toggle');
-  if (modeToggle) {
-    modeToggle.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-planner-mode]');
-      if (!btn || plannerState.mode === btn.dataset.plannerMode) return;
-      plannerState.mode = btn.dataset.plannerMode;
-      syncControlsFromState();
-      renderMultiTerminusPanel();
-      renderNextFastestPanel();
-    });
-  }
-
-  const timeInput = byId('planner-depart-time');
-  if (timeInput) {
-    timeInput.addEventListener('change', (e) => {
-      plannerState.departTime = validHHMM(e.target.value) || '09:00';
-      if (e.target.value !== plannerState.departTime) e.target.value = plannerState.departTime;
-      if (plannerState.mode === 'scheduled') {
-        renderMultiTerminusPanel();
-        renderNextFastestPanel();
-      }
-    });
-  }
-
-  const dayToggle = byId('planner-day-type');
-  if (dayToggle) {
-    dayToggle.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-day-type]');
-      if (!btn || plannerState.dayType === btn.dataset.dayType) return;
-      plannerState.dayType = btn.dataset.dayType;
-      syncControlsFromState();
-      renderMultiTerminusPanel();
-      renderNextFastestPanel();
-    });
-  }
-
-  const splitInput = byId('planner-split-crs');
-  if (splitInput) {
-    // Support both a <select data-station-picker> (TICK-P13-12) and the legacy text input.
-    if (splitInput.tagName === 'SELECT') enhanceStationSelect(splitInput, { unified: false });
-    const onSplitChange = (e) => {
-      const val = String(e.target.value || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
-      plannerState.splitCrs = val;
-      if (splitInput.tagName !== 'SELECT' && e.target.value !== val) e.target.value = val;
-      syncControlsFromState();
-      if (val.length === 0 || val.length === 3) renderMultiTerminusPanel();
-    };
-    splitInput.addEventListener(splitInput.tagName === 'SELECT' ? 'change' : 'input', onSplitChange);
-    if (splitInput.tagName !== 'SELECT') splitInput.addEventListener('change', onSplitChange);
-  }
-
   const tbodyEl = byId('planner-departures-tbody');
   if (tbodyEl) {
     // 'toggle' does not bubble, so listen in the capture phase.
@@ -1009,13 +944,71 @@ function bindEvents() {
   startLiveRefresh();
 }
 
+/**
+ * Apply the shared journey (From, To, When, options) to this view.
+ * `journey.from` and `journey.to` are calculator station ids; they are mapped to station codes here.
+ * The planner's own "Leave from" chips then add extra stations on top of From.
+ */
+export function applyJourney(journey, { rerender = true } = {}) {
+  if (!journey) return;
+  plannerState.journey = journey;
+  const w = journey.when || { mode: 'now', iso: null };
+  if (w.mode === 'depart' && w.iso) {
+    plannerState.mode = 'scheduled';
+    plannerState.departTime = w.iso.slice(11, 16);
+    plannerState.travelDate = w.iso.slice(0, 10);
+    const [y, mo, d] = w.iso.slice(0, 10).split('-').map(Number);
+    const dow = new Date(y, mo - 1, d).getDay();
+    plannerState.dayType = dow === 0 || dow === 6 ? 'weekend' : 'weekday';
+  } else {
+    plannerState.mode = 'live';
+    plannerState.travelDate = undefined;
+  }
+
+  const toCrs = journey.to ? stationCrs(journey.to) : null;
+  const fromCrs = journey.from ? stationCrs(journey.from) : null;
+  plannerState.unavailable = '';
+  if (journey.to && !toCrs) plannerState.unavailable = 'to';
+  else if (journey.from && !fromCrs) plannerState.unavailable = 'from';
+
+  const prevFrom = plannerState.fromCrs;
+  let destChanged = false;
+  if (toCrs && toCrs !== plannerState.destination) {
+    plannerState.destination = toCrs;
+    plannerState.expandedRoutes.clear();
+    resetOriginsForDestination(toCrs);
+    destChanged = true;
+  }
+  const dest = plannerState.destination;
+  if (fromCrs && fromCrs !== dest) {
+    if (fromCrs !== prevFrom || destChanged) {
+      plannerState.selectedOrigins = [fromCrs];
+      plannerState.customOrigins = [fromCrs];
+    } else if (!plannerState.selectedOrigins.includes(fromCrs)) {
+      plannerState.selectedOrigins = [fromCrs, ...plannerState.selectedOrigins].slice(0, MAX_ORIGINS);
+    }
+    plannerState.fromCrs = fromCrs;
+  } else {
+    if (prevFrom && !fromCrs) resetOriginsForDestination(dest);
+    plannerState.fromCrs = null;
+  }
+
+  if (rerender && plannerState.initialized) {
+    syncControlsFromState();
+    renderMultiTerminusPanel();
+    renderNextFastestPanel();
+  }
+}
+
 export function applyPlannerParams(rawParams) {
   if (!rawParams) return;
   const get = (k) => (typeof rawParams.get === 'function' ? rawParams.get(k) : rawParams[k]);
   const toCrs = String(get('to') || '').trim().toUpperCase();
   if (/^[A-Z]{3}$/.test(toCrs)) {
-    plannerState.destination = toCrs;
-    resetOriginsForDestination(toCrs);
+    if (toCrs !== plannerState.destination) {
+      plannerState.destination = toCrs;
+      resetOriginsForDestination(toCrs);
+    }
   }
   const boardParam = String(get('board') || '').trim().toLowerCase();
   const wantsBoard = boardParam === '1' || boardParam === 'true';
@@ -1075,7 +1068,6 @@ export function initPlannerView() {
   if (plannerState.initialized) return;
   const root = byId('view-planner');
   if (!root) return;
-  populateDestinationSelect();
   syncControlsFromState();
   bindEvents();
   applyTabUi();

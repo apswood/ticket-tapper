@@ -94,6 +94,14 @@ Every row that can overflow (`.segmented`, `.anomaly-tabs`, `.planner-tabs`, `.c
 - fades the edge where content is cut (`data-fade="start|end|both"`),
 - scrolls the selected option into view when it changes.
 
+### Journey screen (Tickets and Trains)
+- Tickets and Trains are two views of one journey. From, To, When, travel mode, Railcard and every option live in `public/js/journey-state.js` and in the URL (only non-default values are written). The calculator and planner read and write the same state.
+- The default screen shows a travel mode switch (Station to station, Step-free, My commute), From, To, When and one Search button. Everything else is under one **More options** disclosure.
+- More options shows a count of changed options, one removable chip under the form for each, and a "Reset to defaults" button. Options are remembered between visits. A link with a query is the full state, so it does not pick up the visitor's remembered options.
+- Controls that do not apply to the current view (ticket details in Trains) are hidden, not disabled.
+- Prices come only from the solver adapter (`journey-solver.js`). Each price shows a confidence label and a "Why this price?" link.
+- Sizes are in `rem`, tap targets are at least 44 px, and the layout works at 200% text and at 915 x 412 landscape (form and first result without scrolling).
+
 ### Pills, tags and notices
 - `.pill` for status ("Live", "Timetable estimate"). One status pill per panel header.
 - `.crs-tag` for station codes, always next to the full name the first time.

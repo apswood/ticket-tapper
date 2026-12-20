@@ -134,9 +134,9 @@
   --fs-lede: clamp(1rem, 0.94rem + 0.25vw, 1.12rem);
   --fs-section: 1.08rem;
   --fs-kpi: clamp(1.85rem, 1.45rem + 1.2vw, 2.45rem);
-  --fs-body: 0.97rem;
+  --fs-body: 1rem;
   --fs-table: 0.92rem;
-  --fs-small: 0.8rem;
+  --fs-small: 0.875rem;
 
   /* Space and shape */
   --sidebar-width: 244px;

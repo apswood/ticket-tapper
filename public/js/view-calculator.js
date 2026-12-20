@@ -38,6 +38,7 @@ import {
   emptyStateHtml,
 } from './ui-utils.js';
 import { renderCorridor } from './corridor-svg.js';
+import { fromCalculatorInput, activeOptions } from './journey-state.js';
 import { renderSeasonCallout } from './season-callout.js';
 import { renderRailSplit } from './rail-splits.js';
 export { renderCorridor };
@@ -209,20 +210,85 @@ function syncSelectStationOption(selectEl, value, tflName = null) {
   }
 }
 
-function syncOptionsSummary(input) {
-  const el = $('options-summary-pills');
-  if (!el) return;
-  const rc = input.railcard === 'None' ? 'Adult' : String(input.railcard).replace(/\s+Railcard$/i, '');
-  const effWin = resolveEffectiveWindow(input.travelWindow);
-  const winShort = effWin.replace(/^Weekday\s+/i, '');
-  const win = input.travelWindow === 'Now' ? `Now (${winShort})` : winShort;
-  const jtRaw = String(input.journeyType || 'Return (Same Day)');
-  const jt = /open\s+return/i.test(jtRaw) ? 'Open Return' : /single/i.test(jtRaw) ? 'Single' : 'Return';
-  const fm = input.ticketFormat || 'all';
-  const fmtTxt = fm === 'eticket' ? 'E-ticket' : fm === 'paper' ? 'Paper' : fm === 'digital' ? 'Digital' : '';
-  const w = clampWalkMinutes(input.maxWalkMin, DEFAULT_MAX_WALK_MIN);
-  const walkTxt = w === 0 ? 'No walk' : `Walk ${w} min`;
-  el.innerHTML = `<span class="options-summary-text">${escapeHtml([win, jt, fmtTxt, walkTxt, rc, input.daysLabel].filter(Boolean).join(' · '))}</span>`;
+const OPTIMISE_HINTS = {
+  cheapest: 'Ranks by total price.',
+  fastest: 'Ranks by arrival time.',
+  simplest: 'Fewest tickets within 50p of the cheapest.',
+};
+
+let solverCapsPromise = null;
+function loadSolverCaps() {
+  if (!solverCapsPromise) {
+    solverCapsPromise = import('./journey-solver.js').then((m) => m.solverCapabilities()).catch(() => ({ perTrain: false, buses: false }));
+  }
+  return solverCapsPromise;
+}
+
+// The count on "More options", and one removable chip for each option that is not at its default.
+function syncOptionsSummary(input, savedRoutes = []) {
+  const j = fromCalculatorInput(input);
+  const active = activeOptions(j);
+  const count = $('options-count');
+  if (count) {
+    count.hidden = active.length === 0;
+    count.textContent = String(active.length);
+    count.setAttribute('aria-label', `${active.length} option${active.length === 1 ? '' : 's'} changed`);
+  }
+  const pills = $('options-summary-pills');
+  if (pills) pills.innerHTML = '';
+  const chips = $('journey-chips');
+  if (chips) {
+    chips.hidden = active.length === 0;
+    chips.innerHTML = active
+      .map(
+        (a) =>
+          `<button type="button" class="journey-chip" data-clear-option="${escapeHtml(a.id)}" aria-label="Remove: ${escapeHtml(a.label)}"><span>${escapeHtml(a.label)}</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>`
+      )
+      .join('');
+  }
+  const press = (id, attr, match) => {
+    const el = $(id);
+    if (!el) return;
+    el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(match(b.dataset[attr]))));
+  };
+  press('in-travel-mode', 'mode', (v) => v === j.travelMode);
+  const modeHint = $('travel-mode-hint');
+  if (modeHint) {
+    modeHint.textContent =
+      j.travelMode === 'stepfree' ? 'Routes avoid stairs, with a slower walking pace.' : j.travelMode === 'commute' ? 'Pick one of your saved routes.' : '';
+  }
+  const commuteRow = $('commute-row');
+  if (commuteRow) {
+    commuteRow.hidden = j.travelMode !== 'commute';
+    const routes = $('commute-routes');
+    if (routes && !commuteRow.hidden) {
+      const saved = savedRoutes || [];
+      routes.innerHTML = saved.length
+        ? saved.map((r) => `<button type="button" class="btn compact" data-commute-route="${escapeHtml(r.id)}">${escapeHtml(r.label)}</button>`).join('')
+        : '<span class="hint">No saved routes yet. Search a journey, then star it.</span>';
+    }
+  }
+  press('in-optimise', 'optimise', (v) => v === j.optimise);
+  const hint = $('optimise-hint');
+  if (hint) hint.textContent = OPTIMISE_HINTS[j.optimise];
+  press('in-max-tickets', 'tickets', (v) => Number(v) === j.splits.maxTickets);
+  press('in-max-changes', 'changes', (v) => (v === 'any' ? j.maxChanges === null : Number(v) === j.maxChanges));
+  press('in-when-mode', 'when', (v) => (v === 'depart') === Boolean(input.travelDate));
+  const allow = $('in-splits-allow');
+  if (allow) allow.checked = j.splits.allow;
+  $('in-max-tickets')?.querySelectorAll('button').forEach((b) => { b.disabled = !j.splits.allow; });
+  const badge = $('splits-value-badge');
+  if (badge) badge.textContent = j.splits.allow ? `Up to ${j.splits.maxTickets} tickets` : 'Off';
+  const buses = $('in-buses');
+  if (buses) buses.checked = j.buses;
+  const vot = $('in-vot');
+  if (vot) vot.value = String(j.valueOfTimePerHour);
+  const dateInput = $('in-travel-date');
+  if (dateInput) dateInput.hidden = !input.travelDate;
+  loadSolverCaps().then((caps) => {
+    const busHint = $('buses-hint');
+    if (busHint) busHint.textContent = caps.buses ? 'Adds bus legs to the price.' : 'Off by default. Bus fares are not priced yet.';
+  });
 }
 
 export function syncCalculatorInputs(state, { onSyncSidebar } = {}) {
@@ -272,19 +338,8 @@ export function syncCalculatorInputs(state, { onSyncSidebar } = {}) {
   const dateHint = $('travel-date-hint');
   if (dateHint) {
     const mismatch = windowMismatchNote(state.input);
-    dateHint.textContent = [describeTravelDate(state.input), mismatch].filter(Boolean).join(' ');
+    dateHint.textContent = state.input.travelDate ? [describeTravelDate(state.input), mismatch].filter(Boolean).join(' ') : '';
     dateHint.classList.toggle('hint-warn', Boolean(mismatch));
-  }
-
-  const advPills = $('advanced-summary-pills');
-  if (advPills) {
-    const pickedDate = parseInputValue(state.input.travelDate);
-    const tags = [
-      pickedDate && formatTravelDate(pickedDate),
-      state.input.avoidShortStart && 'Direct only',
-      state.input.stepFree && 'Step-free pace',
-    ].filter(Boolean);
-    advPills.innerHTML = tags.map((t) => `<span class="options-pill">${escapeHtml(t)}</span>`).join('');
   }
 
   $('in-days').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.days === state.input.daysLabel)));
@@ -305,7 +360,7 @@ export function syncCalculatorInputs(state, { onSyncSidebar } = {}) {
     faresTypeSync.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === state.input.journeyType)));
   }
 
-  syncOptionsSummary(state.input);
+  syncOptionsSummary(state.input, state.savedRoutes);
   syncSegmentedThumb($('in-days'));
   syncSegmentedThumb($('in-type'));
   syncSegmentedThumb($('in-walk'));
@@ -313,12 +368,37 @@ export function syncCalculatorInputs(state, { onSyncSidebar } = {}) {
   onSyncSidebar?.();
 }
 
+/** The shared head above both views: landing or compact layout, the Tickets | Trains tabs, view-only controls. */
+export function syncJourneyHead(state) {
+  const head = $('journey-head');
+  if (!head) return;
+  const isTrains = state.view === 'planner';
+  head.dataset.searched = String(state.hasSearched || isTrains);
+  const tabs = $('journey-tabs-wrap');
+  if (tabs) tabs.hidden = !(state.hasSearched || isTrains);
+  for (const btn of document.querySelectorAll('[data-journey-view]')) {
+    const on = btn.dataset.journeyView === state.view;
+    btn.setAttribute('aria-selected', String(on));
+    btn.tabIndex = on ? 0 : -1;
+  }
+  for (const id of ['options-tickets-head', 'options-tickets-row']) {
+    const el = $(id);
+    if (el) el.hidden = isTrains;
+  }
+  const compare = $('btn-compare-journey');
+  if (compare) compare.hidden = isTrains;
+  const verify = $('btn-verify-brfares');
+  if (verify) verify.hidden = isTrains;
+  const actions = $('calc-title-actions');
+  if (actions) actions.hidden = !state.hasSearched;
+}
+
 export function setCalculatorSearched(state, val) {
   state.hasSearched = Boolean(val);
   if (!state.hasSearched) undoWalkState = null;
   const calcView = $('view-calculator');
   if (calcView) calcView.dataset.searched = String(state.hasSearched);
-  if ($('calc-title-actions')) $('calc-title-actions').hidden = !state.hasSearched;
+  syncJourneyHead(state);
   if ($('search-results-region')) $('search-results-region').hidden = !state.hasSearched;
   if ($('calc-quick-picks')) $('calc-quick-picks').hidden = state.hasSearched;
   if ($('calc-quick-picks-wrap')) $('calc-quick-picks-wrap').hidden = state.hasSearched;
