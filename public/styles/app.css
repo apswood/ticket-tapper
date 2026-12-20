@@ -96,6 +96,16 @@
   --notice-pos-ink: light-dark(#0c5434, #6ee7b7);
   --notice-btn-bg: light-dark(var(--surface), rgba(16, 185, 129, 0.20));
   --notice-btn-border: light-dark(#6ee7b7, rgba(52, 211, 153, 0.45));
+  --osi-pill-bg: light-dark(rgba(13, 148, 136, 0.14), rgba(45, 212, 191, 0.18));
+  --osi-pill-ink: light-dark(#0f766e, #99f6e4);
+  --osi-callout-border: light-dark(#14b8a6, rgba(45, 212, 191, 0.45));
+  --osi-callout-bg: light-dark(#f0fdfa, rgba(20, 184, 166, 0.14));
+  --osi-callout-ink: light-dark(#115e59, #ccfbf1);
+  --pink-callout-border: light-dark(#f472b6, rgba(244, 114, 182, 0.45));
+  --pink-callout-bg: light-dark(#fdf2f8, rgba(236, 72, 153, 0.14));
+  --pink-callout-ink: light-dark(#9d174d, #fbcfe8);
+  --mode-el-bg: light-dark(rgba(124, 58, 237, 0.14), rgba(167, 139, 250, 0.18));
+  --mode-el-ink: light-dark(#6d28d9, #ddd6fe);
   --cor-track: light-dark(#cbd5e1, #2a3a57);
   --cor-stop-stroke: light-dark(#94a3b8, #64748b);
   --cor-end-stroke: light-dark(var(--accent), #60a5fa);
@@ -1554,13 +1564,33 @@ select.input {
   outline-offset: 2px;
 }
 
+/* Single-line horizontal chip scroller (docs/design-rules.md §6) */
+.chip-scroller,
 .calc-quick-picks {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: center;
   gap: 8px;
-  margin-top: 16px;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.chip-scroller::-webkit-scrollbar,
+.calc-quick-picks::-webkit-scrollbar {
+  display: none;
+}
+
+.chip-scroller > *,
+.calc-quick-picks > * {
+  flex: none;
+  white-space: nowrap;
+}
+
+.calc-quick-picks {
+  width: fit-content;
+  margin: 16px auto 0;
 }
 
 #view-calculator[data-searched="true"] .calc-quick-picks {
@@ -1568,6 +1598,8 @@ select.input {
 }
 
 .calc-quick-picks-label {
+  flex: none;
+  white-space: nowrap;
   font-family: var(--font-head);
   font-size: 0.78rem;
   font-weight: 600;
@@ -1772,8 +1804,7 @@ select.input {
 #view-calculator[data-searched="true"] .calc-recent:not([hidden]) {
   display: flex;
   justify-content: flex-start;
-  margin-top: 0;
-  margin-bottom: 12px;
+  margin: 0 0 12px;
 }
 
 /* ---------- Shimmer placeholders (TICK-P11-06 D4) ---------- */
@@ -1969,4 +2000,18 @@ td > .empty-state {
   left: 0;
   max-width: calc(100vw - 48px);
   box-sizing: border-box;
+}
+
+/* Subtle 160 ms rotation utility for From/To swap icons (TICK-P13-04) */
+.swap-rotate {
+  transition: transform var(--t-quick) var(--ease-out);
+}
+.swap-rotate.is-rotated,
+.swap-rotate[data-rotated="true"] {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .swap-rotate {
+    transition: none;
+  }
 }

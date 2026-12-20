@@ -17,7 +17,44 @@ export function escapeHtml(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const CONTROL_OR_BACKSLASH_RE = /[\u0000-\u001f\u007f\\]/;
+
+/** Return a normalised https URL when its exact hostname is allowlisted, else null. */
+export function safeExternalUrl(url, allowedHosts = []) {
+  if (typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed || CONTROL_OR_BACKSLASH_RE.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) return null;
+    const allowed = new Set([...allowedHosts].map((h) => String(h).toLowerCase()));
+    if (!allowed.has(parsed.hostname.toLowerCase())) return null;
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
+/** Clamp max walk time to an integer in 0..30; reject NaN/Infinity/negatives/floats to fallback. */
+export function clampWalkMinutes(val, fallback = 10) {
+  const fb = Number.isInteger(fallback) && fallback >= 0 && fallback <= 30 ? fallback : 10;
+  let n;
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val) || !Number.isInteger(val) || val < 0) return fb;
+    n = val;
+  } else if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!/^\d+$/.test(trimmed)) return fb;
+    n = Number(trimmed);
+    if (!Number.isFinite(n)) return fb;
+  } else {
+    return fb;
+  }
+  return Math.min(30, n);
 }
 
 export function announceStatus(msg) {
@@ -181,7 +218,7 @@ export function initSegmentedKeyboard(container) {
 // ---------- Horizontal scrollers (docs/design-rules.md §6) ----------
 // Long pill rows and tab rows stay on one line and scroll sideways. This marks the cut edge
 // (data-fade="start|end|both", faded in CSS) and keeps the chosen option in view.
-const SCROLLER_SELECTOR = '.segmented:not(.full-row), .anomaly-tabs, .planner-tabs, .nf-presets';
+export const SCROLLER_SELECTOR = '.segmented:not(.full-row), .anomaly-tabs, .planner-tabs, .nf-presets, .calc-jump, .chip-scroller, .calc-quick-picks, .pathfinder-presets, .origin-chips';
 const FADE_PAD = 36;
 
 export function scrollFadeState(scrollLeft, scrollWidth, clientWidth) {
@@ -312,16 +349,23 @@ export function savingBarHtml(pct) {
   return `<span class="saving-bar" aria-hidden="true"><span class="saving-bar-fill sb-${step}"></span></span>`;
 }
 
+const DATA_ATTR_RE = /^data-[a-z0-9-]+$/;
+
 /**
  * TICK-P11-07 (D6): one look for every empty state. `text` is one short line; `action` adds a
  * button, e.g. { label: 'Reset filters', attr: 'data-fares-reset' }. Attribute names only, no values.
  */
 export function emptyStateHtml(text, { action = null, tone = 'empty' } = {}) {
-  const role = tone === 'error' ? 'alert' : 'status';
-  const btn = action
-    ? `<button type="button" class="btn compact empty-state-action" ${action.attr}>${escapeHtml(action.label)}</button>`
-    : '';
-  return `<div class="empty-state is-${tone}" role="${role}"><span class="empty-state-icon" aria-hidden="true"></span><p class="empty-state-text">${escapeHtml(text)}</p>${btn}</div>`;
+  const safeTone = tone === 'error' ? 'error' : 'empty';
+  const role = safeTone === 'error' ? 'alert' : 'status';
+  let btn = '';
+  if (action) {
+    if (typeof action.attr !== 'string' || !DATA_ATTR_RE.test(action.attr)) {
+      throw new TypeError(`Invalid emptyStateHtml action attribute: ${String(action.attr)}`);
+    }
+    btn = `<button type="button" class="btn compact empty-state-action" ${action.attr}>${escapeHtml(action.label)}</button>`;
+  }
+  return `<div class="empty-state is-${safeTone}" role="${role}"><span class="empty-state-icon" aria-hidden="true"></span><p class="empty-state-text">${escapeHtml(text)}</p>${btn}</div>`;
 }
 
 /** D6: a load failure, with a Retry button (reloads the app, which also picks up a newer version). */
