@@ -39,7 +39,7 @@ function legTicketWindow(ticket, travelWindow) {
   return pricingWindow(travelWindow) === 'Weekday Peak' ? 'Anytime' : 'Off-Peak';
 }
 
-function priceTicketWithRailcard(
+export function priceTicketWithRailcard(
   adultPrice,
   {
     railcard,
