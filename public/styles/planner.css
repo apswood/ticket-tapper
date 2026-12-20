@@ -3605,3 +3605,21 @@ body.nfd-open {
 .line-dot.is-dual {
   background: linear-gradient(135deg, var(--c1) 0 50%, var(--c2) 50% 100%);
 }
+
+/* TICK-P13-11: secondary table cells, zones badges/stats, and cross-london walk/media controls */
+.cell-strong { font-weight: 500; }
+.cell-muted { color: var(--muted); }
+.cell-note { color: var(--muted); font-size: var(--fs-small); }
+.cell-meta { font-size: var(--fs-small); }
+.cell-sub { margin-top: 2px; }
+.cell-gap { margin-bottom: 4px; }
+.cell-pos { font-weight: 500; color: var(--positive); }
+.cell-neg { font-weight: 500; color: var(--negative); }
+.cell-key { color: var(--ink); font-weight: 500; }
+.zone-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.zones-stats { margin: 0 0 12px; font-size: var(--fs-small); color: var(--muted); }
+.pathfinder-extra { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; margin-bottom: 16px; }
+.pathfinder-extra .segmented { max-width: 100%; }
+@media (pointer: coarse) {
+  .pathfinder-extra .segmented button { min-height: 44px; min-width: 44px; }
+}

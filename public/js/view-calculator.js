@@ -8,16 +8,25 @@ import {
   STATION_BY_NAME,
   ROUTE_META,
   MAIN_ROUTES,
+  FARE_PROVENANCE,
+  DEFAULT_MAX_WALK_MIN,
+  clampWalkMinutes,
+  buildSafeExternalUrl,
 } from './data.js';
-import { evaluateJourney, calcWeeklyCurve, formatGBP } from './engine.js';
-import { describeTravelDate, windowMismatchNote, formatTravelDate, parseInputValue } from './travel-date.js';
+import { evaluateJourney, evaluateWithNearbyAsync, calcWeeklyCurve, formatGBP } from './engine.js';
+import { describeTravelDate, windowMismatchNote, formatTravelDate, parseInputValue, dayType, restrictionDay, minutesOfDay } from './travel-date.js';
 import {
   ensureTflZonesLoaded,
   isTflZonesLoaded,
+  validateTflName,
   searchUnifiedStations,
+  getPopularStationSuggestions,
+  getTflStationsByName,
+  mapZoneToCalcZone,
   resolveStation,
   tflPickZoneLabel,
 } from './tfl-lookup.js';
+import { mountUnifiedStationPicker } from './station-picker.js';
 import {
   $,
   tok,
@@ -34,54 +43,125 @@ import { renderRailSplit } from './rail-splits.js';
 import { buildContextualLinksData, renderContextualLinks } from './calc-context-links.js';
 export { renderCorridor, buildContextualLinksData };
 
+const CTRL_RE = /[\u0000-\u001f\u007f]/;
+const TONE_ALLOW = new Set(['pos', 'warn', 'accent', 'neutral']);
+const safeTone = (t, fb = 'neutral') => (TONE_ALLOW.has(t) ? t : fb);
+const fmtMoney = (v) => (Number.isFinite(v) ? formatGBP(v) : 'Check contactless');
+const PROV_META = {
+  [FARE_PROVENANCE.VERIFIED]: ['Verified fare', 'pos'],
+  [FARE_PROVENANCE.ZONE_ESTIMATE]: ['Zone estimate', 'neutral'],
+  [FARE_PROVENANCE.CHECK_CONTACTLESS]: ['Check contactless', 'warn'],
+};
+const SF_TEXT = {
+  full: 'Step-free',
+  partial: 'Partial step-free',
+  none: 'Not step-free',
+  unknown: 'Step-free not confirmed',
+};
+const TX_TEXT = {
+  'same-station': 'Same station',
+  'walk-transfer': 'Walk between stations',
+  'free-out-of-station': 'Free transfer outside barriers',
+};
+const TFL_LOOKUP_API = {
+  ensureTflZonesLoaded,
+  isTflZonesLoaded,
+  validateTflName,
+  searchUnifiedStations,
+  getPopularStationSuggestions,
+  getTflStationsByName,
+};
+
 export const isTflZone = (v) =>
   typeof v === 'string' && (v.startsWith('TfL Zone ') || STATION_BY_NAME.get(v)?.route === 'CROSS');
 
 export const cleanTflName = (v, n) => {
-  const t = typeof n === 'string' ? n.trim() : '';
-  return t && t !== v && isTflZone(v) ? t : null;
+  if (typeof n !== 'string' || n.length > 80 || CTRL_RE.test(n)) return null;
+  const t = n.trim();
+  if (!t || t === v || !isTflZone(v)) return null;
+  return isTflZonesLoaded() ? validateTflName(t) : t;
 };
 
-// Strategy ids (as strings) whose explanation row the user has expanded
+/** Resolves 'Now' travel window from local clock using travel-date helpers. */
+export function resolveEffectiveWindow(win, now = new Date()) {
+  if (win && win !== 'Now') return win;
+  if (restrictionDay(now) === 'bh' || dayType(now) === 'weekend') return 'Weekend';
+  const m = minutesOfDay(now);
+  if ((m >= 390 && m < 570) || (m >= 960 && m < 1140)) return 'Weekday Peak';
+  if ((m >= 660 && m < 960) || m >= 1140) return 'Weekday Super Off-Peak';
+  return 'Weekday Off-Peak';
+}
+
+const nowLabel = (eff) => `Now: ${eff === 'Weekend' ? 'Weekend' : eff.replace(/^Weekday\s+/, 'Weekday ').replace('Off-Peak', 'off-peak').replace('Peak', 'peak').replace('Super ', 'super ')}`;
+
+const effectiveInput = (input) => {
+  const effWin = resolveEffectiveWindow(input.travelWindow);
+  return effWin === input.travelWindow ? input : { ...input, travelWindow: effWin };
+};
 const openStrategies = new Set();
+const pickers = { from: null, to: null };
 let lastCalcResult = null;
+let asyncToken = 0;
+let undoWalkState = null;
+
+function setProvenancePill(prov) {
+  const el = $('kpi-provenance-pill');
+  if (!el) return;
+  const [label, tone] = PROV_META[prov] || PROV_META[FARE_PROVENANCE.CHECK_CONTACTLESS];
+  el.textContent = label;
+  el.className = `pill ${safeTone(tone)} kpi-best-pill`;
+}
+
+function setHrefSafe(el, rawUrl, fallback = null) {
+  if (!el) return;
+  const safe = buildSafeExternalUrl(rawUrl) || (fallback ? buildSafeExternalUrl(fallback) : null);
+  if (safe) {
+    el.href = safe;
+    el.rel = 'noopener noreferrer';
+    el.hidden = false;
+  } else {
+    el.removeAttribute('href');
+    el.hidden = true;
+  }
+}
+
+function stationDisplayLabel(val, tflName = null) {
+  if (tflName) return tflName;
+  const stn = resolveStation(val);
+  return stn?.name || String(val || '').replace(/^NR:/, '');
+}
+
+function stepFreeLabel(sf, name = '') {
+  const base = Object.hasOwn(SF_TEXT, sf) ? SF_TEXT[sf] : SF_TEXT.unknown;
+  return sf === 'unknown' && /paddington/i.test(name)
+    ? `${base} (Elizabeth line & NR step-free; Bakerloo isn't)`
+    : base;
+}
 
 export function populateCalculatorControls() {
   const groups = [
-    { label: 'TfL Zones 1–6 (Tube / DLR / Overground / Elizabeth)', items: STATIONS.filter((s) => s.route === 'CROSS') },
+    { label: 'TfL Zones 1–6', items: STATIONS.filter((s) => s.route === 'CROSS') },
     ...MAIN_ROUTES.map((r) => ({ label: ROUTE_META[r].long, items: STATIONS.filter((s) => s.route === r) })),
   ];
-
-  const stationLabel = (s) => (s.route === 'CROSS' ? s.name : `${s.crs} · ${s.name}`);
-
-  const stationOptionsHtml = groups
+  const optHtml = groups
     .map(
       (g) =>
         `<optgroup label="${escapeHtml(g.label)}">${g.items
-          .map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(stationLabel(s))}</option>`)
+          .map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.route === 'CROSS' ? s.name : `${s.crs} · ${s.name}`)}</option>`)
           .join('')}</optgroup>`
     )
     .join('');
-
-  $('in-from').innerHTML = stationOptionsHtml;
-  $('in-to').innerHTML = stationOptionsHtml;
-
-  $('in-railcard').innerHTML = RAILCARDS.map(
-    (r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.label)}</option>`
-  ).join('');
-
-  $('in-window').innerHTML = TRAVEL_WINDOWS.map(
-    (w) => `<option value="${escapeHtml(w.id)}">${escapeHtml(w.label)}</option>`
-  ).join('');
-
-  $('in-zones').innerHTML = LONDON_ZONES_OPTIONS.map(
-    (z) => `<option value="${escapeHtml(z.id)}">${escapeHtml(z.label)}</option>`
-  ).join('');
-
+  const blankOpt = '<option value="">Choose station</option>';
+  $('in-from').innerHTML = blankOpt + optHtml;
+  $('in-to').innerHTML = blankOpt + optHtml;
+  $('in-railcard').innerHTML = RAILCARDS.map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.label)}</option>`).join('');
+  $('in-window').innerHTML =
+    '<option value="Now">Now</option>' +
+    TRAVEL_WINDOWS.map((w) => `<option value="${escapeHtml(w.id)}">${escapeHtml(w.label)}</option>`).join('');
+  $('in-zones').innerHTML = LONDON_ZONES_OPTIONS.map((z) => `<option value="${escapeHtml(z.id)}">${escapeHtml(z.label)}</option>`).join('');
   $('in-days').innerHTML = DAYS_OPTIONS.map(
     (d) => `<button type="button" data-days="${escapeHtml(d.id)}" aria-pressed="false">${escapeHtml(d.short)}</button>`
   ).join('');
-
   $('in-type').innerHTML = JOURNEY_TYPES.map(
     (t) => `<button type="button" data-type="${escapeHtml(t.id)}" aria-pressed="false">${escapeHtml(t.short)}</button>`
   ).join('');
@@ -95,7 +175,7 @@ function syncSelectStationOption(selectEl, value, tflName = null) {
       const opt = document.createElement('option');
       opt.value = value;
       opt.dataset.dynamicNr = 'true';
-      opt.textContent = `${stn.crs} · ${stn.name} (NR · Z${stn.zone === '3/Trams fare zone' ? '3' : stn.zone})`;
+      opt.textContent = `${stn.name} (Z${String(stn.zone || '').replace(/\/Trams fare zone$/i, '')})`;
       selectEl.prepend(opt);
     }
     return;
@@ -105,45 +185,54 @@ function syncSelectStationOption(selectEl, value, tflName = null) {
     const opt = document.createElement('option');
     opt.value = value;
     opt.dataset.dynamicTfl = 'true';
-    // Boundary stations show both zones (e.g. "Earl's Court · TfL Zone 1/2"); they are priced on the cheapest one
     opt.textContent = `${tfl} · ${tflPickZoneLabel(value, tfl) || value}`;
     selectEl.prepend(opt);
   }
 }
 
-function syncOptionsSummaryPills(input, res = null) {
-  const summaryPills = $('options-summary-pills');
-  if (!summaryPills) return;
-  const shortRc =
-    input.railcard === 'None'
-      ? 'Adult'
-      : String(input.railcard).replace(/\s+Railcard$/i, ' RC');
-  const shortWin = String(input.travelWindow || '').replace(/^Weekday\s+/i, '');
-  const zoneOpt = LONDON_ZONES_OPTIONS.find((z) => z.id === input.londonZones);
-  const isCross = res ? res.lowOrder === 0 : isTflZone(input.from) || isTflZone(input.to);
-  const hasZones = res ? res.londonAddon > 0 : input.londonZones !== 'None (Terminus only)';
-  const shortZones = isCross ? 'Cross-London' : hasZones ? zoneOpt?.short || input.londonZones : 'No Zones';
-  summaryPills.innerHTML = [shortRc, shortWin, shortZones]
-    .filter(Boolean)
-    .map((txt) => `<span class="options-pill">${escapeHtml(txt)}</span>`)
-    .join('');
+function syncOptionsSummary(input) {
+  const el = $('options-summary-pills');
+  if (!el) return;
+  const rc = input.railcard === 'None' ? 'Adult' : String(input.railcard).replace(/\s+Railcard$/i, '');
+  const effWin = resolveEffectiveWindow(input.travelWindow);
+  const winShort = effWin.replace(/^Weekday\s+/i, '');
+  const win = input.travelWindow === 'Now' ? `Now (${winShort})` : winShort;
+  const w = clampWalkMinutes(input.maxWalkMin, DEFAULT_MAX_WALK_MIN);
+  const walkTxt = w === 0 ? 'No walk' : `Walk ${w} min`;
+  el.innerHTML = `<span class="options-summary-text">${escapeHtml(`${rc} · ${win} · ${input.daysLabel} · ${walkTxt}`)}</span>`;
 }
 
 export function syncCalculatorInputs(state, { onSyncSidebar } = {}) {
+  const maxWalkMin = clampWalkMinutes(state.input.maxWalkMin, DEFAULT_MAX_WALK_MIN);
+  state.input.maxWalkMin = maxWalkMin;
   syncSelectStationOption($('in-from'), state.input.from, state.input.fromTflName);
   syncSelectStationOption($('in-to'), state.input.to, state.input.toTflName);
   $('in-from').value = state.input.from;
   $('in-to').value = state.input.to;
+  for (const which of ['from', 'to']) {
+    const p = pickers[which];
+    if (p && document.activeElement !== p.input) {
+      const nextLbl = stationDisplayLabel(state.input[which], state.input[which === 'from' ? 'fromTflName' : 'toTflName']);
+      if (p.input.value !== nextLbl) p.input.value = nextLbl;
+    }
+  }
+  const hasBoth = Boolean(state.input.from && state.input.to);
+  const submitBtn = $('btn-search-fares');
+  if (submitBtn) submitBtn.disabled = !hasBoth;
   $('in-railcard').value = state.input.railcard;
   const faresRcSync = $('fares-rc-sync');
   if (faresRcSync) faresRcSync.value = state.input.railcard;
-  $('in-window').value = state.input.travelWindow;
+  $('in-window').value = state.input.travelWindow || 'Now';
   const windowHint = $('window-hint');
   if (windowHint) {
-    const win = TRAVEL_WINDOWS.find((w) => w.id === state.input.travelWindow);
-    windowHint.textContent = win?.mixed
-      ? 'Priced with peak tickets. Split tickets, where we have them, use the real mix of peak and off-peak tickets.'
-      : '';
+    if (state.input.travelWindow === 'Now') {
+      windowHint.textContent = nowLabel(resolveEffectiveWindow('Now'));
+    } else {
+      const win = TRAVEL_WINDOWS.find((w) => w.id === state.input.travelWindow);
+      windowHint.textContent = win?.mixed
+        ? 'Priced with peak tickets. Split tickets use the real mix where available.'
+        : '';
+    }
   }
   $('in-zones').value = state.input.londonZones;
 
@@ -168,48 +257,51 @@ export function syncCalculatorInputs(state, { onSyncSidebar } = {}) {
     const pickedDate = parseInputValue(state.input.travelDate);
     const tags = [
       pickedDate && formatTravelDate(pickedDate),
-      fm !== 'all' && (fm === 'eticket' ? 'E-ticket only' : fm === 'paper' ? 'Paper only' : 'Digital / PAYG'),
-      state.input.avoidShortStart && 'No short-start',
-      state.input.stepFree && 'Step-free',
+      fm !== 'all' && (fm === 'eticket' ? 'E-ticket' : fm === 'paper' ? 'Paper' : 'Digital'),
+      state.input.avoidShortStart && 'Direct only',
+      state.input.stepFree && 'Step-free pace',
     ].filter(Boolean);
     advPills.innerHTML = tags.map((t) => `<span class="options-pill">${escapeHtml(t)}</span>`).join('');
   }
 
-  $('in-days')
-    .querySelectorAll('button')
-    .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.days === state.input.daysLabel)));
-
-  const daysBadge = $('days-value-badge');
-  if (daysBadge) daysBadge.textContent = state.input.daysLabel;
-
-  $('in-type')
-    .querySelectorAll('button')
-    .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === state.input.journeyType)));
-
+  $('in-days').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.days === state.input.daysLabel)));
+  if ($('days-value-badge')) $('days-value-badge').textContent = state.input.daysLabel;
+  $('in-type').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === state.input.journeyType)));
+  const walkEl = $('in-walk');
+  if (walkEl) {
+    walkEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.walk) === maxWalkMin)));
+  }
+  if ($('walk-value-badge')) $('walk-value-badge').textContent = maxWalkMin === 0 ? 'Off' : `${maxWalkMin} min`;
+  if ($('walk-pace-hint')) {
+    $('walk-pace-hint').textContent = state.input.stepFree
+      ? 'Slower step-free pace (50 m/min)'
+      : 'Standard pace (80 m/min)';
+  }
   const faresTypeSync = $('fares-type-sync');
   if (faresTypeSync) {
-    faresTypeSync
-      .querySelectorAll('button')
-      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === state.input.journeyType)));
+    faresTypeSync.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === state.input.journeyType)));
   }
 
+  syncOptionsSummary(state.input);
   syncSegmentedThumb($('in-days'));
   syncSegmentedThumb($('in-type'));
+  syncSegmentedThumb($('in-walk'));
   syncSegmentedThumb($('chart-mode-toggle'));
-
   onSyncSidebar?.();
 }
 
 export function setCalculatorSearched(state, val) {
   state.hasSearched = Boolean(val);
+  if (!state.hasSearched) undoWalkState = null;
   const calcView = $('view-calculator');
   if (calcView) calcView.dataset.searched = String(state.hasSearched);
-  const titleActions = $('calc-title-actions');
-  if (titleActions) titleActions.hidden = !state.hasSearched;
-  const resultsRegion = $('search-results-region');
-  if (resultsRegion) resultsRegion.hidden = !state.hasSearched;
-  const quickPicks = $('calc-quick-picks');
-  if (quickPicks) quickPicks.hidden = state.hasSearched;
+  if ($('calc-title-actions')) $('calc-title-actions').hidden = !state.hasSearched;
+  if ($('search-results-region')) $('search-results-region').hidden = !state.hasSearched;
+  if ($('calc-quick-picks')) $('calc-quick-picks').hidden = state.hasSearched;
+  if ($('calc-quick-picks-wrap')) $('calc-quick-picks-wrap').hidden = state.hasSearched;
+  const recentWrap = $('calc-recent-wrap');
+  const recent = $('calc-recent');
+  if (recentWrap && recent) recentWrap.hidden = state.hasSearched || recent.hidden;
 }
 
 function setStrategyExpanded(id, open) {
@@ -229,201 +321,315 @@ function setStrategyExpanded(id, open) {
   });
 }
 
-// ---------- Render Calculator Charts ----------
+// ---------- Charts ----------
 export function renderCalcChart(result, chartMode) {
   const stage = $('calc-chart-stage');
   const legendSlot = $('calc-chart-legend');
   const noteEl = $('calc-chart-note');
   const titleEl = $('chart-panel-title');
-
   legendSlot.innerHTML = '';
 
   if (result.walkingEgg || result.route === 'MISMATCH' || result.sameStation) {
-    titleEl.textContent = 'Cost by strategy';
+    titleEl.textContent = 'Cost by option';
     stage.innerHTML = emptyStateHtml(
       result.walkingEgg
         ? 'No ticket needed: this one is a walk.'
-        : 'Pick two different stations on the same line to compare costs.'
+        : 'Pick two stations with direct fares to chart costs.'
     );
     noteEl.textContent = '';
     return;
   }
 
-  const gbpFmt = (v) => `£${Number(v).toFixed(2)}`;
+  const gbpFmt = (v) => fmtMoney(Number(v));
   const gbpTick = (v) => (v % 1 === 0 ? `£${v}` : `£${v.toFixed(0)}`);
 
   if (chartMode === 'strategies') {
-    titleEl.textContent = result.days > 1 ? `Weekly cost by strategy (${result.input.daysLabel})` : 'Daily cost by strategy';
-    const valid = result.options.filter((o) => o.weekly != null);
-    if (valid.length === 0) {
-      stage.innerHTML = emptyStateHtml('We don’t have fares for these two stations yet.');
+    titleEl.textContent = result.days > 1 ? `Total cost (${result.input.daysLabel})` : 'Daily cost by option';
+    const valid = result.options.filter((o) => Number.isFinite(o.weekly));
+    if (!valid.length) {
+      stage.innerHTML = emptyStateHtml('No comparable fares for this journey.');
       noteEl.textContent = '';
       return;
     }
-
-    const barLabels = {
-      direct: 'Direct',
-      split: result.lowOrder === 0 ? 'Split' : 'Short-Start',
-      travelcard: 'Travelcard',
-      contactless: 'PAYG Cap',
-    };
+    const barLabels = { direct: 'Direct', split: result.lowOrder === 0 ? 'Split' : 'Short-start', travelcard: 'Travelcard', contactless: 'Contactless' };
     const labels = valid.map((o) => barLabels[o.id] || o.shortLabel);
     const values = valid.map((o) => o.weekly);
     const winIdx = result.winner ? valid.findIndex((o) => o.id === result.winner.id) : 0;
-
-    const annotations = [];
-    if (winIdx >= 0) {
-      annotations.push({
-        at: winIdx,
-        label: `Cheapest: ${gbpFmt(values[winIdx])}`,
-        short: gbpFmt(values[winIdx]),
-        colour: tok('--chart-1', '#1463c9'),
-      });
-    }
-
+    const annotations = winIdx >= 0
+      ? [{ at: winIdx, label: `Best: ${gbpFmt(values[winIdx])}`, short: gbpFmt(values[winIdx]), colour: tok('--chart-1', '#1463c9') }]
+      : [];
     const ref =
-      result.outerStation.contactlessValid && result.days > 1 && result.outerStation.paygWeeklyCap <= Math.max(...values) * 1.25
+      result.outerStation.contactlessValid && result.days > 1 && Number.isFinite(result.outerStation.paygWeeklyCap) && result.outerStation.paygWeeklyCap <= Math.max(...values) * 1.25
         ? { value: result.outerStation.paygWeeklyCap, label: `Weekly cap ${gbpFmt(result.outerStation.paygWeeklyCap)}` }
         : null;
 
     withCharts((C) => C.bars(stage, {
-      labels,
-      values,
-      highlight: winIdx,
-      colour: tok('--chart-1', '#1463c9'),
-      mutedColour: tok('--chart-muted', '#cbd5e1'),
-      height: 212,
-      format: gbpFmt,
-      tickFormat: gbpTick,
-      xAt: labels.map((_, i) => i),
-      annotations,
-      reference: ref,
-      onSelect: (_datum, idx) => {
+      labels, values, highlight: winIdx,
+      colour: tok('--chart-1', '#1463c9'), mutedColour: tok('--chart-muted', '#cbd5e1'),
+      height: 212, format: gbpFmt, tickFormat: gbpTick, xAt: labels.map((_, i) => i), annotations, reference: ref,
+      onSelect: (_d, idx) => {
         const opt = valid[idx];
         if (!opt) return;
-        const id = String(opt.id);
         const panel = $('strategies-panel');
         if (panel) panel.open = true;
-        if (opt.notes) setStrategyExpanded(id, true);
-        const rows = [...(panel?.querySelectorAll('[data-strategy]') || [])].filter((el) => el.dataset.strategy === id);
-        const target = rows.find((el) => el.getBoundingClientRect().height > 0) || rows[0] || panel;
+        if (opt.notes) setStrategyExpanded(opt.id, true);
+        const target = panel?.querySelector(`[data-strategy="${CSS.escape ? CSS.escape(String(opt.id)) : String(opt.id)}"]`) || panel;
         if (target) {
           const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
           target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
         }
-        announceStatus(`${opt.label}: ${gbpFmt(opt.weekly)}.${opt.notes ? ' Strategy details expanded.' : ''}`);
+        announceStatus(`${opt.label}: ${gbpFmt(opt.weekly)}.`);
       },
     }));
-
-    noteEl.textContent =
-      result.savingsVsDirect > 0
-        ? `${result.winner.shortLabel} saves ${gbpFmt(result.savingsVsDirect)} vs Direct Rail (${result.input.daysLabel}).`
-        : `${result.winner.shortLabel} is the lowest available cost for this journey.`;
+    noteEl.textContent = result.savingsVsDirect > 0
+      ? `${result.winner.shortLabel} saves ${gbpFmt(result.savingsVsDirect)} vs Direct (${result.input.daysLabel}).`
+      : `${result.winner.shortLabel} is the lowest stored fare for this journey.`;
   } else {
-    titleEl.textContent = '1–5 days spend vs Contactless weekly cap';
+    titleEl.textContent = '1–5 days vs weekly cap';
     const curve = calcWeeklyCurve(result.input);
-    if (curve.series.length === 0) {
-      stage.innerHTML = emptyStateHtml('Not enough fares to draw the 1 to 5 day weekly curve for this journey.');
+    if (!curve.series.length) {
+      stage.innerHTML = emptyStateHtml('Not enough fares to plot 1 to 5 days.');
       noteEl.textContent = '';
       return;
     }
-
-    const ref = curve.capValue
-      ? { value: curve.capValue, label: `Mon–Sun cap £${curve.capValue.toFixed(2)}` }
-      : null;
-
-    const lineSeries = curve.series.map((s, idx) => ({
-      ...s,
-      colour: idx === 0 ? tok('--chart-1', '#1463c9') : tok('--chart-2', '#64748b'),
-    }));
-
-    if (Array.isArray(curve.sevenDaySeries)) {
-      lineSeries.push({
-        name: '7-Day Season',
-        values: curve.sevenDaySeries,
-        colour: tok('--positive', '#137a4b'),
-        dash: true,
-      });
-    }
-    if (Array.isArray(curve.flexiWeekly)) {
-      lineSeries.push({
-        name: 'Flexi Season (8/28d)',
-        values: curve.flexiWeekly,
-        colour: tok('--chart-3', '#94a3b8'),
-        dash: true,
-      });
-    }
-
+    const ref = Number.isFinite(curve.capValue) ? { value: curve.capValue, label: `Mon–Sun cap ${formatGBP(curve.capValue)}` } : null;
+    const lineSeries = curve.series.map((s, idx) => ({ ...s, colour: idx === 0 ? tok('--chart-1', '#1463c9') : tok('--chart-2', '#64748b') }));
+    if (Array.isArray(curve.sevenDaySeries)) lineSeries.push({ name: '7-Day Season', values: curve.sevenDaySeries, colour: tok('--positive', '#137a4b'), dash: true });
+    if (Array.isArray(curve.flexiWeekly)) lineSeries.push({ name: 'Flexi (8/28d)', values: curve.flexiWeekly, colour: tok('--chart-3', '#94a3b8'), dash: true });
     const activeX = Math.max(0, Math.min(curve.labels.length - 1, (result.days || 1) - 1));
-
     let crossover = null;
-    if (curve.capValue != null && curve.series.length > 0) {
-      const paygVals = curve.series[0].values || [];
-      const capIdx = paygVals.findIndex(
-        (v, i) => v != null && v >= curve.capValue - 0.005 && (i === 0 || paygVals[i - 1] < curve.capValue - 0.005)
-      );
-      if (capIdx >= 0) {
-        crossover = {
-          x: capIdx,
-          y: curve.capValue,
-          label: `Weekly cap hit (${curve.labels[capIdx]})`,
-          short: `Cap ${curve.labels[capIdx]}`,
-          colour: tok('--chart-1', '#1463c9'),
-        };
-      }
+    if (Number.isFinite(curve.capValue) && curve.series.length) {
+      const vals = curve.series[0].values || [];
+      const capIdx = vals.findIndex((v, i) => v != null && v >= curve.capValue - 0.005 && (i === 0 || vals[i - 1] < curve.capValue - 0.005));
+      if (capIdx >= 0) crossover = { x: capIdx, y: curve.capValue, label: `Cap hit (${curve.labels[capIdx]})`, short: `Cap ${curve.labels[capIdx]}`, colour: tok('--chart-1', '#1463c9') };
     }
-
     withCharts((C) => C.line(stage, {
-      labels: curve.labels,
-      series: lineSeries,
-      height: 212,
-      format: gbpFmt,
-      tickFormat: gbpTick,
-      reference: ref,
-      legend: legendSlot,
-      activeX,
-      crossover,
+      labels: curve.labels, series: lineSeries, height: 212, format: gbpFmt, tickFormat: gbpTick,
+      reference: ref, legend: legendSlot, activeX, crossover,
     }));
-
-    noteEl.textContent = curve.capValue
-      ? `Contactless caps automatically at £${curve.capValue.toFixed(2)} Mon–Sun (${result.outerStation.crs}); paper tickets scale linearly.`
-      : `${result.outerStation.name} (${result.outerStation.crs}) is outside TfL Contactless; showing paper ticket scaling.`;
+    noteEl.textContent = Number.isFinite(curve.capValue)
+      ? `Contactless caps at ${formatGBP(curve.capValue)} Mon–Sun (${result.outerStation.name}).`
+      : `${result.outerStation.name} is outside London contactless.`;
   }
 }
 
 export function refreshCorridorAndCharts(state) {
   if (!state.hasSearched) return;
-  const res = lastCalcResult || evaluateJourney(state.input);
-  lastCalcResult = res;
-  renderCorridor(res);
-  renderCalcChart(res, state.chartMode);
+  lastCalcResult = lastCalcResult || evaluateJourney(state.input, { maxWalkMin: state.input.maxWalkMin });
+  renderCorridor(lastCalcResult);
+  renderCalcChart(lastCalcResult, state.chartMode);
 }
 
 export function renderCalculatorChartOnly(state) {
   if (!state.hasSearched) return;
-  const res = lastCalcResult || evaluateJourney(state.input);
-  lastCalcResult = res;
-  renderCalcChart(res, state.chartMode);
+  lastCalcResult = lastCalcResult || evaluateJourney(state.input, { maxWalkMin: state.input.maxWalkMin });
+  renderCalcChart(lastCalcResult, state.chartMode);
 }
 
-// ---------- Render Calculator View ----------
+// ---------- Undo Bar ----------
+function renderUndoBar() {
+  const el = $('calc-undo-bar');
+  if (!el) return;
+  if (!undoWalkState) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  el.hidden = false;
+  el.innerHTML = `<span>Switched to <strong>${escapeHtml(undoWalkState.pickedLabel)}</strong></span><button type="button" class="btn compact" data-undo-walk="1">Undo</button>`;
+}
+
+// ---------- Nearby Cheaper Station Cards (lazy) ----------
+function renderNearbySection(nb, fallbackTip, res, maxWalkMin) {
+  const card = $('calc-nearby-card');
+  const checked = $('calc-nearby-checked');
+  const checkedBody = $('calc-nearby-checked-body');
+  const checkedCount = $('nearby-checked-count');
+  if (!card || !checked) return;
+
+  if (!maxWalkMin) {
+    card.hidden = true;
+    card.innerHTML = '';
+    checked.hidden = true;
+    if (checkedBody) checkedBody.innerHTML = '';
+    return;
+  }
+
+  const pick = nb?.directWalk || nb?.nearby?.[0] || null;
+  if (pick && Number.isFinite(pick.savingPerDay) && pick.savingPerDay > 0) {
+    const isCalm = Number.isFinite(pick.convenienceCostPerHrGbp) && pick.convenienceCostPerHrGbp < 5;
+    const walkMin = Number.isFinite(pick.walkMin) ? Math.round(pick.walkMin) : 0;
+    const isDirect = pick.which === 'directWalk';
+    const costTxt = Number.isFinite(pick.convenienceCostPerHrGbp)
+      ? `${formatGBP(pick.convenienceCostPerHrGbp)}/hr Convenience Cost`
+      : 'No extra journey time';
+    const sfTxt = stepFreeLabel(pick.stepFree, pick.name);
+    const title = isDirect
+      ? `Walk ${walkMin} min instead and save ${formatGBP(pick.savingPerDay)}`
+      : `Walk ${walkMin} min to save ${formatGBP(pick.savingPerDay)}`;
+    const destLabel = pick.displayName || pick.name || '';
+    const subParts = [destLabel, costTxt, pick.distM && Number.isFinite(pick.distM) ? `${Math.round(pick.distM)} m` : ''].filter(Boolean);
+    const warnNote = pick.stepFreeWarning ? ` · ${pick.stepFreeWarning}` : '';
+    const side = pick.which === 'walkEnd' ? 'to' : 'from';
+    const targetZone = pick.zone ? mapZoneToCalcZone(pick.zone) : null;
+    const altId = pick.mode === 'National Rail' ? (pick.name ? `NR:${pick.name}` : '') : (targetZone || '');
+    const btnHtml = !isDirect && altId && pick.name
+      ? `<button type="button" class="btn compact" data-use-nearby-which="${escapeHtml(side)}" data-use-nearby-id="${escapeHtml(altId)}" data-use-nearby-name="${escapeHtml(pick.name)}">Use station</button>`
+      : '';
+    card.className = `calc-nearby-card${isCalm ? ' is-calm' : ''}`;
+    card.hidden = false;
+    card.innerHTML = `<div class="nearby-copy"><strong>${escapeHtml(title)}</strong><div class="nearby-meta">${escapeHtml(subParts.join(' · '))}</div><div class="nearby-sf">${escapeHtml(sfTxt + warnNote)}</div></div>${btnHtml}`;
+  } else if (fallbackTip && Number.isFinite(fallbackTip.walkMin) && fallbackTip.walkMin <= maxWalkMin && Number.isFinite(fallbackTip.saving)) {
+    const nrName = fallbackTip.which === 'from' ? res.fromStn.name : res.toStn.name;
+    const periodText = res.days > 1 ? `${res.input.daysLabel} total` : 'trip';
+    card.className = 'calc-nearby-card';
+    card.hidden = false;
+    card.innerHTML = `<div class="nearby-copy"><strong>Walk ${escapeHtml(String(Math.round(fallbackTip.walkMin)))} min to save ${escapeHtml(formatGBP(fallbackTip.saving))}</strong><div class="nearby-meta">${escapeHtml(fallbackTip.tubeName)} (${escapeHtml(fallbackTip.calcZone)}) · ~${escapeHtml(String(Math.round(fallbackTip.distM)))} m from ${escapeHtml(nrName)} · ${escapeHtml(periodText)} ${escapeHtml(formatGBP(fallbackTip.nrTotal))} → ${escapeHtml(formatGBP(fallbackTip.tubeTotal))}</div></div><button type="button" class="btn compact" data-use-nearby-which="${escapeHtml(fallbackTip.which)}" data-use-nearby-id="${escapeHtml(fallbackTip.calcZone)}" data-use-nearby-name="${escapeHtml(fallbackTip.tubeName)}">Use station</button>`;
+  } else {
+    card.hidden = true;
+    card.innerHTML = '';
+  }
+
+  const extra = [...(nb?.nearby?.slice(1) || []), ...(nb?.suppressedNearby || [])];
+  const barriers = nb?.blockedBarriers || [];
+  const totalChecked = extra.length + barriers.length;
+  if (!totalChecked || !checkedBody) {
+    checked.hidden = true;
+    if (checkedBody) checkedBody.innerHTML = '';
+    return;
+  }
+  if (checkedCount) checkedCount.textContent = String(totalChecked);
+  const rows = [
+    ...extra.map((x) => {
+      const sf = stepFreeLabel(x.stepFree, x.name);
+      const cc = Number.isFinite(x.convenienceCostPerHrGbp) ? `${formatGBP(x.convenienceCostPerHrGbp)}/hr` : 'no extra time';
+      return `<li><strong>${escapeHtml(x.displayName || x.name)}</strong> · ${escapeHtml(String(Math.round(x.walkMin || 0)))} min walk · saves ${escapeHtml(fmtMoney(x.savingPerDay))}/day (${escapeHtml(cc)}) · ${escapeHtml(sf)}</li>`;
+    }),
+    ...barriers.map((b) => `<li><strong>${escapeHtml(b.name || 'Blocked crossing')}</strong> · ${escapeHtml(b.reason || 'Detour too long or blocked crossing')}</li>`),
+  ];
+  checkedBody.innerHTML = `<ul class="nearby-checked-list">${rows.join('')}</ul>`;
+  checked.hidden = false;
+}
+
+// ---------- Cross-Corridor / Intra-London Route Option Cards (lazy) ----------
+function renderRouteOptionCards(cc, routeStripFn, res) {
+  const box = $('calc-route-options');
+  if (!box) return;
+  if (!cc || !cc.ok || !Array.isArray(cc.options) || !cc.options.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+
+  const bestSig = cc.cheapest?.signature;
+  const roleLabel = (opt) => {
+    if (cc.sameRoute) return 'Best route';
+    if (opt.signature === cc.fastest?.signature) return 'Fastest';
+    if (opt.signature === cc.cheapest?.signature) return 'Cheapest';
+    return 'With walk';
+  };
+
+  const cardsHtml = cc.options.slice(0, 3).map((opt) => {
+    const isBest = opt.signature === bestSig;
+    const price = Number.isFinite(opt.totalGbp) ? formatGBP(opt.totalGbp) : 'Check contactless';
+    const [provTxt, provTone] = PROV_META[opt.provenance] || PROV_META[FARE_PROVENANCE.CHECK_CONTACTLESS];
+    const txLabel = TX_TEXT[opt.transferType] || '';
+    const meta = [
+      opt.viaLabel && `Via ${opt.viaLabel}`,
+      opt.crossMins > 0 && `${Math.round(opt.crossMins)} min across London`,
+      opt.walkMins > 0 && `${Math.round(opt.walkMins)} min walk`,
+      txLabel,
+    ].filter(Boolean).join(' · ');
+    const strip = routeStripFn && Array.isArray(opt.legs) && opt.legs.length ? routeStripFn(opt.legs) : '';
+    const pink = opt.pinkCardReaderStations?.length
+      ? `<div class="ro-pink">${escapeHtml(`Tap a pink reader at ${opt.pinkCardReaderStations.join(', ')} to pay less`)}</div>`
+      : '';
+    const notes = (opt.transferNotes || []).slice(0, 2).map((n) => `<div class="ro-note">${escapeHtml(n)}</div>`).join('');
+    return `<article class="ro-card${isBest ? ' is-best' : ''}"><div class="ro-head"><span class="ro-role">${escapeHtml(roleLabel(opt))}</span><span class="pill ${safeTone(provTone)}">${escapeHtml(provTxt)}</span></div><div class="ro-price num">${escapeHtml(price)}</div>${strip}${meta ? `<div class="ro-meta">${escapeHtml(meta)}</div>` : ''}${pink}${notes}</article>`;
+  }).join('');
+
+  const summaryHtml = cc.summary ? `<p class="ro-summary">${escapeHtml(cc.summary)}</p>` : '';
+  const throughHtml = cc.throughTicketNote ? `<p class="ro-through-note">${escapeHtml(cc.throughTicketNote)}</p>` : '';
+  box.innerHTML = `${summaryHtml}<div class="ro-grid">${cardsHtml}</div>${throughHtml}`;
+  box.hidden = false;
+
+  if (res.route === 'MISMATCH' && cc.cheapest) {
+    const cheapPrice = Number.isFinite(cc.cheapest.totalGbp) ? formatGBP(cc.cheapest.totalGbp) : 'Check contactless';
+    if ($('calc-special-banner')) {
+      $('calc-special-banner').hidden = true;
+      $('calc-special-banner').innerHTML = '';
+    }
+    $('kpi-win-label').textContent = cc.sameRoute ? 'Best route' : 'Cheapest route';
+    $('kpi-win-val').innerHTML = `${escapeHtml(cheapPrice)}<small>${escapeHtml(res.days > 1 ? `/ ${res.input.daysLabel}` : '/ trip')}</small>`;
+    $('kpi-win-sub').textContent = cc.cheapest.viaLabel ? `Via ${cc.cheapest.viaLabel}` : 'Across London';
+    setProvenancePill(cc.provenance);
+    if ($('mv-strategy')) $('mv-strategy').textContent = 'Best route';
+    if ($('mv-cost')) $('mv-cost').textContent = cheapPrice;
+    if ($('mv-sub')) $('mv-sub').textContent = cc.cheapest.viaLabel ? `Via ${cc.cheapest.viaLabel}` : 'Combined estimate';
+    if (cc.singleLegWarning && $('calc-single-leg-banner') && !$('calc-single-leg-banner').textContent) {
+      $('calc-single-leg-banner').hidden = false;
+      $('calc-single-leg-banner').className = 'notice-banner';
+      $('calc-single-leg-banner').innerHTML = '<strong>Single-leg pricing note</strong><p>Check whether a single through-ticket is cheaper than separate legs.</p>';
+    }
+  }
+}
+
+async function runLazyEnhancements(state, res, token) {
+  const maxWalkMin = clampWalkMinutes(state.input.maxWalkMin, DEFAULT_MAX_WALK_MIN);
+  const needRoute =
+    !res.walkingEgg &&
+    !res.sameStation &&
+    (res.route === 'MISMATCH' || res.isPureTube || res.lowOrder === 0 || (res.fromStn.route === 'CROSS' && res.toStn.route === 'CROSS'));
+  const effIn = effectiveInput(state.input);
+  const needNearby = !res.walkingEgg && !res.sameStation && res.route !== 'MISMATCH' && maxWalkMin > 0;
+
+  if (!needRoute) {
+    const box = $('calc-route-options');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+  }
+  if (!needNearby) renderNearbySection(null, null, res, 0);
+
+  if (!needRoute && !needNearby) return;
+  try {
+    const [nbRes, ccMod, lcMod] = await Promise.all([
+      needNearby
+        ? evaluateWithNearbyAsync({ ...effIn, maxWalkMin }, { maxWalkMin, stepFreeMode: Boolean(effIn.stepFree) }).catch(() => null)
+        : Promise.resolve(null),
+      needRoute ? import('./cross-corridor.js').catch(() => null) : Promise.resolve(null),
+      needRoute ? import('./line-colours.js').catch(() => null) : Promise.resolve(null),
+    ]);
+    if (token !== asyncToken) return;
+    if (needNearby) renderNearbySection(nbRes?.nearbyAlternatives || null, res.nearbyTubeTip, res, maxWalkMin);
+    if (needRoute && ccMod?.composeCrossCorridorJourney) {
+      const cc = ccMod.composeCrossCorridorJourney(res.fromStn, res.toStn, { ...effIn, maxWalkMin }, { maxWalkMin });
+      renderRouteOptionCards(cc, lcMod?.routeStripHtml || null, res);
+    }
+  } catch {
+    if (token === asyncToken && needNearby) renderNearbySection(null, res.nearbyTubeTip, res, maxWalkMin);
+  }
+}
+
+// ---------- Main Calculator Render ----------
 export function renderCalculator(state, { onSyncSidebar } = {}) {
   syncCalculatorInputs(state, { onSyncSidebar });
-  if (!state.hasSearched) {
-    syncOptionsSummaryPills(state.input);
+  if (!state.hasSearched || !state.input.from || !state.input.to) {
     const zonesHint = $('zones-hint');
     if (zonesHint) zonesHint.textContent = '';
     requestAnimationFrame(() => {
       syncSegmentedThumb($('in-days'));
       syncSegmentedThumb($('in-type'));
+      syncSegmentedThumb($('in-walk'));
     });
     return;
   }
 
-  const res = evaluateJourney(state.input);
+  const maxWalkMin = clampWalkMinutes(state.input.maxWalkMin, DEFAULT_MAX_WALK_MIN);
+  const effIn = effectiveInput(state.input);
+  const res = evaluateJourney({ ...effIn, maxWalkMin }, { maxWalkMin });
   lastCalcResult = res;
+  const token = ++asyncToken;
 
-  $('btn-verify-brfares').href = res.links[0].url;
+  setHrefSafe($('btn-verify-brfares'), res.links?.[0]?.url, 'https://www.brfares.com/');
 
   const mvStrategy = $('mv-strategy');
   const mvCost = $('mv-cost');
@@ -432,138 +638,122 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
     if (res.walkingEgg) {
       mvStrategy.textContent = 'Walk (free)';
       mvCost.textContent = '£0.00';
-      mvSub.textContent = 'On foot · saves 100% vs Tube or rail';
-    } else if (res.winner) {
+      mvSub.textContent = 'On foot · saves 100%';
+    } else if (res.winner && Number.isFinite(res.winner.weekly)) {
       mvStrategy.textContent = res.winner.shortLabel;
       mvCost.textContent = formatGBP(res.winner.weekly);
       const period = res.days > 1 ? res.input.daysLabel : '1 trip';
-      mvSub.textContent =
-        res.savingsVsDirect > 0
-          ? `${period} · Saves ${formatGBP(res.savingsVsDirect)} vs Direct`
-          : `${period} · ${formatGBP(res.winner.daily)}/day`;
+      mvSub.textContent = res.savingsVsDirect > 0
+        ? `${period} · Saves ${formatGBP(res.savingsVsDirect)}`
+        : `${period} · ${fmtMoney(res.winner.daily)}/day`;
     } else {
-      mvStrategy.textContent = 'Cheapest option';
-      mvCost.textContent = '—';
-      mvSub.textContent = res.route === 'MISMATCH' ? 'Stations on different lines' : 'No matching fare';
+      mvStrategy.textContent = res.route === 'MISMATCH' ? 'Finding route' : 'Best option';
+      mvCost.textContent = res.route === 'MISMATCH' ? '…' : 'Check contactless';
+      mvSub.textContent = res.route === 'MISMATCH' ? 'Checking London hubs' : 'Exact fare not stored';
     }
   }
 
-  syncOptionsSummaryPills(res.input, res);
-
   $('zones-hint').textContent =
     res.lowOrder === 0
-      ? 'TfL Zone cross-London tickets include Tube transfer; Zones 1–6 add-on is £0.00.'
+      ? 'Cross-London tickets include Tube transfer; extra Zones add-on is £0.00.'
       : res.input.londonZones === 'Zone 1-2 only'
-        ? `Adds TfL Zone 1–2 daily cap (£${res.londonAddon.toFixed(2)}) to rail tickets; compared against Z1–6 Day Travelcard and PAYG.`
+        ? `Adds Zone 1–2 cap (${fmtMoney(res.londonAddon)}) to rail tickets.`
         : res.londonAddon > 0
-          ? `Adds £${res.londonAddon.toFixed(2)}/day PAYG to Direct and Short-Start options.`
-          : 'Terminus-to-terminus only (no Tube/Bus add-on).';
+          ? `Adds ${fmtMoney(res.londonAddon)}/day to Direct and Short-start options.`
+          : 'Terminus-to-terminus only.';
+
+  renderUndoBar();
 
   const banner = $('calc-special-banner');
   if (res.walkingEgg) {
     banner.hidden = false;
     banner.className = 'notice-banner positive';
     banner.innerHTML = `<strong>${escapeHtml(res.walkingEgg.verdict)}</strong><p>${escapeHtml(res.walkingEgg.note)}</p>`;
-  } else if (res.route === 'MISMATCH' || res.sameStation) {
+  } else if (res.sameStation) {
     banner.hidden = false;
     banner.className = 'notice-banner';
     banner.innerHTML = `<strong>${escapeHtml(res.verdict)}</strong><p>${escapeHtml(res.practicalNote)}</p>`;
-  } else if (res.nearbyTubeTip) {
-    const tip = res.nearbyTubeTip;
-    const nrName = tip.which === 'from' ? res.fromStn.name : res.toStn.name;
-    const periodText = res.days > 1 ? `${escapeHtml(res.input.daysLabel)} total` : 'trip';
-    banner.hidden = false;
-    banner.className = 'notice-banner positive';
-    banner.innerHTML = `
-      <div class="notice-banner-row">
-        <div class="notice-banner-copy">
-          <strong>Walk to ${escapeHtml(tip.tubeName)} (${escapeHtml(tip.calcZone)}) and save <span class="num">${formatGBP(tip.saving)}</span></strong>
-          <p>${escapeHtml(nrName)} is ~<span class="num">${tip.distM}</span> m (<span class="num">${tip.walkMin}</span> min walk) from ${escapeHtml(tip.tubeName)} (${escapeHtml(tip.calcZone)}). Switching lowers your ${periodText} from <span class="num">${formatGBP(tip.nrTotal)}</span> to <span class="num">${formatGBP(tip.tubeTotal)}</span>.</p>
-        </div>
-        <button type="button" class="btn compact notice-banner-btn" data-switch-tube="${escapeHtml(tip.calcZone)}" data-switch-tube-name="${escapeHtml(tip.tubeName)}" data-switch-which="${escapeHtml(tip.which)}">
-          Switch to ${escapeHtml(tip.tubeName)} (${escapeHtml(tip.calcZone)})
-        </button>
-      </div>
-    `;
-  } else if (res.singleLegWarning && res.singleLegNote) {
-    banner.hidden = false;
-    banner.className = 'notice-banner';
-    banner.innerHTML = `<strong>Single-leg pricing note</strong><p>${escapeHtml(res.singleLegNote)}</p>`;
+  } else if (res.route === 'MISMATCH') {
+    banner.hidden = true;
+    banner.innerHTML = '';
   } else {
     banner.hidden = true;
     banner.innerHTML = '';
   }
 
+  // Never swallow singleLegWarning behind nearby walking tips!
+  const slBanner = $('calc-single-leg-banner');
+  if (slBanner) {
+    if (!res.walkingEgg && !res.sameStation && res.singleLegWarning && res.singleLegNote) {
+      slBanner.hidden = false;
+      slBanner.className = 'notice-banner';
+      slBanner.innerHTML = `<strong>Single-leg pricing note</strong><p>${escapeHtml(res.singleLegNote)}</p>`;
+    } else {
+      slBanner.hidden = true;
+      slBanner.innerHTML = '';
+    }
+  }
+
+  // Verdict strip (best fare BIGGEST + 1 calm provenance pill)
   if (res.walkingEgg) {
     $('kpi-win-label').textContent = 'Best option';
-    $('kpi-win-val').innerHTML = `£0.00<small>on foot</small>`;
-    $('kpi-win-sub').innerHTML = `<span class="pos">Saves 100% vs Tube or rail</span>`;
+    $('kpi-win-val').innerHTML = '£0.00<small>on foot</small>';
+    $('kpi-win-sub').innerHTML = '<span class="pos">Saves 100% vs Tube or rail</span>';
+    setProvenancePill(FARE_PROVENANCE.VERIFIED);
     $('kpi-daily-val').textContent = '£0.00';
     $('kpi-daily-sub').textContent = 'No ticket required';
-    $('kpi-cap-label').textContent = 'Weekly PAYG cap';
-    $('kpi-cap-val').textContent = formatGBP(res.outerStation.paygWeeklyCap);
-    $('kpi-cap-sub').textContent = `${res.outerStation.crs} Zones 1–2 cap`;
-  } else if (res.winner) {
+    $('kpi-cap-label').textContent = 'Weekly cap';
+    $('kpi-cap-val').textContent = Number.isFinite(res.outerStation.paygWeeklyCap) ? formatGBP(res.outerStation.paygWeeklyCap) : 'Check contactless';
+    $('kpi-cap-sub').textContent = `${res.outerStation.name} cap`;
+  } else if (res.winner && Number.isFinite(res.winner.weekly)) {
+    const daysEsc = escapeHtml(res.days > 1 ? `/ ${res.input.daysLabel}` : '/ trip');
     $('kpi-win-label').textContent = res.winner.shortLabel;
-    $('kpi-win-val').innerHTML = `${formatGBP(res.winner.weekly)}<small>${
-      res.days > 1 ? `/ ${res.input.daysLabel}` : '/ trip'
-    }</small>`;
-    $('kpi-win-sub').innerHTML =
-      res.savingsVsDirect > 0
-        ? `<span class="pos">Saves ${formatGBP(res.savingsVsDirect)} vs Direct Rail</span>`
-        : `Lowest of ${res.options.filter((o) => o.weekly != null).length} available options`;
-
-    $('kpi-daily-val').innerHTML = `${formatGBP(res.winner.daily)}<small>/ day</small>`;
-    $('kpi-daily-sub').textContent =
-      res.options[0].daily != null
-        ? `Direct Rail: ${formatGBP(res.options[0].daily)}/d`
-        : res.fromStn.isNr || res.toStn.isNr
-          ? 'Check BR Fares for direct NR'
-          : 'No direct fare in database';
-
+    $('kpi-win-val').innerHTML = `${escapeHtml(formatGBP(res.winner.weekly))}<small>${daysEsc}</small>`;
+    $('kpi-win-sub').innerHTML = res.savingsVsDirect > 0
+      ? `<span class="pos">Saves ${escapeHtml(formatGBP(res.savingsVsDirect))} vs Direct</span>`
+      : `Lowest of ${res.options.filter((o) => Number.isFinite(o.weekly)).length} options`;
+    setProvenancePill(res.provenance || res.winner.provenance || FARE_PROVENANCE.ZONE_ESTIMATE);
+    $('kpi-daily-val').innerHTML = `${escapeHtml(fmtMoney(res.winner.daily))}<small>/ day</small>`;
+    $('kpi-daily-sub').textContent = Number.isFinite(res.options[0].daily)
+      ? `Direct: ${formatGBP(res.options[0].daily)}/d`
+      : 'Check BR Fares for direct fare';
     $('kpi-cap-label').textContent = `Weekly cap (${res.outerStation.crs})`;
-    if (res.outerStation.contactlessValid) {
+    if (res.outerStation.contactlessValid && Number.isFinite(res.outerStation.paygWeeklyCap)) {
       $('kpi-cap-val').textContent = formatGBP(res.outerStation.paygWeeklyCap);
       $('kpi-cap-sub').innerHTML = res.options[3].hitsWeeklyCap
-        ? `<span class="pos">Cap triggered on ${escapeHtml(res.input.daysLabel)}</span>`
-        : `${res.outerStation.oysterValid ? 'Oyster & Contactless' : 'Contactless only'} · daily ${formatGBP(
-            res.options[3].dailyCap
-          )}`;
+        ? `<span class="pos">Cap hit on ${escapeHtml(res.input.daysLabel)}</span>`
+        : `${res.outerStation.oysterValid ? 'Oyster & Contactless' : 'Contactless only'} · daily ${escapeHtml(fmtMoney(res.options[3].dailyCap))}`;
     } else {
-      $('kpi-cap-val').textContent = '—';
-      $('kpi-cap-sub').textContent = `Outside Contactless (${res.outerStation.name})`;
+      $('kpi-cap-val').textContent = 'Check contactless';
+      $('kpi-cap-sub').textContent = `Outside London caps (${res.outerStation.name})`;
     }
   } else {
-    $('kpi-win-label').textContent = 'Cheapest option';
-    $('kpi-win-val').textContent = '—';
-    $('kpi-win-sub').textContent = res.route === 'MISMATCH' ? 'Stations on different lines' : 'No matching fare';
-    $('kpi-daily-val').textContent = '—';
+    $('kpi-win-label').textContent = res.route === 'MISMATCH' ? 'Cross-corridor route' : 'Best option';
+    $('kpi-win-val').textContent = res.route === 'MISMATCH' ? 'Checking…' : 'Check contactless';
+    $('kpi-win-sub').textContent = res.route === 'MISMATCH' ? 'Comparing London interchanges' : 'Exact fare not stored locally';
+    setProvenancePill(FARE_PROVENANCE.CHECK_CONTACTLESS);
+    $('kpi-daily-val').textContent = 'Check contactless';
     $('kpi-daily-sub').textContent = '—';
-    $('kpi-cap-label').textContent = 'Weekly PAYG cap';
-    $('kpi-cap-val').textContent = res.outerStation.contactlessValid ? formatGBP(res.outerStation.paygWeeklyCap) : '—';
-    $('kpi-cap-sub').textContent = res.outerStation.contactlessValid ? res.outerStation.name : 'Outside Contactless';
+    $('kpi-cap-label').textContent = 'Weekly cap';
+    $('kpi-cap-val').textContent = res.outerStation.contactlessValid && Number.isFinite(res.outerStation.paygWeeklyCap) ? formatGBP(res.outerStation.paygWeeklyCap) : 'Check contactless';
+    $('kpi-cap-sub').textContent = res.outerStation.contactlessValid ? res.outerStation.name : 'Outside London caps';
   }
 
   replay($('calc-kpis'));
   renderCorridor(res);
 
-  $('strategies-meta').textContent = `${res.input.railcard} · ${res.input.travelWindow} · ${res.input.journeyType}`;
+  $('strategies-meta').textContent = `${res.input.railcard === 'None' ? 'Adult' : res.input.railcard} · ${res.input.travelWindow} · ${res.input.journeyType}`;
   $('th-weekly').innerHTML = `Total<span class="th-sub">${escapeHtml(res.days > 1 ? res.input.daysLabel : '1 day')}</span>`;
 
   const strategyLabel = (label) =>
     escapeHtml(label).replace(/\(Z[^)]*\)/g, (m) => `<span class="strategy-nowrap">${m}</span>`);
-
   const isOpen = (opt) => openStrategies.has(String(opt.id));
   const rowAttr = (opt) => (opt.notes ? `data-strategy="${escapeHtml(opt.id)}"` : '');
-  const chevron = (opt) => (opt.notes ? '<span class="strategy-chevron" aria-hidden="true"></span>' : '');
   const toggleTitle = (opt, noteId) => {
     const labelHtml = `<span>${strategyLabel(opt.label)}</span>`;
     if (!opt.notes) return labelHtml;
-    return `<button type="button" class="strategy-toggle" aria-expanded="${isOpen(opt)}" aria-controls="${noteId}" title="${isOpen(opt) ? 'Hide' : 'Show'} details">${labelHtml}${chevron(opt)}</button>`;
+    return `<button type="button" class="strategy-toggle" aria-expanded="${isOpen(opt)}" aria-controls="${escapeHtml(noteId)}" title="${isOpen(opt) ? 'Hide' : 'Show'} details">${labelHtml}<span class="strategy-chevron" aria-hidden="true"></span></button>`;
   };
-  const rowClass = (opt, isWin) =>
-    [isWin ? 'is-winner' : '', opt.notes ? 'is-expandable' : '', isOpen(opt) ? 'is-open' : ''].join(' ').trim();
-
   const fulfilPillHtml = (opt) => {
     if (opt.formatExcluded) return `<span class="pill warn">${escapeHtml(opt.excludedLabel || 'Skipped')}</span>`;
     if (opt.luOriginBlocked) return `<span class="pill warn">${escapeHtml(opt.fulfilmentLabel)}</span>`;
@@ -574,38 +764,23 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
     return '';
   };
 
-  $('strategies-tbody').innerHTML = res.options
-    .map((opt) => {
-      const isWin = res.winner && res.winner.id === opt.id;
-      const available = opt.weekly != null;
-      const diffVsWin = available && res.winner && !isWin ? opt.weekly - res.winner.weekly : 0;
-      const pillHtml = isWin
-        ? `<span class="pill pos">Cheapest</span>`
-        : !available
-          ? ''
-          : diffVsWin > 0
-            ? `<span class="strategy-route">+${formatGBP(diffVsWin)}</span>`
-            : '';
+  $('strategies-tbody').innerHTML = res.options.map((opt) => {
+    const isWin = res.winner && res.winner.id === opt.id;
+    const avail = Number.isFinite(opt.weekly);
+    const diff = avail && res.winner && !isWin && Number.isFinite(res.winner.weekly) ? opt.weekly - res.winner.weekly : 0;
+    const fulfilPill = fulfilPillHtml(opt);
+    const noteId = `strategy-note-${escapeHtml(opt.id)}`;
+    const rowCls = [isWin ? 'is-winner' : '', opt.notes ? 'is-expandable' : '', isOpen(opt) ? 'is-open' : ''].filter(Boolean).join(' ');
+    const pillRow = isWin || fulfilPill ? `<div class="strategy-pills">${isWin ? '<span class="pill pos">Best</span>' : ''}${fulfilPill}</div>` : '';
+    const diffHtml = !isWin && diff > 0 ? `<div><span class="strategy-route">+${escapeHtml(formatGBP(diff))}</span></div>` : '';
+    return `<tr class="${rowCls}" ${rowAttr(opt)}><td data-label="Option"><div class="strategy-name">${toggleTitle(opt, noteId)}</div>${pillRow}</td><td data-label="Ticket"><div class="${avail ? 'strategy-ticket' : 'strategy-na'}">${escapeHtml(opt.ticket)}</div>${opt.route ? `<div class="strategy-route">${escapeHtml(opt.route)}</div>` : ''}${opt.notes ? `<div class="strategy-note" id="${noteId}">${escapeHtml(opt.notes)}</div>` : ''}</td><td class="strategy-operator" data-label="Operator">${opt.operator ? escapeHtml(opt.operator) : '—'}</td><td class="n num" data-label="Daily">${avail ? escapeHtml(fmtMoney(opt.daily)) : '<span class="strategy-na">—</span>'}</td><td class="n num ${avail ? 'money' : 'strategy-na'}" data-label="Total">${avail ? escapeHtml(formatGBP(opt.weekly)) : 'Check contactless'}${diffHtml}</td></tr>`;
+  }).join('');
 
-      const fulfilPill = fulfilPillHtml(opt);
-      const noteId = `strategy-note-desk-${escapeHtml(opt.id)}`;
-
-      return `<tr class="${rowClass(opt, isWin)}" ${rowAttr(opt)}><td><div class="strategy-name">${toggleTitle(opt, noteId)}</div>${isWin || fulfilPill ? `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;">${isWin ? '<span class="pill pos">Cheapest</span>' : ''}${fulfilPill}</div>` : ''}</td><td><div class="${available ? 'strategy-ticket' : 'strategy-na'}">${escapeHtml(opt.ticket)}</div>${opt.route ? `<div class="strategy-route">${escapeHtml(opt.route)}</div>` : ''}${opt.notes ? `<div class="strategy-note" id="${noteId}">${escapeHtml(opt.notes)}</div>` : ''}</td><td class="strategy-operator">${opt.operator ? escapeHtml(opt.operator) : '—'}</td><td class="n num">${available ? formatGBP(opt.daily) : '<span class="strategy-na">—</span>'}</td><td class="n num ${available ? 'money' : 'strategy-na'}">${available ? formatGBP(opt.weekly) : '—'}${!isWin && pillHtml ? `<div>${pillHtml}</div>` : ''}</td></tr>`;
-    })
-    .join('');
-
-  $('strategies-mobile').innerHTML = res.options
-    .map((opt) => {
-      const isWin = res.winner && res.winner.id === opt.id;
-      const available = opt.weekly != null;
-      const diffVsWin = available && res.winner && !isWin ? opt.weekly - res.winner.weekly : 0;
-      const fulfilPill = fulfilPillHtml(opt);
-      const noteId = `strategy-note-mob-${escapeHtml(opt.id)}`;
-      return `<div class="strategy-card ${rowClass(opt, isWin)}" ${rowAttr(opt)}><div class="strategy-card-top"><div class="strategy-name">${toggleTitle(opt, noteId)}${isWin ? '<span class="pill pos">Cheapest</span>' : ''}${fulfilPill}</div><div class="strategy-card-price"><span class="wk">${available ? formatGBP(opt.weekly) : '—'}</span>${available && res.days > 1 ? `<span class="day">${formatGBP(opt.daily)}/day</span>` : ''}${!isWin && diffVsWin > 0 ? `<span class="strategy-delta">+${formatGBP(diffVsWin)}</span>` : ''}</div></div><div class="${available ? 'strategy-ticket' : 'strategy-na'}" style="margin-top:4px;">${escapeHtml(opt.ticket)}</div>${opt.route ? `<div class="strategy-route">${escapeHtml(opt.route)} · ${escapeHtml(opt.operator)}</div>` : ''}${opt.notes ? `<div class="strategy-note" id="${noteId}">${escapeHtml(opt.notes)}</div>` : ''}</div>`;
-    })
-    .join('');
-
-  renderSeasonCallout($('season-callout'), res);
+  const seasonEl = $('season-callout');
+  renderSeasonCallout(seasonEl, res);
+  if (seasonEl) {
+    seasonEl.classList.toggle('is-elevated', Boolean(res.seasonComparison?.cheaperThanDaily && res.days >= 2));
+  }
   renderRailSplit($('rail-split'), res);
 
   const rcBreakEl = $('railcard-breakeven');
@@ -614,35 +789,17 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
     if (advice && advice.mode === 'cheaper-without') {
       rcBreakEl.hidden = false;
       rcBreakEl.className = 'railcard-breakeven is-warn';
-      rcBreakEl.innerHTML = `
-        <div class="railcard-breakeven-copy">
-          <div class="railcard-breakeven-title"><span class="pill warn">Cheaper without railcard</span> Skip ${escapeHtml(advice.railcard)} — <span class="num">${formatGBP(advice.adultPrice)}</span> adult fare saves <span class="num">${formatGBP(advice.savingWithout)}</span></div>
-          <div class="railcard-breakeven-sub">${escapeHtml(advice.reason)}</div>
-        </div>
-        <button type="button" class="btn compact railcard-advice-btn" data-set-railcard="None">Switch to No Railcard</button>
-      `;
+      rcBreakEl.innerHTML = `<div class="railcard-breakeven-copy"><div class="railcard-breakeven-title"><span class="pill warn">Cheaper without railcard</span> Skip ${escapeHtml(advice.railcard)} — <span class="num">${escapeHtml(fmtMoney(advice.adultPrice))}</span> adult saves <span class="num">${escapeHtml(fmtMoney(advice.savingWithout))}</span></div><div class="railcard-breakeven-sub">${escapeHtml(advice.reason)}</div></div><button type="button" class="btn compact railcard-advice-btn" data-set-railcard="None">Remove railcard</button>`;
     } else if (advice && advice.mode === 'suggest') {
       rcBreakEl.hidden = false;
       rcBreakEl.className = 'railcard-breakeven is-suggest';
       const tripUnit = advice.tripsToPayBack === 1 ? 'trip' : 'trips';
-      rcBreakEl.innerHTML = `
-        <div class="railcard-breakeven-copy">
-          <div class="railcard-breakeven-title"><span class="pill accent">Railcard tip</span> ${escapeHtml(advice.suggestedRailcard)} pays for itself in ${advice.tripsToPayBack} ${tripUnit}</div>
-          <div class="railcard-breakeven-sub">Saves <span class="num">${formatGBP(advice.savingPerDay)}</span>/day (<span class="num">${formatGBP(advice.railcardPrice)}</span> vs <span class="num">${formatGBP(advice.currentPrice)}</span>). Annual card cost <span class="num">${formatGBP(advice.annualCost)}</span>.</div>
-        </div>
-        <button type="button" class="btn compact railcard-advice-btn" data-set-railcard="${escapeHtml(advice.suggestedRailcard)}">Apply ${escapeHtml(advice.suggestedRailcard)}</button>
-      `;
+      rcBreakEl.innerHTML = `<div class="railcard-breakeven-copy"><div class="railcard-breakeven-title"><span class="pill accent">Railcard tip</span> ${escapeHtml(advice.suggestedRailcard)} pays back in ${escapeHtml(String(advice.tripsToPayBack))} ${tripUnit}</div><div class="railcard-breakeven-sub">Saves <span class="num">${escapeHtml(fmtMoney(advice.savingPerDay))}</span>/day (<span class="num">${escapeHtml(fmtMoney(advice.railcardPrice))}</span> vs <span class="num">${escapeHtml(fmtMoney(advice.currentPrice))}</span>). Card cost <span class="num">${escapeHtml(fmtMoney(advice.annualCost))}</span>/yr.</div></div><button type="button" class="btn compact railcard-advice-btn" data-set-railcard="${escapeHtml(advice.suggestedRailcard)}">Apply card</button>`;
     } else if (advice && advice.mode === 'saving') {
       rcBreakEl.hidden = false;
       rcBreakEl.className = 'railcard-breakeven';
       const dayUnit = advice.tripsToPayBack === 1 ? 'day' : 'days';
-      rcBreakEl.innerHTML = `
-        <div class="railcard-breakeven-copy">
-          <div class="railcard-breakeven-title"><span class="pill pos">Railcard payback</span> ${escapeHtml(advice.railcard)} breaks even in ${advice.tripsToPayBack} ${dayUnit}</div>
-          <div class="railcard-breakeven-sub">Saves <span class="num">${formatGBP(advice.savingPerDay)}</span>/day (<span class="num">${formatGBP(advice.savingPerWeek)}</span> for ${escapeHtml(res.input.daysLabel)}) vs Adult (<span class="num">${formatGBP(advice.baselineWeekly)}</span>). Annual card cost <span class="num">${formatGBP(advice.annualCost)}</span>.</div>
-        </div>
-        <div class="railcard-breakeven-stat num">${advice.tripsToPayBack} ${dayUnit}</div>
-      `;
+      rcBreakEl.innerHTML = `<div class="railcard-breakeven-copy"><div class="railcard-breakeven-title"><span class="pill pos">Railcard payback</span> ${escapeHtml(advice.railcard)} breaks even in ${escapeHtml(String(advice.tripsToPayBack))} ${dayUnit}</div><div class="railcard-breakeven-sub">Saves <span class="num">${escapeHtml(fmtMoney(advice.savingPerDay))}</span>/day (<span class="num">${escapeHtml(fmtMoney(advice.savingPerWeek))}</span> for ${escapeHtml(res.input.daysLabel)}) vs Adult (<span class="num">${escapeHtml(fmtMoney(advice.baselineWeekly))}</span>).</div></div><div class="railcard-breakeven-stat num">${escapeHtml(String(advice.tripsToPayBack))} ${dayUnit}</div>`;
     } else {
       rcBreakEl.hidden = true;
       rcBreakEl.className = 'railcard-breakeven';
@@ -652,151 +809,103 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
 
   renderCalcChart(res, state.chartMode);
 
-  $('rules-route-tag').textContent = res.route === 'MISMATCH' ? 'Cross-route' : `${res.route} · ${res.fromStn.crs}–${res.toStn.crs}`;
+  $('rules-route-tag').textContent = res.route === 'MISMATCH' ? 'Cross-corridor' : `${res.route} · ${res.fromStn.crs}–${res.toStn.crs}`;
   const showMkcBenchmarkLink =
     res.route === 'WCML' &&
     (Boolean(res.corridor?.shortStartOverhang) ||
       (res.winner?.id === 'split' && String(res.options[1]?.route || '').includes('Milton Keynes')));
   const practicalEl = $('calc-practical-note');
-  const noteParts = [res.practicalNote];
-  if (res.singleLegNote) noteParts.push(res.singleLegNote);
-  const fullPracticalText = noteParts.filter(Boolean).join(' ');
-  if (showMkcBenchmarkLink) {
-    practicalEl.innerHTML = `${escapeHtml(fullPracticalText)} <a href="#benchmark" class="validity-link" data-open-benchmark>MKC–EUS benchmark</a>`;
-  } else {
-    practicalEl.textContent = fullPracticalText;
-  }
+  const fullPracticalText = [res.practicalNote, res.singleLegNote].filter(Boolean).join(' ');
+  practicalEl.innerHTML = showMkcBenchmarkLink
+    ? `${escapeHtml(fullPracticalText)} <a href="#benchmark" class="validity-link" data-open-benchmark>MKC–EUS benchmark</a>`
+    : escapeHtml(fullPracticalText);
 
   const displayRules = res.rules.slice();
   if (displayRules.length < 2) {
     displayRules.push({
-      code: 'NRCoT 16.2',
-      title: 'Break of Journey',
-      body: "Starting, finishing, or breaking a journey short is permitted unless barred by the ticket's restriction code.",
+      code: 'Break of journey',
+      title: 'Starting or finishing short',
+      body: 'Starting, finishing, or breaking a journey short is allowed unless restricted by the ticket.',
     });
   }
-
   $('calc-rules-list').innerHTML = displayRules
-    .map(
-      (r) => `
-        <div class="rule-item">
-          <div><span class="crs-tag">${escapeHtml(r.code)}</span> <strong style="font-weight:500; color:var(--text); margin-left:4px;">${escapeHtml(r.title)}</strong></div>
-          <p>${escapeHtml(r.body)}</p>
-        </div>
-      `
-    )
+    .map((r) => `<div class="rule-item"><div><span class="crs-tag">${escapeHtml(r.code)}</span> <strong class="rule-title">${escapeHtml(r.title)}</strong></div><p>${escapeHtml(r.body)}</p></div>`)
     .join('');
 
-  $('calc-verify-links').innerHTML = res.links
-    .map(
-      (lk) => `
-        <a class="verify-link" href="${escapeHtml(lk.url)}" target="_blank" rel="noopener noreferrer">
-          <div>
-            <span class="verify-link-label">${escapeHtml(lk.label)}</span>
-            <span class="verify-link-sub">${escapeHtml(lk.detail)}</span>
-          </div>
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M6 3.5h6.5V10M12.5 3.5L4 12"/>
-          </svg>
-        </a>
-      `
-    )
+  $('calc-verify-links').innerHTML = (res.links || [])
+    .map((lk) => {
+      const safeUrl = buildSafeExternalUrl(lk.url);
+      if (!safeUrl) return '';
+      return `<a class="verify-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer"><div><span class="verify-link-label">${escapeHtml(lk.label)}</span><span class="verify-link-sub">${escapeHtml(lk.detail)}</span></div><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h6.5V10M12.5 3.5L4 12"/></svg></a>`;
+    })
     .join('');
 
   renderContextualLinks(res);
+  void runLazyEnhancements(state, res, token);
 
   requestAnimationFrame(() => {
     syncSegmentedThumb($('in-days'));
     syncSegmentedThumb($('in-type'));
+    syncSegmentedThumb($('in-walk'));
   });
 }
 
-// ---------- Inline Station Search Combobox & Corridor Interactions ----------
-function renderStationSearchResults(which) {
-  const searchEl = $(`search-${which}`);
-  const q = searchEl.value.trim();
-  const container = $(`results-${which}`);
-  if (!q) {
-    searchEl.removeAttribute('aria-activedescendant');
-    container.innerHTML = `<div class="quick-zone-empty">Type any WCML, ECML, MML, BML, SWML, PDL, WRL, GWML, GEML, SEML, HS1, London NR or Tube station, CRS code, or postcode.</div>`;
-    return;
-  }
-  const matches = searchUnifiedStations(q, 8);
-  if (matches.length === 0) {
-    searchEl.removeAttribute('aria-activedescendant');
-    container.innerHTML = `<div class="quick-zone-empty">No matching station found for "${escapeHtml(q)}".</div>`;
-    return;
-  }
-  let firstSelectable = true;
-  let activeOptionId = '';
-  container.innerHTML = matches
-    .map((m, idx) => {
-      const optId = `opt-${which}-${idx}`;
-      const isActive = Boolean(m.calcStation && firstSelectable);
-      if (isActive) {
-        firstSelectable = false;
-        activeOptionId = optId;
-      }
-      const tflNameAttr = m.calcStation && cleanTflName(m.calcStation, m.name) ? ` data-pick-tfl-name="${escapeHtml(m.name)}"` : '';
-      return `<button type="button" id="${optId}" role="option" aria-selected="${String(isActive)}" class="quick-zone-item${isActive ? ' is-active' : ''}" ${m.calcStation ? `data-pick-station="${escapeHtml(m.calcStation)}"${tflNameAttr}` : 'disabled aria-disabled="true"'}><span><span class="quick-zone-name">${escapeHtml(m.name)}</span><span class="quick-zone-meta">${escapeHtml(m.meta)}</span></span><span class="pill ${m.badgeTone}">${escapeHtml(m.badge)}</span></button>`;
-    })
-    .join('');
-
-  if (activeOptionId) searchEl.setAttribute('aria-activedescendant', activeOptionId);
-  else searchEl.removeAttribute('aria-activedescendant');
-}
-
-export async function setStationSearchMode(which, open, returnFocus = false) {
-  const selectEl = $(`in-${which}`);
-  const searchEl = $(`search-${which}`);
-  const toggleBtn = $(`toggle-search-${which}`);
-  const boxEl = $(`results-box-${which}`);
-  const icoSearch = toggleBtn.querySelector('.ico-search');
-  const icoClose = toggleBtn.querySelector('.ico-close');
-
-  const fieldEl = selectEl.closest('.field');
-  const labelEl = fieldEl?.querySelector('label');
-  if (labelEl) labelEl.setAttribute('for', open ? `search-${which}` : `in-${which}`);
-
-  selectEl.hidden = open;
-  searchEl.hidden = !open;
-  boxEl.hidden = !open;
-  icoSearch.hidden = open;
-  icoClose.hidden = !open;
-  toggleBtn.setAttribute('aria-pressed', String(open));
-  toggleBtn.setAttribute(
-    'aria-label',
-    open ? `Close ${which} station search` : `Search ${which === 'from' ? 'From' : 'To'} station`
-  );
-  searchEl.setAttribute('aria-expanded', String(open));
-
-  if (open) {
-    searchEl.value = '';
-    renderStationSearchResults(which);
-    searchEl.focus();
-    if (!isTflZonesLoaded()) {
-      try {
-        await ensureTflZonesLoaded();
-        if (toggleBtn.getAttribute('aria-pressed') === 'true') {
-          renderStationSearchResults(which);
-        }
-      } catch {
-        // Keep core STATIONS search working if TfL dataset fails to load
-      }
-    }
-  } else {
-    searchEl.removeAttribute('aria-activedescendant');
-    if (returnFocus) selectEl.focus();
-  }
-}
-
+// ---------- Interactions (unified station-picker.js + nearby/undo) ----------
 export function bindCalculatorInteractions({ state, onInputChange, onOpenBenchmark }) {
-  const applyStationSearchPick = (which, stationName, tflName = null) => {
-    state.input[which] = stationName;
-    state.input[which === 'from' ? 'fromTflName' : 'toTflName'] = cleanTflName(stationName, tflName);
-    setStationSearchMode(which, false, true);
+  for (const which of ['from', 'to']) {
+    const slot = $(`picker-${which}`);
+    if (!slot || pickers[which]) continue;
+    const p = mountUnifiedStationPicker(slot, {
+      label: which === 'from' ? 'From station' : 'To station',
+      placeholder: 'Search station, code or postcode…',
+      tflLookup: TFL_LOOKUP_API,
+      prefetchOnIdle: true,
+      onSelect: (it) => {
+        const val = it.value || it.calcStation;
+        if (!val) return;
+        undoWalkState = null;
+        state.input[which] = val;
+        state.input[which === 'from' ? 'fromTflName' : 'toTflName'] = cleanTflName(val, it.tflName || null);
+        onInputChange();
+        announceStatus(`Set ${which === 'from' ? 'From' : 'To'} to ${it.name || val}.`);
+      },
+    });
+    if (p) {
+      pickers[which] = p;
+      const lbl = $(`label-${which}`);
+      if (lbl && p.input?.id) lbl.htmlFor = p.input.id;
+    }
+  }
+
+  $('calc-nearby-card')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-use-nearby-id]');
+    if (!btn) return;
+    const { useNearbyWhich: which, useNearbyId: nextId, useNearbyName: nextName } = btn.dataset;
+    if (which !== 'from' && which !== 'to') return;
+    undoWalkState = {
+      from: state.input.from,
+      to: state.input.to,
+      fromTflName: state.input.fromTflName,
+      toTflName: state.input.toTflName,
+      pickedLabel: nextName || nextId,
+    };
+    state.input[which] = nextId;
+    state.input[which === 'from' ? 'fromTflName' : 'toTflName'] = cleanTflName(nextId, nextName || null);
     onInputChange();
-  };
+    announceStatus(`Switched ${which} station to ${nextName || nextId}. Use Undo to revert.`);
+  });
+
+  $('calc-undo-bar')?.addEventListener('click', (e) => {
+    if (!e.target.closest('button[data-undo-walk]') || !undoWalkState) return;
+    const prev = undoWalkState;
+    undoWalkState = null;
+    state.input.from = prev.from;
+    state.input.to = prev.to;
+    state.input.fromTflName = prev.fromTflName;
+    state.input.toTflName = prev.toTflName;
+    onInputChange();
+    announceStatus('Restored previous stations.');
+  });
 
   const strategiesPanel = $('strategies-panel');
   if (strategiesPanel) {
@@ -804,7 +913,6 @@ export function bindCalculatorInteractions({ state, onInputChange, onOpenBenchma
       const id = el.dataset.strategy;
       setStrategyExpanded(id, !openStrategies.has(id));
     };
-
     strategiesPanel.addEventListener('click', (e) => {
       const toggleBtn = e.target.closest('button.strategy-toggle');
       if (toggleBtn) {
@@ -827,81 +935,14 @@ export function bindCalculatorInteractions({ state, onInputChange, onOpenBenchma
       if (!nextRc || state.input.railcard === nextRc) return;
       state.input.railcard = nextRc;
       onInputChange();
-      announceStatus(
-        nextRc === 'None' ? 'Switched to No Railcard (Adult fares).' : `Applied ${nextRc}.`
-      );
+      announceStatus(nextRc === 'None' ? 'Removed Railcard (Adult fares).' : `Applied ${nextRc}.`);
     });
   }
 
   $('calc-practical-note').addEventListener('click', (e) => {
-    const link = e.target.closest('a[data-open-benchmark]');
-    if (!link) return;
+    if (!e.target.closest('a[data-open-benchmark]')) return;
     e.preventDefault();
     onOpenBenchmark?.();
-  });
-
-  for (const which of ['from', 'to']) {
-    const other = which === 'from' ? 'to' : 'from';
-    $(`toggle-search-${which}`).addEventListener('click', () => {
-      const isOpen = $(`toggle-search-${which}`).getAttribute('aria-pressed') === 'true';
-      if (!isOpen) setStationSearchMode(other, false, false);
-      setStationSearchMode(which, !isOpen, isOpen);
-    });
-
-    $(`search-${which}`).addEventListener('input', () => {
-      renderStationSearchResults(which);
-    });
-
-    $(`search-${which}`).addEventListener('keydown', (e) => {
-      const searchEl = $(`search-${which}`);
-      const container = $(`results-${which}`);
-      const items = [...container.querySelectorAll('button[data-pick-station]')];
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setStationSearchMode(which, false, true);
-        return;
-      }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        if (items.length === 0) return;
-        e.preventDefault();
-        const cur = items.findIndex((el) => el.classList.contains('is-active'));
-        const next =
-          e.key === 'ArrowDown'
-            ? (cur + 1 + items.length) % items.length
-            : (cur - 1 + items.length) % items.length;
-        items.forEach((el, idx) => {
-          const isNext = idx === next;
-          el.classList.toggle('is-active', isNext);
-          el.setAttribute('aria-selected', String(isNext));
-        });
-        if (items[next].id) searchEl.setAttribute('aria-activedescendant', items[next].id);
-        items[next].scrollIntoView({ block: 'nearest' });
-        return;
-      }
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        if (items.length > 0) {
-          const active = items.find((el) => el.classList.contains('is-active')) || items[0];
-          applyStationSearchPick(which, active.dataset.pickStation, active.dataset.pickTflName || null);
-        }
-      }
-    });
-
-    $(`results-${which}`).addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-pick-station]');
-      if (!btn) return;
-      applyStationSearchPick(which, btn.dataset.pickStation, btn.dataset.pickTflName || null);
-    });
-  }
-
-  document.addEventListener('click', (e) => {
-    for (const which of ['from', 'to']) {
-      if ($(`toggle-search-${which}`).getAttribute('aria-pressed') === 'true') {
-        if (!e.target.closest(`.field[data-picker="${which}"]`)) {
-          setStationSearchMode(which, false, false);
-        }
-      }
-    }
   });
 
   const handleCorridorStop = (stopEl) => {
@@ -910,12 +951,12 @@ export function bindCalculatorInteractions({ state, onInputChange, onOpenBenchma
     const stn = resolveStation(stnKey);
     if (!stn) return;
     const paygInfo = stn.oysterValid
-      ? `Oyster and Contactless valid, weekly cap ${formatGBP(stn.paygWeeklyCap)}`
+      ? `Oyster and contactless valid, weekly cap ${fmtMoney(stn.paygWeeklyCap)}`
       : stn.contactlessValid
-        ? `Contactless only, weekly cap ${formatGBP(stn.paygWeeklyCap)}`
-        : 'Outside TfL Contactless (paper or e-ticket)';
+        ? `Contactless only, weekly cap ${fmtMoney(stn.paygWeeklyCap)}`
+        : 'Outside London contactless';
     if (stnKey === state.input.from || stnKey === state.input.to) {
-      announceStatus(`${stn.name} (${stn.crs}): ${paygInfo}.`);
+      announceStatus(`${stn.name}: ${paygInfo}.`);
       return;
     }
     const fromStn = resolveStation(state.input.from);
@@ -923,24 +964,18 @@ export function bindCalculatorInteractions({ state, onInputChange, onOpenBenchma
     const clickedIsLondon = stn.route === 'CROSS' || stn.order === 0;
     const fromIsLondon = fromStn && (fromStn.route === 'CROSS' || fromStn.order === 0);
     const toIsLondon = toStn && (toStn.route === 'CROSS' || toStn.order === 0);
-    let target = 'from';
-    if (clickedIsLondon) {
-      target = toIsLondon ? 'to' : fromIsLondon ? 'from' : 'to';
-    } else {
-      target = fromIsLondon && !toIsLondon ? 'to' : 'from';
-    }
+    const target = clickedIsLondon ? (toIsLondon ? 'to' : fromIsLondon ? 'from' : 'to') : fromIsLondon && !toIsLondon ? 'to' : 'from';
     state.input[target] = stnKey;
     state.input[target === 'from' ? 'fromTflName' : 'toTflName'] = null;
+    undoWalkState = null;
     onInputChange();
-    announceStatus(`Set ${target === 'from' ? 'From' : 'To'} station to ${stn.name} (${stn.crs}). ${paygInfo}.`);
+    announceStatus(`Set ${target === 'from' ? 'From' : 'To'} to ${stn.name}. ${paygInfo}.`);
   };
 
   $('corridor-diagram').addEventListener('click', (e) => {
     const stopEl = e.target.closest('.cor-stop-btn[data-cor-station]');
-    if (!stopEl) return;
-    handleCorridorStop(stopEl);
+    if (stopEl) handleCorridorStop(stopEl);
   });
-
   $('corridor-diagram').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const stopEl = e.target.closest('.cor-stop-btn[data-cor-station]');

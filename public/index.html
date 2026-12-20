@@ -172,7 +172,7 @@
         <div class="title-row">
           <div>
             <h1>Fare calculator</h1>
-            <p class="sub calc-landing-sub">Compare UK rail tickets, split fares, Day Travelcards and TfL PAYG caps.</p>
+            <p class="sub calc-landing-sub">Compare UK rail tickets, split fares, Day Travelcards and London contactless caps.</p>
           </div>
           <div class="title-actions" id="calc-title-actions" hidden>
             <button type="button" class="btn icon-btn title-icon-btn" id="btn-copy-link" aria-label="Copy journey link" title="Copy journey link">
@@ -198,23 +198,9 @@
           <form id="calc-search-form" novalidate>
           <div class="search-route-row">
             <div class="field search-station-field" data-picker="from">
-              <label for="in-from">From</label>
-              <div class="station-picker-row">
-                <select id="in-from" class="input"></select>
-                <input type="search" id="search-from" class="input" placeholder="Search any line, NR, Tube or postcode…" autocomplete="off" hidden aria-label="Search From station" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="results-from">
-                <button type="button" class="btn icon-btn" id="toggle-search-from" aria-label="Search From station" aria-pressed="false" title="Search station or TfL zone">
-                  <svg class="ico-search" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="7" cy="7" r="4.5"/>
-                    <path d="M10.4 10.4L13.5 13.5"/>
-                  </svg>
-                  <svg class="ico-close" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" hidden>
-                    <path d="M4 4l8 8M12 4l-8 8"/>
-                  </svg>
-                </button>
-              </div>
-              <div class="quick-zone-box" id="results-box-from" hidden>
-                <div class="quick-zone-results" id="results-from" role="listbox" aria-label="From station search results"></div>
-              </div>
+              <label for="in-from" id="label-from">From</label>
+              <div id="picker-from"></div>
+              <select id="in-from" class="input" hidden aria-hidden="true" tabindex="-1"></select>
             </div>
 
             <button type="button" class="btn icon-btn search-swap-btn" id="btn-swap" aria-label="Swap From and To stations" title="Swap stations">
@@ -225,23 +211,9 @@
             </button>
 
             <div class="field search-station-field" data-picker="to">
-              <label for="in-to">To</label>
-              <div class="station-picker-row">
-                <select id="in-to" class="input"></select>
-                <input type="search" id="search-to" class="input" placeholder="Search any line, NR, Tube or postcode…" autocomplete="off" hidden aria-label="Search To station" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="results-to">
-                <button type="button" class="btn icon-btn" id="toggle-search-to" aria-label="Search To station" aria-pressed="false" title="Search station or TfL zone">
-                  <svg class="ico-search" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="7" cy="7" r="4.5"/>
-                    <path d="M10.4 10.4L13.5 13.5"/>
-                  </svg>
-                  <svg class="ico-close" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" hidden>
-                    <path d="M4 4l8 8M12 4l-8 8"/>
-                  </svg>
-                </button>
-              </div>
-              <div class="quick-zone-box" id="results-box-to" hidden>
-                <div class="quick-zone-results" id="results-to" role="listbox" aria-label="To station search results"></div>
-              </div>
+              <label for="in-to" id="label-to">To</label>
+              <div id="picker-to"></div>
+              <select id="in-to" class="input" hidden aria-hidden="true" tabindex="-1"></select>
             </div>
           </div>
 
@@ -276,7 +248,7 @@
               <div class="field search-filter-item search-filter-days">
                 <div class="field-head">
                   <label id="days-label">Days this week</label>
-                  <span class="field-value-badge" id="days-value-badge">Mon–Sun</span>
+                  <span class="field-value-badge" id="days-value-badge">1 day</span>
                 </div>
                 <div class="segmented full-row is-draggable" id="in-days" data-draggable-seg="days" role="group" aria-labelledby="days-label"></div>
               </div>
@@ -285,13 +257,28 @@
                 <label id="type-label">Journey type</label>
                 <div class="segmented full-row is-draggable" id="in-type" data-draggable-seg="type" role="group" aria-labelledby="type-label"></div>
               </div>
+
+              <div class="field search-filter-item search-filter-walk">
+                <div class="field-head">
+                  <label id="walk-label">Max walk time</label>
+                  <span class="field-value-badge" id="walk-value-badge">10 min</span>
+                </div>
+                <div class="segmented full-row is-draggable" id="in-walk" data-draggable-seg="walk" role="group" aria-labelledby="walk-label">
+                  <button type="button" data-walk="0" aria-pressed="false" aria-label="0 minutes (hide walk tips)">0</button>
+                  <button type="button" data-walk="5" aria-pressed="false" aria-label="5 minutes">5m</button>
+                  <button type="button" data-walk="10" aria-pressed="true" aria-label="10 minutes">10m</button>
+                  <button type="button" data-walk="15" aria-pressed="false" aria-label="15 minutes">15m</button>
+                  <button type="button" data-walk="20" aria-pressed="false" aria-label="20 minutes">20m</button>
+                </div>
+                <span class="hint" id="walk-pace-hint">Standard pace (80 m/min)</span>
+              </div>
             </div>
           </details>
 
           <details class="calc-options-disclosure calc-advanced-disclosure" id="calc-advanced-disclosure">
             <summary class="calc-options-summary">
               <span class="calc-options-summary-head">
-                <span class="calc-options-title">Advanced options</span>
+                <span class="calc-options-title">More options</span>
                 <span class="options-summary-pills" id="advanced-summary-pills"></span>
               </span>
               <svg class="options-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -308,26 +295,26 @@
               <div class="field search-filter-item">
                 <label for="in-format">Ticket format</label>
                 <select id="in-format" class="input">
-                  <option value="all">All tickets (paper, e-ticket &amp; PAYG)</option>
-                  <option value="digital">Digital / PAYG only (no LU printing)</option>
-                  <option value="eticket">E-ticket only (barcode / phone)</option>
-                  <option value="paper">Paper ticket only (CCST)</option>
+                  <option value="all">All tickets</option>
+                  <option value="digital">Digital or contactless only</option>
+                  <option value="eticket">Phone e-ticket only</option>
+                  <option value="paper">Paper ticket only</option>
                 </select>
               </div>
 
               <div class="field search-filter-item">
                 <label for="in-short-start">Start / finish short</label>
                 <select id="in-short-start" class="input">
-                  <option value="allow">Allow (NRCoT 16.2)</option>
+                  <option value="allow">Allow starting or ending short</option>
                   <option value="avoid">Avoid (direct tickets only)</option>
                 </select>
               </div>
 
               <div class="field search-filter-item">
-                <label for="in-step-free">Accessibility &amp; step-free</label>
+                <label for="in-step-free">Step-free &amp; pace</label>
                 <select id="in-step-free" class="input">
-                  <option value="standard">Standard</option>
-                  <option value="step-free">Step-free &amp; accessibility guidance</option>
+                  <option value="standard">Standard pace (4.8 km/h)</option>
+                  <option value="step-free">Step-free &amp; slower pace (3.0 km/h)</option>
                 </select>
               </div>
             </div>
@@ -335,53 +322,59 @@
 
           <div class="search-hero-actions">
             <button type="button" class="btn ghost swap-inline" id="btn-reset-inputs">Reset</button>
-            <button type="submit" class="btn primary search-submit-btn" id="btn-search-fares">Search fares</button>
+            <span class="calc-live-note">Updates automatically</span>
+            <button type="submit" class="btn primary search-submit-btn" id="btn-search-fares">Compare fares</button>
           </div>
           </form>
         </section>
 
-        <div class="calc-quick-picks calc-recent" id="calc-recent" role="group" aria-label="Your recent searches" hidden></div>
+        <div class="calc-quick-row" id="calc-recent-wrap" hidden>
+          <span class="calc-quick-picks-label">Recent</span>
+          <div class="chip-scroller calc-quick-picks calc-recent" id="calc-recent" role="group" aria-label="Your recent searches" hidden></div>
+        </div>
 
-        <div class="calc-quick-picks" id="calc-quick-picks" role="group" aria-label="Popular corridor quick picks">
-          <span class="calc-quick-picks-label">Popular corridors</span>
-          <button type="button" class="btn compact calc-quick-chip" data-quick-from="Hemel Hempstead" data-quick-to="London Euston" data-quick-win="Weekday Super Off-Peak" data-quick-rc="None">Hemel → Euston (WCML)</button>
-          <button type="button" class="btn compact calc-quick-chip" data-quick-from="Welwyn Garden City" data-quick-to="London King's Cross" data-quick-win="Weekday Off-Peak" data-quick-rc="None">Welwyn GC → King's Cross (ECML)</button>
-          <button type="button" class="btn compact calc-quick-chip" data-quick-from="St Albans City" data-quick-to="TfL Zone 2" data-quick-win="Weekday Off-Peak" data-quick-rc="None">St Albans → Zones 1–2 (MML)</button>
-          <button type="button" class="btn compact calc-quick-chip" data-quick-from="Brighton" data-quick-to="London Victoria" data-quick-win="Weekday Off-Peak" data-quick-rc="None">Brighton → Victoria (BML)</button>
-          <button type="button" class="btn compact calc-quick-chip" data-quick-from="Ascot" data-quick-to="London Waterloo" data-quick-win="Weekday Peak" data-quick-rc="None">Ascot → Waterloo (WRL)</button>
+        <div class="calc-quick-row" id="calc-quick-picks-wrap">
+          <span class="calc-quick-picks-label">Popular</span>
+          <div class="chip-scroller calc-quick-picks" id="calc-quick-picks" role="group" aria-label="Popular corridor quick picks">
+            <button type="button" class="btn compact calc-quick-chip" data-quick-from="Stratford" data-quick-to="Canary Wharf" data-quick-fn="Stratford" data-quick-tn="Canary Wharf" data-quick-win="Weekday Off-Peak" data-quick-rc="None">Stratford → Canary Wharf</button>
+            <button type="button" class="btn compact calc-quick-chip" data-quick-from="Hemel Hempstead" data-quick-to="London Euston" data-quick-win="Weekday Super Off-Peak" data-quick-rc="None">Hemel → Euston</button>
+            <button type="button" class="btn compact calc-quick-chip" data-quick-from="Reading" data-quick-to="Chelmsford" data-quick-win="Weekday Off-Peak" data-quick-rc="None">Reading → Chelmsford</button>
+            <button type="button" class="btn compact calc-quick-chip" data-quick-from="St Albans City" data-quick-to="TfL Zone 2" data-quick-win="Weekday Off-Peak" data-quick-rc="None">St Albans → Zones 1–2</button>
+            <button type="button" class="btn compact calc-quick-chip" data-quick-from="Brighton" data-quick-to="London Victoria" data-quick-win="Weekday Off-Peak" data-quick-rc="None">Brighton → Victoria</button>
+          </div>
         </div>
 
         <div class="search-results-region" id="search-results-region" hidden>
           <div class="mobile-verdict-bar" id="mobile-verdict-bar" role="region" aria-label="Cheapest fare summary">
             <div class="mv-main">
               <div class="mv-top">
-                <span class="mv-strategy" id="mv-strategy">Cheapest option</span>
+                <span class="mv-strategy" id="mv-strategy">Best fare</span>
                 <span class="mv-cost num" id="mv-cost">-</span>
               </div>
               <div class="mv-sub" id="mv-sub">-</div>
             </div>
-            <a class="mv-jump" href="#strategies-panel">Jump to breakdown</a>
+            <a class="mv-jump" href="#strategies-panel">Breakdown</a>
           </div>
 
-          <!-- Clean results flow -->
+          <!-- Answer-first results flow -->
           <div class="calc-results">
             <nav class="calc-jump" id="calc-jump" aria-label="Jump to part of the results">
-              <a href="#season-callout" data-jump="season-callout">Season</a>
               <a href="#calc-kpis" data-jump="calc-kpis">Best fare</a>
-              <a href="#rail-split" data-jump="rail-split">Split tickets</a>
+              <a href="#calc-route-options" data-jump="calc-route-options">Routes</a>
+              <a href="#calc-nearby-card" data-jump="calc-nearby-card">Walk tip</a>
+              <a href="#rail-split" data-jump="rail-split">Splits</a>
+              <a href="#season-callout" data-jump="season-callout">Season</a>
               <a href="#strategies-panel" data-jump="strategies-panel">Compare</a>
               <a href="#details-corridor-charts" data-jump="details-corridor-charts">Charts</a>
               <a href="#details-rules-notes" data-jump="details-rules-notes">Rules</a>
             </nav>
-            <div id="calc-special-banner" hidden></div>
-            <section class="season-callout" id="season-callout" aria-label="Season and Flexi Season comparison" hidden></section>
 
-            <!-- Unified verdict strip -->
-            <div class="kpis verdict-strip" id="calc-kpis">
+            <!-- Unified verdict strip (always first!) -->
+            <div class="kpis verdict-strip" id="calc-kpis" aria-live="polite">
               <div class="kpi lead">
                 <div class="kpi-lead-head">
-                  <span class="pill pos kpi-best-pill">Best fare</span>
-                  <div class="kpi-label" id="kpi-win-label">Cheapest option</div>
+                  <span class="pill neutral kpi-best-pill" id="kpi-provenance-pill">Zone estimate</span>
+                  <div class="kpi-label" id="kpi-win-label">Best option</div>
                 </div>
                 <div class="kpi-value num" id="kpi-win-val">-</div>
                 <div class="kpi-sub" id="kpi-win-sub">-</div>
@@ -392,20 +385,38 @@
                 <div class="kpi-sub" id="kpi-daily-sub">-</div>
               </div>
               <div class="kpi">
-                <div class="kpi-label" id="kpi-cap-label">Weekly PAYG cap</div>
+                <div class="kpi-label" id="kpi-cap-label">Weekly cap</div>
                 <div class="kpi-value num" id="kpi-cap-val">-</div>
                 <div class="kpi-sub" id="kpi-cap-sub">-</div>
               </div>
             </div>
 
+            <div id="calc-undo-bar" class="notice-banner info calc-undo-bar" hidden></div>
+            <div id="calc-special-banner" hidden></div>
+            <div id="calc-single-leg-banner" hidden></div>
+            <section id="calc-nearby-card" class="calc-nearby-card" aria-label="Nearby cheaper station" hidden></section>
+            <section id="calc-route-options" class="calc-route-options" aria-label="Route options" hidden></section>
+            <section class="season-callout" id="season-callout" aria-label="Season and Flexi Season comparison" hidden></section>
             <section class="rail-split" id="rail-split" aria-label="Split tickets" hidden></section>
             <section class="railcard-breakeven" id="railcard-breakeven" aria-label="Railcard breakeven estimate" hidden></section>
+            <details class="deep-details calc-nearby-checked" id="calc-nearby-checked" hidden>
+              <summary class="deep-details-summary">
+                <span class="deep-details-title">Nearby stations checked</span>
+                <span class="deep-details-right">
+                  <span class="meta" id="nearby-checked-count">0</span>
+                  <svg class="deep-details-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3.5 5.25L7 8.75l3.5-3.5"/>
+                  </svg>
+                </span>
+              </summary>
+              <div class="deep-details-body" id="calc-nearby-checked-body"></div>
+            </details>
             <div class="calc-context-links" id="calc-context-links" hidden></div>
 
-            <!-- Primary strategies comparison (collapsible) -->
+            <!-- Primary strategies comparison (single responsive card-table) -->
             <details class="deep-details strategies-disclosure" id="strategies-panel">
               <summary class="deep-details-summary">
-                <span class="deep-details-title">Compare all four strategies</span>
+                <span class="deep-details-title">Compare ticket options</span>
                 <span class="deep-details-right">
                   <span class="meta" id="strategies-meta">-</span>
                   <svg class="deep-details-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -415,7 +426,7 @@
               </summary>
               <div class="deep-details-body">
                 <div class="strategy-desktop-wrap">
-                  <table class="strategy-table">
+                  <table class="strategy-table card-table">
                     <colgroup>
                       <col class="col-strategy">
                       <col class="col-ticket">
@@ -425,36 +436,35 @@
                     </colgroup>
                     <thead>
                       <tr>
-                        <th>Strategy</th>
+                        <th>Option</th>
                         <th>Best ticket and route</th>
                         <th>Operator</th>
                         <th class="n">Daily</th>
-                        <th class="n" id="th-weekly">Weekly</th>
+                        <th class="n" id="th-weekly">Total</th>
                       </tr>
                     </thead>
                     <tbody id="strategies-tbody"></tbody>
                   </table>
                 </div>
-                <div class="strategy-mobile-list" id="strategies-mobile"></div>
               </div>
             </details>
 
           <!-- Progressive disclosure: Route corridor & cost charts -->
           <details class="deep-details" id="details-corridor-charts">
             <summary class="deep-details-summary">
-              <span class="deep-details-title">Route corridor &amp; cost charts</span>
+              <span class="deep-details-title">Route map &amp; cost charts</span>
               <svg class="deep-details-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3.5 5.25L7 8.75l3.5-3.5"/>
               </svg>
             </summary>
             <div class="deep-details-body deep-details-grid">
-              <section class="corridor-section" aria-label="Route corridor and PAYG boundaries">
+              <section class="corridor-section" aria-label="Route corridor and contactless boundaries">
                 <div class="corridor-head">
                   <h2 id="corridor-title">Route corridor</h2>
                   <div class="corridor-legend" id="corridor-legend">
                     <span><i class="swatch-line"></i>Selected journey</span>
                     <span id="legend-overhang" hidden><i class="swatch-dash"></i>Short-start ticket span</span>
-                    <span><i class="swatch-tick"></i>PAYG boundary</span>
+                    <span><i class="swatch-tick"></i>Contactless boundary</span>
                   </div>
                 </div>
                 <div class="corridor-scroll">
@@ -464,10 +474,10 @@
 
               <section class="chart-section" aria-label="Cost comparison chart">
                 <div class="deep-section-head">
-                  <h2 id="chart-panel-title">Cost by strategy</h2>
+                  <h2 id="chart-panel-title">Cost by option</h2>
                   <div class="segmented is-draggable" id="chart-mode-toggle" data-draggable-seg="chart" role="group" aria-label="Chart view">
-                    <button type="button" data-chart-mode="strategies" aria-pressed="true">Strategies</button>
-                    <button type="button" data-chart-mode="weekly" aria-pressed="false">1–5 days cap</button>
+                    <button type="button" data-chart-mode="strategies" aria-pressed="true">Options</button>
+                    <button type="button" data-chart-mode="weekly" aria-pressed="false">1–5 days</button>
                   </div>
                 </div>
                 <div class="chart-legend-slot" id="calc-chart-legend"></div>
@@ -477,12 +487,12 @@
             </div>
           </details>
 
-          <!-- Progressive disclosure: Fare rules, practical notes & verification -->
+          <!-- Progressive disclosure: Rules & sources -->
           <details class="deep-details" id="details-rules-notes">
             <summary class="deep-details-summary">
-              <span class="deep-details-title">Fare rules, practical notes &amp; verification</span>
+              <span class="deep-details-title">Rules &amp; sources</span>
               <span class="deep-details-right">
-                <span class="meta" id="rules-route-tag">WCML</span>
+                <span class="meta" id="rules-route-tag">-</span>
                 <svg class="deep-details-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M3.5 5.25L7 8.75l3.5-3.5"/>
                 </svg>
