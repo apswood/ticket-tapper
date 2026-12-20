@@ -1890,9 +1890,9 @@ th[aria-sort="descending"] .sort-btn::after {
     font-size: 0.76rem;
     line-height: 1.35;
     color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    /* Prices and savings wrap rather than truncate */
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .mv-jump {
@@ -2482,7 +2482,7 @@ th[aria-sort="descending"] .sort-btn::after {
 /* Landscape phones (about 915 x 412): the form and the first result fit without scrolling.
    The page title is already in the top bar, so the head drops its own. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .journey-head .title-row { display: none; }
+  .journey-head .title-row { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .journey-head[data-searched="false"] { padding-top: 0; }
   .journey-head > .journey-tabs { margin-top: -4px; }
   .journey-tabs-list.planner-tabs { margin-bottom: 4px; }
@@ -2622,4 +2622,12 @@ th[aria-sort="descending"] .sort-btn::after {
   margin: 0;
   transform: none;
   border-radius: 0;
+}
+
+/* Beat planner.css specificity: the origin label is sentence case */
+.planner-origin-row-head .planner-origin-label,
+.planner-origins .planner-origin-label,
+span.planner-origin-label {
+  text-transform: none;
+  letter-spacing: normal;
 }
