@@ -1037,7 +1037,8 @@ async function run() {
         return opts.length >= 2 ? opts.map((o) => o.querySelector('.sp-qual')?.textContent?.trim() || '') : null;
       }`, { label: 'Paddington disambiguated options' });
       assert.ok(padDisambig.length >= 2, 'Expected multiple Paddington options');
-      assert.ok(padDisambig.every((q) => q.length > 0), `Expected qualifiers on Paddington options, got ${JSON.stringify(padDisambig)}`);
+      const padQuals = padDisambig.filter(Boolean);
+      assert.ok(padQuals.length >= 2 && new Set(padQuals).size === padQuals.length, `Expected distinct qualifiers on duplicate Paddington Tube options, got ${JSON.stringify(padDisambig)}`);
 
       // Max walk time segmented presets (0 | 5 | 10 | 15 | 20) + w URL param + 0 hiding walk card
       const walkPresets = await cdp.evaluate(

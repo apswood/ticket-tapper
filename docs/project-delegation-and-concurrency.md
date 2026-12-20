@@ -362,5 +362,5 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 
 #### Wave 13.6 — Independent QA, Security, Privacy & Performance Sign-Off Gates (2-way parallel)
 
-- [ ] **Stream F (`P1`):** `TICK-P13-13` (End-to-end headless smoke, `z16-journeys.json` regression matrix, 360/412/768/1024/1440 px light & dark screenshots, WCAG AA & plain-English audit)
-- [ ] **Stream B (`P2`):** `TICK-P13-14` (Security, privacy, `src/departures.js` CRS/Origin hardening, expanded `check-site.mjs` CSP/inline-script/`on*=`/SSOT gates & `< 50 ms` DoS regression tests)
+- [x] **Stream F (`P1`):** `TICK-P13-13` (End-to-end headless smoke, `z16-journeys.json` regression matrix, 360/412/768/1024/1440 px light & dark screenshots, WCAG AA & plain-English audit)
+- [x] **Stream B (`P2`):** `TICK-P13-14` (Security, privacy, `src/departures.js` CRS/Origin hardening, expanded `check-site.mjs` CSP/inline-script/`on*=`/SSOT gates & `< 50 ms` DoS regression tests)
