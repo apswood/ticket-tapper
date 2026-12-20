@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M10 (Convenience Cost explainer)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `release/v2.7.0-m10`
-- **Status:** Done (`v2.11.0`, 17 Dec 2026 - closes Milestone M10 alongside Milestone M12). Initial `/why-this-price` worker/UI release shipped in PR #9 (`686b14b`, `v2.7.0`, 11 Dec 2026); final M10 closeout and `v2.11.0` release packaging completed on `feat/m12-swr-windsor-commuter`. External `apswood.uk` navigation and case-study repo links live in the separate `apswood.uk` repository and are tracked externally out-of-repo.
+- **Status:** Done (`v2.11.0`, 17 Dec 2026 - closes Milestone M10 alongside Milestone M12). Initial `/why-this-price` worker/UI release shipped in PR #9 (`686b14b`, `v2.7.0`, 11 Dec 2026); final M10 closeout and `v2.11.0` release packaging completed on `feat/m12-swr-windsor-commuter`. External `apswood.uk` navigation and case-study repo links are not needed / out of scope (confirmed 20 Dec 2026).
 
 ---
 
@@ -32,10 +32,11 @@ Release and announce. Merging to `main` deploys, so the merge needs Andrew's exp
 ### In-Scope (Primary Deliverables)
 - Initial `/why-this-price` worker/UI launch via PR #9 (`v2.7.0`, `686b14b`, merged 11 Dec 2026).
 - Final `v2.11.0` release packaging and ledger closeout (closing Milestone M10 alongside Milestone M12 on `feat/m12-swr-windsor-commuter`).
-- Note: external `apswood.uk` navigation/repo links ("Off the clock", case study update) live in the separate `apswood.uk` repository and are tracked externally out-of-repo.
+- Note: external `apswood.uk` navigation/repo links ("Off the clock", case study update) are not needed and explicitly out of scope (confirmed 20 Dec 2026).
 
 ### Out-of-Scope (Explicit Non-Goals)
 - New features.
+- External `apswood.uk` navigation/case-study repo links (confirmed not needed, 20 Dec 2026).
 
 ---
 
@@ -50,7 +51,7 @@ Release and announce. Merging to `main` deploys, so the merge needs Andrew's exp
 
 ## 5. Acceptance Criteria
 - [x] Page live at `/why-this-price` (PR #9, `v2.7.0`) with no console errors, expected controls, and ADR-0007 attribution. Cloudflare `TRAFFIC` metrics verified as expected (20 Dec 2026).
-- [x] External `apswood.uk` navigation/repo links explicitly recorded as living in the separate `apswood.uk` repository (tracked out-of-repo).
+- [x] External `apswood.uk` navigation/repo links confirmed not needed / out of scope (20 Dec 2026); no follow-up required.
 - [x] `v2.11.0` release closeout complete; `npm test`, `npm run check`, `npm run test:ui`, and `python scripts/verify-ticket-queue.py --by-wave --strict --check-bidirectional` exit `0`.
 
 ---
