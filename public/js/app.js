@@ -8,10 +8,14 @@ import {
   STATIONS,
   STATION_BY_NAME,
   JOURNEY_PRESETS,
+  DEFAULT_MAX_WALK_MIN,
+  clampWalkMinutes,
 } from './data.js';
 import {
   ensureTflZonesLoaded,
   isTflZonesLoaded,
+  validateTflName,
+  getTflStations,
   resolveStation,
   normalizeStationId,
 } from './tfl-lookup.js';
@@ -19,9 +23,9 @@ import { initStationPickers } from './station-picker.js';
 import { $, escapeHtml, announceStatus, syncSegmentedThumb, initDraggableSegmented, initScrollFades, initResponsiveTables, errorStateHtml, toggleMobileNav, bindMobileNav } from './ui-utils.js';
 import {
   cleanTflName,
+  resolveEffectiveWindow,
   populateCalculatorControls,
   setCalculatorSearched,
-  setStationSearchMode,
   refreshCorridorAndCharts,
   renderCalculatorChartOnly,
   renderCalculator,
@@ -61,27 +65,95 @@ import { parseInputValue } from './travel-date.js';
 
 // ---------- Application State ----------
 const DEFAULT_INPUT = {
-  ...JOURNEY_PRESETS[0].input,
+  from: '',
+  to: '',
+  railcard: 'None',
+  travelWindow: 'Now',
+  londonZones: 'None (Terminus only)',
+  daysLabel: '1 day',
+  journeyType: 'Return (Same Day)',
   fromTflName: null,
   toTflName: null,
   ticketFormat: 'all',
   avoidShortStart: false,
   stepFree: false,
   travelDate: null,
+  maxWalkMin: DEFAULT_MAX_WALK_MIN,
 };
 const SAVED_ROUTES_STORAGE_KEY = 'ticket-tapper-saved-routes:v1';
 const LEGACY_SAVED_ROUTES_KEY = 'br-ticket-saved-routes:v1';
+const MAX_WALK_STORAGE_KEY = 'ticket-tapper-max-walk-min';
 const THEME_STORAGE_KEY = 'ticket-tapper-theme';
+const MAX_SAVED_ROUTES = 20;
+const MAX_FIELD_LEN = 80;
+const CTRL_RE = /[\u0000-\u001f\u007f]/;
+const ALLOWED_RC = new Set(RAILCARDS.map((r) => r.id));
+const ALLOWED_WIN = new Set(['Now', ...TRAVEL_WINDOWS.map((w) => w.id)]);
+const ALLOWED_ZONES = new Set(LONDON_ZONES_OPTIONS.map((z) => z.id));
+const ALLOWED_DAYS = new Set(DAYS_OPTIONS.map((d) => d.id));
+const ALLOWED_TYPES = new Set(JOURNEY_TYPES.map((t) => t.id));
+const ALLOWED_FMT = new Set(['all', 'digital', 'eticket', 'paper']);
+
+const cleanStr = (v, max = MAX_FIELD_LEN) => {
+  if (typeof v !== 'string' || !v.length || v.length > max || CTRL_RE.test(v)) return null;
+  const t = v.trim();
+  return t && t.length <= max ? t : null;
+};
+
+function loadMaxWalkMin() {
+  try {
+    return clampWalkMinutes(window.localStorage.getItem(MAX_WALK_STORAGE_KEY), DEFAULT_MAX_WALK_MIN);
+  } catch {
+    return DEFAULT_MAX_WALK_MIN;
+  }
+}
+
+function persistMaxWalkMin(val) {
+  try {
+    window.localStorage.setItem(MAX_WALK_STORAGE_KEY, String(clampWalkMinutes(val, DEFAULT_MAX_WALK_MIN)));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function routeKey(input) {
+  const w = clampWalkMinutes(input.maxWalkMin, DEFAULT_MAX_WALK_MIN);
   const base = [
     input.from, input.to, input.railcard, input.travelWindow, input.londonZones,
     input.daysLabel, input.journeyType, input.ticketFormat || 'all',
     input.avoidShortStart ? 'noss' : '', input.stepFree ? 'sf' : '', input.travelDate || '',
+    ...(w !== DEFAULT_MAX_WALK_MIN ? [`w=${w}`] : []),
   ].join('|');
   const fn = cleanTflName(input.from, input.fromTflName);
   const tn = cleanTflName(input.to, input.toTflName);
   return fn || tn ? `${base}|${fn || ''}|${tn || ''}` : base;
+}
+
+function sanitizeSavedInput(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const fromRaw = cleanStr(raw.from);
+  const toRaw = cleanStr(raw.to);
+  if (!fromRaw || !toRaw) return null;
+  const from = normalizeStationId(fromRaw);
+  const to = normalizeStationId(toRaw);
+  const isValidStationRef = (s) => STATION_BY_NAME.has(s) || (s.startsWith('NR:') && s.length > 3 && s.length <= MAX_FIELD_LEN);
+  if (!isValidStationRef(from) || !isValidStationRef(to)) return null;
+  return {
+    from,
+    to,
+    fromTflName: cleanTflName(from, cleanStr(raw.fromTflName)),
+    toTflName: cleanTflName(to, cleanStr(raw.toTflName)),
+    railcard: ALLOWED_RC.has(raw.railcard) ? raw.railcard : DEFAULT_INPUT.railcard,
+    travelWindow: ALLOWED_WIN.has(raw.travelWindow) ? raw.travelWindow : DEFAULT_INPUT.travelWindow,
+    londonZones: ALLOWED_ZONES.has(raw.londonZones) ? raw.londonZones : DEFAULT_INPUT.londonZones,
+    daysLabel: ALLOWED_DAYS.has(raw.daysLabel) ? raw.daysLabel : DEFAULT_INPUT.daysLabel,
+    journeyType: ALLOWED_TYPES.has(raw.journeyType) ? raw.journeyType : DEFAULT_INPUT.journeyType,
+    ticketFormat: ALLOWED_FMT.has(raw.ticketFormat) ? raw.ticketFormat : 'all',
+    avoidShortStart: raw.avoidShortStart === true,
+    stepFree: raw.stepFree === true,
+    travelDate: typeof raw.travelDate === 'string' && parseInputValue(raw.travelDate) ? raw.travelDate : null,
+    maxWalkMin: clampWalkMinutes(raw.maxWalkMin, DEFAULT_MAX_WALK_MIN),
+  };
 }
 
 function loadSavedRoutes() {
@@ -92,28 +164,20 @@ function loadSavedRoutes() {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (item) =>
-          item &&
-          typeof item.id === 'string' &&
-          typeof item.label === 'string' &&
-          item.input &&
-          typeof item.input.from === 'string' &&
-          typeof item.input.to === 'string'
-      )
-      .map((item) => {
-        const from = normalizeStationId(item.input.from);
-        const to = normalizeStationId(item.input.to);
-        if (from === item.input.from && to === item.input.to) return item;
-        const input = { ...item.input, from, to };
-        return {
-          ...item,
-          id: routeKey(input),
-          label: item.label.replace(item.input.from, from).replace(item.input.to, to),
-          input,
-        };
-      });
+    const out = [];
+    const seen = new Set();
+    for (const item of parsed) {
+      if (out.length >= MAX_SAVED_ROUTES) break;
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const input = sanitizeSavedInput(item.input);
+      if (!input) continue;
+      const id = routeKey(input);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const { label, sub } = formatSavedRouteMeta(input);
+      out.push({ id, label, sub, input });
+    }
+    return out;
   } catch {
     return [];
   }
@@ -130,7 +194,7 @@ function persistSavedRoutes() {
 const state = {
   view: 'calculator',
   hasSearched: false,
-  input: { ...DEFAULT_INPUT },
+  input: { ...DEFAULT_INPUT, maxWalkMin: loadMaxWalkMin() },
   savedRoutes: loadSavedRoutes(),
   chartMode: 'strategies',
   mkcBojFilter: 'all',
@@ -162,7 +226,9 @@ async function readUrlState() {
     setCalculatorSearched(state, false);
     return;
   }
-  const [viewPart, queryPart] = raw.split('?');
+  const qIdx = raw.indexOf('?');
+  const viewPart = qIdx >= 0 ? raw.slice(0, qIdx) : raw;
+  const queryPart = qIdx >= 0 ? raw.slice(qIdx + 1) : '';
   if (Object.hasOwn(VIEW_TITLES, viewPart)) {
     state.view = viewPart;
   }
@@ -179,18 +245,21 @@ async function readUrlState() {
     (await loadLazyView('cross-london')).applyCrossLondonParams(params);
     return;
   }
+  if (viewPart !== 'calculator') return;
   const byCrs = (code) => STATIONS.find((s) => s.crs.toUpperCase() === String(code).toUpperCase())?.name;
 
-  const from = params.get('from');
-  const to = params.get('to');
-  // TfL station names (fn/tn) need the zone feed too: boundary stations are priced on their real zones
+  const from = cleanStr(params.get('from'));
+  const to = cleanStr(params.get('to'));
+  const rawFn = cleanStr(params.get('fn'));
+  const rawTn = cleanStr(params.get('tn'));
   const needsTflZones =
-    (typeof from === 'string' && from.startsWith('NR:')) ||
-    (typeof to === 'string' && to.startsWith('NR:')) ||
-    Boolean(params.get('fn') || params.get('tn'));
+    (Boolean(from) && from.startsWith('NR:')) ||
+    (Boolean(to) && to.startsWith('NR:')) ||
+    Boolean(rawFn || rawTn);
   if (needsTflZones && !isTflZonesLoaded()) {
     try {
       await ensureTflZonesLoaded();
+      updateSidebarStamp();
     } catch {
       // Fall back to core stations if TfL dataset cannot be loaded
     }
@@ -204,19 +273,23 @@ async function readUrlState() {
   };
   if (from) state.input.from = resolveParam(from) || state.input.from;
   if (to) state.input.to = resolveParam(to) || state.input.to;
-  state.input.fromTflName = cleanTflName(state.input.from, params.get('fn'));
-  state.input.toTflName = cleanTflName(state.input.to, params.get('tn'));
-  if (params.get('rc') && RAILCARDS.some((r) => r.id === params.get('rc'))) state.input.railcard = params.get('rc');
-  if (params.get('win') && TRAVEL_WINDOWS.some((w) => w.id === params.get('win'))) state.input.travelWindow = params.get('win');
-  if (params.get('z') && LONDON_ZONES_OPTIONS.some((z) => z.id === params.get('z'))) state.input.londonZones = params.get('z');
-  if (params.get('d') && DAYS_OPTIONS.some((d) => d.id === params.get('d'))) state.input.daysLabel = params.get('d');
-  if (params.get('t') && JOURNEY_TYPES.some((t) => t.id === params.get('t'))) state.input.journeyType = params.get('t');
+  state.input.fromTflName = rawFn && isTflZonesLoaded() ? cleanTflName(state.input.from, validateTflName(rawFn)) : null;
+  state.input.toTflName = rawTn && isTflZonesLoaded() ? cleanTflName(state.input.to, validateTflName(rawTn)) : null;
+  if (ALLOWED_RC.has(params.get('rc'))) state.input.railcard = params.get('rc');
+  if (ALLOWED_WIN.has(params.get('win'))) state.input.travelWindow = params.get('win');
+  if (ALLOWED_ZONES.has(params.get('z'))) state.input.londonZones = params.get('z');
+  if (ALLOWED_DAYS.has(params.get('d'))) state.input.daysLabel = params.get('d');
+  if (ALLOWED_TYPES.has(params.get('t'))) state.input.journeyType = params.get('t');
   const fmt = params.get('fmt');
-  state.input.ticketFormat = ['all', 'digital', 'eticket', 'paper'].includes(fmt) ? fmt : params.get('dig') === '1' ? 'digital' : 'all';
+  state.input.ticketFormat = ALLOWED_FMT.has(fmt) ? fmt : params.get('dig') === '1' ? 'digital' : 'all';
   state.input.avoidShortStart = params.get('noss') === '1';
   state.input.stepFree = params.get('sf') === '1';
-  state.input.travelDate = parseInputValue(params.get('dt')) ? params.get('dt') : null;
-  setCalculatorSearched(state, true);
+  const dt = params.get('dt');
+  state.input.travelDate = typeof dt === 'string' && parseInputValue(dt) ? dt : null;
+  if (params.has('w')) {
+    state.input.maxWalkMin = clampWalkMinutes(params.get('w'), loadMaxWalkMin());
+  }
+  setCalculatorSearched(state, Boolean(state.input.from && state.input.to));
 }
 
 function buildCalculatorParams() {
@@ -228,13 +301,14 @@ function buildCalculatorParams() {
   const toCrs = encodeParam(state.input.to);
   const fn = cleanTflName(state.input.from, state.input.fromTflName);
   const tn = cleanTflName(state.input.to, state.input.toTflName);
+  const w = clampWalkMinutes(state.input.maxWalkMin, DEFAULT_MAX_WALK_MIN);
   return new URLSearchParams({
-    from: fromCrs,
-    to: toCrs,
+    ...(fromCrs ? { from: fromCrs } : {}),
+    ...(toCrs ? { to: toCrs } : {}),
     ...(fn ? { fn } : {}),
     ...(tn ? { tn } : {}),
     rc: state.input.railcard,
-    win: state.input.travelWindow,
+    ...(state.input.travelWindow && state.input.travelWindow !== 'Now' ? { win: state.input.travelWindow } : {}),
     z: state.input.londonZones,
     d: state.input.daysLabel,
     t: state.input.journeyType,
@@ -242,6 +316,7 @@ function buildCalculatorParams() {
     ...(state.input.avoidShortStart ? { noss: '1' } : {}),
     ...(state.input.stepFree ? { sf: '1' } : {}),
     ...(state.input.travelDate ? { dt: state.input.travelDate } : {}),
+    ...(w !== DEFAULT_MAX_WALK_MIN ? { w: String(w) } : {}),
   });
 }
 
@@ -312,7 +387,9 @@ function renderSavedRoutes() {
   if (!list) return;
   const activeKey = routeKey(state.input);
   if (state.savedRoutes.length === 0) {
-    const starters = JOURNEY_PRESETS.slice(0, 3);
+    const starters = JOURNEY_PRESETS.filter(
+      (p) => !(p.input?.from === 'TfL Zone 2/3' && p.input?.to === 'Hemel Hempstead') && !(p.input?.from === 'Hemel Hempstead' && p.input?.to === 'TfL Zone 2/3')
+    ).slice(0, 3);
     list.innerHTML =
       `<p class="saved-routes-hint">Starter examples. Star any journey to save your own.</p>` +
       starters
@@ -353,14 +430,22 @@ function renderSavedRoutes() {
     .join('');
 }
 
+function updateSidebarStamp() {
+  const sidebarStamp = $('sidebar-stamp');
+  if (!sidebarStamp) return;
+  const loaded = isTflZonesLoaded() ? getTflStations().length : 0;
+  sidebarStamp.textContent = loaded > 0
+    ? `BRFares & TfL ${FARES_META.tariffPeriod} · ${loaded} stations`
+    : `BRFares & TfL ${FARES_META.tariffPeriod} · ${STATIONS.length} core stations`;
+}
+
 function populateChrome() {
   populateCalculatorControls();
   populateSecondaryControls();
 
   const mobileStamp = $('mobile-stamp');
   if (mobileStamp) mobileStamp.textContent = FARES_META.lastVerified;
-  const sidebarStamp = $('sidebar-stamp');
-  if (sidebarStamp) sidebarStamp.textContent = `BRFares & TfL ${FARES_META.tariffPeriod} · 659 stations`;
+  updateSidebarStamp();
 
   renderSavedRoutes();
 }
@@ -495,8 +580,10 @@ function rememberSearch() {
   const next = addRecent(recentSearches, {
     from,
     to,
-    win: travelWindow,
-    rc: railcard,
+    fromTflName: cleanTflName(from, fromTflName) || undefined,
+    toTflName: cleanTflName(to, toTflName) || undefined,
+    win: resolveEffectiveWindow(ALLOWED_WIN.has(travelWindow) ? travelWindow : 'Now'),
+    rc: ALLOWED_RC.has(railcard) ? railcard : DEFAULT_INPUT.railcard,
     fromLabel: fromTflName || selectedLabel('in-from') || from,
     toLabel: toTflName || selectedLabel('in-to') || to,
   });
@@ -504,6 +591,8 @@ function rememberSearch() {
   recentSearches = next;
   saveRecent(storageOrNull(), recentSearches);
   renderRecentChips($('calc-recent'), recentSearches);
+  const rw = $('calc-recent-wrap');
+  if (rw) rw.hidden = state.hasSearched || $('calc-recent').hidden;
 }
 
 // ---------- Results jump links (TICK-P11-05 U1) ----------
@@ -534,7 +623,7 @@ function initJumpLinks() {
   });
   if (typeof MutationObserver === 'function') {
     const mo = new MutationObserver(syncJumpLinks);
-    for (const id of ['season-callout', 'rail-split', 'calc-kpis']) {
+    for (const id of ['season-callout', 'rail-split', 'calc-kpis', 'calc-route-options', 'calc-nearby-card']) {
       const el = $(id);
       if (el) mo.observe(el, { attributes: true, attributeFilter: ['hidden'] });
     }
@@ -587,14 +676,16 @@ function bindEvents() {
     if (usesNr && !isTflZonesLoaded()) {
       try {
         await ensureTflZonesLoaded();
+        updateSidebarStamp();
       } catch {
         // Continue with available station data
       }
     }
     openCalculatorWithSearch({
       ...saved.input,
-      fromTflName: cleanTflName(saved.input.from, saved.input.fromTflName),
-      toTflName: cleanTflName(saved.input.to, saved.input.toTflName),
+      fromTflName: isTflZonesLoaded() ? cleanTflName(saved.input.from, validateTflName(saved.input.fromTflName)) : null,
+      toTflName: isTflZonesLoaded() ? cleanTflName(saved.input.to, validateTflName(saved.input.toTflName)) : null,
+      maxWalkMin: clampWalkMinutes(saved.input.maxWalkMin, loadMaxWalkMin()),
     });
   });
 
@@ -658,30 +749,52 @@ function bindEvents() {
   });
   initDraggableSegmented($('in-type'), selectTypeBtn);
 
+  const selectWalkBtn = (btn) => {
+    const next = clampWalkMinutes(btn.dataset.walk, DEFAULT_MAX_WALK_MIN);
+    if (state.input.maxWalkMin === next) return;
+    state.input.maxWalkMin = next;
+    persistMaxWalkMin(next);
+    onCalculatorInputChange();
+    announceStatus(next === 0 ? 'Walking suggestions hidden.' : `Max walk time set to ${next} minutes.`);
+  };
+  const walkSeg = $('in-walk');
+  if (walkSeg) {
+    walkSeg.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-walk]');
+      if (!btn) return;
+      selectWalkBtn(btn);
+    });
+    initDraggableSegmented(walkSeg, selectWalkBtn);
+  }
+
+  let swapTimer = null;
   $('btn-swap').addEventListener('click', () => {
-    setStationSearchMode('from', false);
-    setStationSearchMode('to', false);
+    const btn = $('btn-swap');
+    btn.classList.toggle('swap-rotate');
+    if (swapTimer) clearTimeout(swapTimer);
+    swapTimer = setTimeout(() => btn.classList.remove('swap-rotate'), 180);
     [state.input.from, state.input.to] = [state.input.to, state.input.from];
     const [fn, tn] = [state.input.toTflName, state.input.fromTflName];
     state.input.fromTflName = cleanTflName(state.input.from, fn);
     state.input.toTflName = cleanTflName(state.input.to, tn);
     onCalculatorInputChange();
+    announceStatus('Swapped From and To stations.');
   });
 
   $('btn-reset-inputs').addEventListener('click', () => {
-    setStationSearchMode('from', false);
-    setStationSearchMode('to', false);
-    for (const id of ['strategies-panel', 'details-corridor-charts', 'details-rules-notes']) {
+    for (const id of ['strategies-panel', 'details-corridor-charts', 'details-rules-notes', 'calc-nearby-checked']) {
       const el = $(id);
       if (el) el.open = false;
     }
     state.input = { ...DEFAULT_INPUT };
+    persistMaxWalkMin(DEFAULT_MAX_WALK_MIN);
     setCalculatorSearched(state, false);
     updateHash();
     renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
   });
 
   const submitCalculatorSearch = () => {
+    if (!state.input.from || !state.input.to) return;
     setCalculatorSearched(state, true);
     updateHash();
     renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
@@ -701,24 +814,55 @@ function bindEvents() {
 
   initJumpLinks();
   renderRecentChips($('calc-recent'), recentSearches);
+  const recentWrapEl = $('calc-recent-wrap');
+  if (recentWrapEl) recentWrapEl.hidden = state.hasSearched || $('calc-recent').hidden;
   for (const calcQuickPicks of [$('calc-quick-picks'), $('calc-recent')].filter(Boolean)) {
-    calcQuickPicks.addEventListener('click', (e) => {
+    calcQuickPicks.addEventListener('click', async (e) => {
       const chip = e.target.closest('button[data-quick-from]');
       if (!chip) return;
-      const from = chip.dataset.quickFrom;
-      const to = chip.dataset.quickTo;
-      if (!from || !to) return;
+      const fromRaw = cleanStr(chip.dataset.quickFrom);
+      const toRaw = cleanStr(chip.dataset.quickTo);
+      const fnRaw = cleanStr(chip.dataset.quickFn);
+      const tnRaw = cleanStr(chip.dataset.quickTn);
+      if (!fromRaw || !toRaw) return;
+      const needsTfl = fromRaw.startsWith('NR:') || toRaw.startsWith('NR:') || Boolean(fnRaw || tnRaw) || !STATION_BY_NAME.has(fromRaw) || !STATION_BY_NAME.has(toRaw);
+      if (needsTfl && !isTflZonesLoaded()) {
+        try {
+          await ensureTflZonesLoaded();
+          updateSidebarStamp();
+        } catch {
+          // Continue with core stations
+        }
+      }
+      const fromRes = resolveStation(fromRaw);
+      const toRes = resolveStation(toRaw);
+      const from = fromRes ? (fromRes.id || fromRes.name) : (fnRaw && isTflZonesLoaded() && validateTflName(fnRaw) ? 'TfL Zone 1' : fromRaw);
+      const to = toRes ? (toRes.id || toRes.name) : (tnRaw && isTflZonesLoaded() && validateTflName(tnRaw) ? 'TfL Zone 1' : toRaw);
+      const fromTflName = fnRaw && isTflZonesLoaded() ? cleanTflName(from, validateTflName(fnRaw)) : null;
+      const toTflName = tnRaw && isTflZonesLoaded() ? cleanTflName(to, validateTflName(tnRaw)) : null;
+      // Map pure TfL station chips (e.g. Stratford -> Canary Wharf) via their real TfL zone if not a core STATIONS entry
+      let mappedFrom = from;
+      let mappedTo = to;
+      if (!STATION_BY_NAME.has(mappedFrom) && !mappedFrom.startsWith('NR:') && fromTflName) {
+        const hit = getTflStations().find((s) => s.name === fromTflName);
+        if (hit?.zone) mappedFrom = `TfL Zone ${/^[12]\/2$/.test(hit.zone) ? '1' : hit.zone.replace(/\/.*$/, '')}`;
+      }
+      if (!STATION_BY_NAME.has(mappedTo) && !mappedTo.startsWith('NR:') && toTflName) {
+        const hit = getTflStations().find((s) => s.name === toTflName);
+        if (hit?.zone) mappedTo = `TfL Zone ${/^[12]\/2$/.test(hit.zone) ? '1' : hit.zone.replace(/\/.*$/, '')}`;
+      }
       const opened = openCalculatorWithSearch({
         ...DEFAULT_INPUT,
-        from,
-        to,
-        travelWindow: chip.dataset.quickWin || DEFAULT_INPUT.travelWindow,
-        railcard: chip.dataset.quickRc || DEFAULT_INPUT.railcard,
-        fromTflName: null,
-        toTflName: null,
+        from: mappedFrom,
+        to: mappedTo,
+        maxWalkMin: loadMaxWalkMin(),
+        travelWindow: ALLOWED_WIN.has(chip.dataset.quickWin) ? chip.dataset.quickWin : DEFAULT_INPUT.travelWindow,
+        railcard: ALLOWED_RC.has(chip.dataset.quickRc) ? chip.dataset.quickRc : DEFAULT_INPUT.railcard,
+        fromTflName: cleanTflName(mappedFrom, fromTflName),
+        toTflName: cleanTflName(mappedTo, toTflName),
       });
       Promise.resolve(opened).then(rememberSearch, () => {});
-      announceStatus(`Loaded ${from} to ${to}.`);
+      announceStatus(`Loaded ${fromTflName || mappedFrom} to ${toTflName || mappedTo}.`);
     });
   }
 
@@ -729,18 +873,6 @@ function bindEvents() {
       if (panel) panel.open = true;
     });
   }
-
-  $('calc-special-banner').addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-switch-tube]');
-    if (!btn) return;
-    const { switchWhich: which, switchTube: calcZone, switchTubeName: tubeName } = btn.dataset;
-    if (which === 'from' || which === 'to') {
-      state.input[which] = calcZone;
-      state.input[which === 'from' ? 'fromTflName' : 'toTflName'] = cleanTflName(calcZone, tubeName);
-      setStationSearchMode(which, false);
-      onCalculatorInputChange();
-    }
-  });
 
   const selectChartModeBtn = (btn) => {
     if (state.chartMode === btn.dataset.chartMode) return;
@@ -761,6 +893,7 @@ function bindEvents() {
   window.addEventListener('resize', () => {
     syncSegmentedThumb($('in-days'));
     syncSegmentedThumb($('in-type'));
+    syncSegmentedThumb($('in-walk'));
     syncSegmentedThumb($('chart-mode-toggle'));
   });
 
@@ -782,6 +915,7 @@ function bindEvents() {
       requestAnimationFrame(() => {
         syncSegmentedThumb($('in-days'));
         syncSegmentedThumb($('in-type'));
+        syncSegmentedThumb($('in-walk'));
       });
     });
 
@@ -794,6 +928,7 @@ function bindEvents() {
           requestAnimationFrame(() => {
             syncSegmentedThumb($('in-days'));
             syncSegmentedThumb($('in-type'));
+            syncSegmentedThumb($('in-walk'));
           });
         }
       };
@@ -949,8 +1084,11 @@ bindEvents();
 (async () => {
   await readUrlState();
   switchView(state.view, false, { preserveQuery: true });
-  // Warm the on-demand views once the first page has loaded, so opening them later is instant
-  const warm = () => Object.keys(LAZY_VIEWS).forEach((name) => loadLazyView(name).catch(() => {}));
+  // Warm lazy views and refresh the live TfL station count once idle
+  const warm = () => {
+    ensureTflZonesLoaded().then(updateSidebarStamp).catch(() => {});
+    Object.keys(LAZY_VIEWS).forEach((name) => loadLazyView(name).catch(() => {}));
+  };
   const idle = () => (window.requestIdleCallback ? window.requestIdleCallback(warm, { timeout: 4000 }) : setTimeout(warm, 1500));
   if (document.readyState === 'complete') idle();
   else window.addEventListener('load', idle, { once: true });

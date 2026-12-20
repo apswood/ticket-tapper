@@ -91,8 +91,27 @@
   color: var(--accent-hover);
 }
 
+.search-swap-btn svg {
+  transition: transform 160ms var(--ease-out);
+}
+
+.search-swap-btn.swap-rotate svg {
+  transform: rotate(180deg);
+}
+
 .search-swap-btn:hover svg {
   transform: scale(1.08);
+}
+
+.search-swap-btn.swap-rotate:hover svg {
+  transform: rotate(180deg) scale(1.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-swap-btn svg,
+  .search-swap-btn.swap-rotate svg {
+    transition: none;
+  }
 }
 
 /* ---------- Collapsible secondary inputs (inline bar on desktop) ---------- */
@@ -203,11 +222,77 @@
 }
 
 .search-filter-days {
-  grid-column: span 6;
+  grid-column: span 4;
 }
 
 .search-filter-type {
-  grid-column: span 6;
+  grid-column: span 4;
+}
+
+.search-filter-walk {
+  grid-column: span 4;
+}
+
+.options-summary-text {
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calc-live-note {
+  display: none;
+  font-size: var(--fs-small);
+  color: var(--faint);
+}
+
+#view-calculator[data-searched="true"] .calc-live-note {
+  display: inline;
+  margin-left: auto;
+}
+
+#view-calculator[data-searched="true"] .search-submit-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 0.85rem;
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--accent);
+  box-shadow: none;
+}
+
+#view-calculator[data-searched="true"] .search-submit-btn:hover {
+  background: var(--accent-wash);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  box-shadow: none;
+}
+
+.calc-quick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: 14px auto 0;
+}
+
+.calc-quick-row > .calc-quick-picks-label {
+  flex: none;
+}
+
+.calc-quick-row > .calc-quick-picks {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.calc-recent > .calc-quick-picks-label {
+  display: none;
+}
+
+#view-calculator[data-searched="true"] .calc-quick-row {
+  display: none;
 }
 
 .search-filter-actions {
@@ -251,6 +336,178 @@
   flex-direction: column;
   gap: 18px;
   min-width: 0;
+}
+
+.calc-jump { order: -3; }
+#calc-kpis { order: -2; }
+.season-callout.is-elevated { order: -1; }
+
+.strategy-pills {
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.rule-title {
+  font-weight: 500;
+  color: var(--ink);
+  margin-left: 4px;
+}
+
+/* Route option comparison cards (intra-London / cross-London / cross-corridor) */
+.ro-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.ro-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px var(--card-pad);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  min-width: 0;
+}
+
+.ro-card.is-best {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: color-mix(in srgb, var(--accent-wash) 45%, var(--surface));
+}
+
+.ro-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ro-role {
+  font-family: var(--font-head);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ro-price {
+  font-family: var(--font-head);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ro-meta,
+.ro-note,
+.ro-through-note {
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.ro-pink {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  background: var(--pink-callout-bg);
+  color: var(--pink-callout-ink);
+  border: 1px solid var(--pink-callout-border);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+
+.ro-through-note {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+
+.ro-summary {
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+/* Nearby cheaper station card & Undo bar */
+.calc-nearby-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 14px var(--card-pad);
+  border: 1px solid var(--notice-pos-border);
+  border-radius: var(--radius-card);
+  background: var(--notice-pos-bg);
+  color: var(--notice-pos-ink);
+}
+
+.calc-nearby-card.is-calm {
+  border-color: var(--border);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.nearby-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.nearby-copy strong {
+  font-family: var(--font-head);
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
+.nearby-meta,
+.nearby-sf {
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.calc-nearby-card:not(.is-calm) .nearby-meta {
+  color: var(--notice-pos-ink);
+}
+
+.calc-undo-bar {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px;
+}
+
+.nearby-checked-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+.nearby-checked-list li {
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.nearby-checked-list li:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 /* ---------- Unified verdict strip (single surface, hairline dividers) ---------- */
@@ -1098,8 +1355,6 @@
 
 .strategy-na { color: var(--faint); }
 
-.strategy-mobile-list { display: none; }
-
 /* ---------- Season / Flexi Season & Railcard breakeven callouts ---------- */
 .season-callout {
   display: flex;
@@ -1734,6 +1989,7 @@ th[aria-sort="descending"] .sort-btn::after {
 
   .search-filter-days,
   .search-filter-type,
+  .search-filter-walk,
   .search-filter-actions {
     grid-column: 1 / -1;
   }
@@ -1782,8 +2038,16 @@ th[aria-sort="descending"] .sort-btn::after {
     transform: rotate(90deg);
   }
 
+  .search-swap-btn.swap-rotate svg {
+    transform: rotate(270deg);
+  }
+
   .search-swap-btn:hover svg {
     transform: rotate(90deg) scale(1.08);
+  }
+
+  .search-swap-btn.swap-rotate:hover svg {
+    transform: rotate(270deg) scale(1.08);
   }
 
   .search-filters-row {
@@ -1804,6 +2068,7 @@ th[aria-sort="descending"] .sort-btn::after {
     width: 100%;
   }
 
+  .calc-live-note { display: none !important; }
   .search-hero-actions #btn-reset-inputs {
     width: 100%;
     justify-content: center;
@@ -1814,64 +2079,59 @@ th[aria-sort="descending"] .sort-btn::after {
     gap: 8px 12px;
   }
 
-  .strategy-desktop-wrap { display: none; }
+  .strategy-table.card-table thead { display: none; }
 
-  .strategy-mobile-list {
-    display: flex;
-    flex-direction: column;
+  .strategy-table.card-table,
+  .strategy-table.card-table tbody,
+  .strategy-table.card-table tr,
+  .strategy-table.card-table td {
+    display: block;
+    width: 100%;
   }
 
-  .strategy-card {
-    padding: 14px 0;
+  .strategy-table.card-table tr {
+    padding: 12px 0;
     border-top: 1px solid var(--rule);
   }
 
-  .strategy-card:first-child { padding-top: 0; border-top: 0; }
+  .strategy-table.card-table tr:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
 
-  .strategy-card.is-winner {
+  .strategy-table.card-table tr.is-winner {
     margin: 0 calc(var(--card-pad) * -1);
-    padding: 14px var(--card-pad);
-    background: var(--accent-wash);
+    width: calc(100% + var(--card-pad) * 2);
+    padding: 12px var(--card-pad);
   }
 
-  .strategy-card.is-winner:first-child { margin-top: -4px; }
-
-  .strategy-card-top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 10px;
+  .strategy-table.card-table td,
+  .strategy-table.card-table td:first-child,
+  .strategy-table.card-table td:last-child {
+    padding: 3px 0;
+    border: 0;
+    text-align: left;
   }
 
-  /* Name, "+" and Cheapest pill wrap so the price never gets pushed off the card */
-  .strategy-card .strategy-name {
+  .strategy-table.card-table td[data-label]::before {
+    content: attr(data-label) " ";
+    font-family: var(--font-head);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--faint);
+    margin-right: 6px;
+  }
+
+  .strategy-table.card-table td[data-label="Option"]::before,
+  .strategy-table.card-table td[data-label="Ticket"]::before {
+    display: none;
+  }
+
+  .strategy-table.card-table .strategy-name {
     flex-wrap: wrap;
-    min-width: 0;
     white-space: normal;
-  }
-
-  .strategy-card-price {
-    flex: none;
-    text-align: right;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .strategy-card-price .wk { font-size: 1rem; font-weight: 700; color: var(--ink); }
-
-  .strategy-card-price .day {
-    display: block;
-    font-size: var(--fs-small);
-    color: var(--muted);
-  }
-
-  .strategy-card-price .delta,
-  .strategy-card-price .strategy-delta {
-    display: block;
-    margin-top: 2px;
-    font-size: var(--fs-small);
-    font-weight: 500;
-    color: var(--muted);
   }
 
   .filter-bar .filter-search,
