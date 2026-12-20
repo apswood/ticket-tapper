@@ -41,3 +41,8 @@ Tube and rail fares are unchanged until March 2027.
 ## Out of scope
 
 Stage 2 (curated bus links in `london-graph.js`), live next-bus data, and full bus routing.
+
+## Notes for the journey screen and solver
+
+- Bus edges count as 0 tickets because a tap is not a ticket to carry. The screen labels these legs "Bus (tap your card)" and does not count them towards the ticket total.
+- Known limit: the solver does not carry Hopper taps across the legs of one plan, so two bus legs in a plan are each priced at a full fare. This overstates the price, which is the safe direction. Follow-up: the solver passes earlier bus taps from the same plan in `ctx.dayTaps`.
