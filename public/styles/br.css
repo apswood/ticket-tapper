@@ -54,12 +54,18 @@
 
 /* ---------- Search-engine-first hero ---------- */
 .search-hero {
+  position: relative;
+  z-index: 2;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 20px;
   box-shadow: var(--shadow-hero);
   margin-bottom: 20px;
+}
+
+.search-hero:focus-within {
+  z-index: 60;
 }
 
 .search-route-row {
@@ -114,38 +120,31 @@
   }
 }
 
-/* ---------- Collapsible secondary inputs (inline bar on desktop) ---------- */
+/* ---------- Collapsible secondary inputs (visible disclosure bar on all viewports) ---------- */
 .calc-options-disclosure {
   display: block;
-}
-
-.calc-options-summary {
-  display: none;
-}
-
-.calc-advanced-disclosure {
   margin-top: 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--paper);
 }
 
-.calc-advanced-disclosure > .calc-options-summary {
+.calc-options-disclosure > .calc-options-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 12px;
+  padding: 10px 12px;
   list-style: none;
   cursor: pointer;
   user-select: none;
 }
 
-.calc-advanced-disclosure > .calc-options-summary::-webkit-details-marker {
+.calc-options-disclosure > .calc-options-summary::-webkit-details-marker {
   display: none;
 }
 
-.calc-advanced-disclosure .calc-options-summary-head {
+.calc-options-disclosure .calc-options-summary-head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -153,29 +152,30 @@
   min-width: 0;
 }
 
-.calc-advanced-disclosure .calc-options-title {
+.calc-options-disclosure .calc-options-title {
   font-family: var(--font-head);
   font-size: 0.84rem;
   font-weight: 600;
   color: var(--muted);
 }
 
-.calc-advanced-disclosure[open] .calc-options-title {
+.calc-options-disclosure:not(.calc-advanced-disclosure) .calc-options-title,
+.calc-options-disclosure[open] .calc-options-title {
   color: var(--ink);
 }
 
-.calc-advanced-disclosure .options-summary-pills {
+.calc-options-disclosure .options-summary-pills {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px;
 }
 
-.calc-advanced-disclosure .options-summary-pills:empty {
+.calc-options-disclosure .options-summary-pills:empty {
   display: none;
 }
 
-.calc-advanced-disclosure .options-pill {
+.calc-options-disclosure .options-pill {
   display: inline-flex;
   align-items: center;
   height: 22px;
@@ -190,19 +190,19 @@
   white-space: nowrap;
 }
 
-.calc-advanced-disclosure .options-chevron {
+.calc-options-disclosure .options-chevron {
   flex: none;
   color: var(--muted);
   transition: transform 200ms var(--ease-drawer);
 }
 
-.calc-advanced-disclosure[open] .options-chevron {
+.calc-options-disclosure[open] .options-chevron {
   transform: rotate(180deg);
 }
 
-.calc-advanced-disclosure > .search-filters-row {
+.calc-options-disclosure > .search-filters-row {
   margin-top: 0;
-  padding: 12px 14px 14px;
+  padding: 14px;
   border-top: 1px solid var(--rule);
 }
 

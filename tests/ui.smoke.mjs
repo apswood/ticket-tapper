@@ -466,6 +466,46 @@ async function run() {
       assert.equal(landing.winVal, 'Now');
       assert.match(landing.winHint, /^Now:\s+/);
 
+      // Journey options summary bar must be visible on desktop and show window + journey type
+      const optSummary = await cdp.evaluate(`() => {
+        const s = document.querySelector('#calc-options-disclosure > .calc-options-summary');
+        const style = s ? getComputedStyle(s) : null;
+        const rect = s ? s.getBoundingClientRect() : null;
+        return {
+          display: style?.display || '',
+          height: Math.round(rect?.height || 0),
+          text: (s?.textContent || '').trim(),
+        };
+      }`);
+      assert.notEqual(optSummary.display, 'none', 'Journey options summary bar must be visible on desktop');
+      assert.ok(optSummary.height >= 24, `Expected visible summary bar height >= 24px, got ${optSummary.height}`);
+      assert.match(optSummary.text, /Now/);
+      assert.match(optSummary.text, /Return/);
+
+      // Dropdown in #picker-from must paint above #calc-quick-picks-wrap / #calc-recent-wrap
+      await cdp.evaluate(`() => {
+        const input = document.querySelector('#picker-from input[role="combobox"]');
+        input.focus();
+        input.value = 'pu';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }`);
+      await cdp.waitFor(
+        `() => document.querySelectorAll('#picker-from [role="option"]').length >= 2`,
+        { label: 'picker-from dropdown options for pu' }
+      );
+      const dropLayer = await cdp.evaluate(`() => {
+        const box = document.querySelector('#picker-from .quick-zone-box');
+        const rect = box.getBoundingClientRect();
+        const cx = Math.round(rect.left + rect.width / 2);
+        const cy = Math.round(Math.min(rect.bottom - 12, window.innerHeight - 8));
+        const hit = document.elementFromPoint(cx, cy);
+        const ok = Boolean(hit && box.contains(hit));
+        const hitDesc = hit ? \`\${hit.tagName}.\${hit.className}\` : 'null';
+        document.querySelector('#picker-from input[role="combobox"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return { ok, hitDesc, boxBottom: Math.round(rect.bottom) };
+      }`);
+      assert.equal(dropLayer.ok, true, `Expected dropdown to be topmost at its bottom edge, hit ${dropLayer.hitDesc}`);
+
       await cdp.evaluate(`() => {
         const setSelect = (id, value) => {
           const el = document.getElementById(id);

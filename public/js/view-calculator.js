@@ -216,11 +216,13 @@ function syncOptionsSummary(input) {
   const effWin = resolveEffectiveWindow(input.travelWindow);
   const winShort = effWin.replace(/^Weekday\s+/i, '');
   const win = input.travelWindow === 'Now' ? `Now (${winShort})` : winShort;
+  const jtRaw = String(input.journeyType || 'Return (Same Day)');
+  const jt = /open\s+return/i.test(jtRaw) ? 'Open Return' : /single/i.test(jtRaw) ? 'Single' : 'Return';
   const fm = input.ticketFormat || 'all';
   const fmtTxt = fm === 'eticket' ? 'E-ticket' : fm === 'paper' ? 'Paper' : fm === 'digital' ? 'Digital' : '';
   const w = clampWalkMinutes(input.maxWalkMin, DEFAULT_MAX_WALK_MIN);
   const walkTxt = w === 0 ? 'No walk' : `Walk ${w} min`;
-  el.innerHTML = `<span class="options-summary-text">${escapeHtml([rc, win, input.daysLabel, fmtTxt, walkTxt].filter(Boolean).join(' · '))}</span>`;
+  el.innerHTML = `<span class="options-summary-text">${escapeHtml([win, jt, fmtTxt, walkTxt, rc, input.daysLabel].filter(Boolean).join(' · '))}</span>`;
 }
 
 export function syncCalculatorInputs(state, { onSyncSidebar } = {}) {

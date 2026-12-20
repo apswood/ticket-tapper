@@ -1,6 +1,14 @@
 /* Ticket Tapper Fares: M6 Multi-Terminus Planner & Cross-London Dijkstra Pathfinder */
 
 .planner-panel > header,
+.pathfinder-panel {
+  position: relative;
+}
+
+.pathfinder-panel:focus-within {
+  z-index: 50;
+}
+
 .pathfinder-panel > header {
   align-items: flex-start;
 }
