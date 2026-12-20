@@ -29,6 +29,8 @@ import {
   refreshCorridorAndCharts,
   renderCalculatorChartOnly,
   renderCalculator,
+  syncCalculatorInputs,
+  syncJourneyHead,
   bindCalculatorInteractions,
 } from './view-calculator.js';
 // Next train (planner + departure board), Cross-London, and secondary views load on demand
@@ -81,8 +83,20 @@ function loadLazyView(name) {
   return lazyViewModules.get(name);
 }
 import { registerServiceWorker } from './sw-register.js';
+import {
+  activeOptions,
+  createJourney,
+  fromUrl as journeyFromUrl,
+  toUrl as journeyToUrl,
+  fromCalculatorInput,
+  toCalculatorInput,
+  resetOptions,
+  loadOptions,
+  saveOptions,
+  ownedKeys as journeyOwnedKeys,
+} from './journey-state.js';
 import { addRecent, loadRecent, saveRecent, renderRecentChips } from './recent-searches.js';
-import { parseInputValue } from './travel-date.js';
+import { parseInputValue, toInputValue } from './travel-date.js';
 
 // ---------- Application State ----------
 const DEFAULT_INPUT = {
@@ -98,8 +112,15 @@ const DEFAULT_INPUT = {
   ticketFormat: 'all',
   avoidShortStart: false,
   stepFree: false,
+  travelMode: 'p2p',
   travelDate: null,
   maxWalkMin: DEFAULT_MAX_WALK_MIN,
+  optimise: 'cheapest',
+  splitsAllow: true,
+  maxTickets: 3,
+  buses: false,
+  valueOfTimePerHour: 0,
+  maxChanges: null,
 };
 const SAVED_ROUTES_STORAGE_KEY = 'ticket-tapper-saved-routes:v1';
 const LEGACY_SAVED_ROUTES_KEY = 'br-ticket-saved-routes:v1';
@@ -212,10 +233,33 @@ function persistSavedRoutes() {
   }
 }
 
+// "More options" settings are remembered between visits (not the route or time).
+const safeStorage = () => { try { return window.localStorage; } catch { return null; } };
+const rememberedOptions = loadOptions(safeStorage());
+function withRememberedOptions(input) {
+  const o = rememberedOptions;
+  if (!o) return input;
+  return {
+    ...input,
+    railcard: ALLOWED_RC.has(o.railcard) ? o.railcard : input.railcard,
+    optimise: o.optimise,
+    splitsAllow: o.splits.allow,
+    maxTickets: o.splits.maxTickets,
+    buses: o.buses,
+    valueOfTimePerHour: o.valueOfTimePerHour,
+    travelMode: o.travelMode,
+    stepFree: o.travelMode === 'stepfree',
+    maxWalkMin: o.maxWalkMin,
+    maxChanges: o.maxChanges,
+    avoidShortStart: o.avoidShortStart,
+  };
+}
+
 const state = {
   view: 'calculator',
+  editingJourney: false, // the form is open again after a search
   hasSearched: false,
-  input: { ...DEFAULT_INPUT, maxWalkMin: loadMaxWalkMin() },
+  input: withRememberedOptions({ ...DEFAULT_INPUT, maxWalkMin: loadMaxWalkMin() }),
   savedRoutes: loadSavedRoutes(),
   chartMode: 'strategies',
   mkcBojFilter: 'all',
@@ -306,14 +350,20 @@ async function readUrlState() {
     if (viewPart === 'calculator') setCalculatorSearched(state, false);
     return;
   }
+  if (viewPart !== 'calculator' && viewPart !== 'planner') return;
   const params = new URLSearchParams(queryPart);
+  await applySharedParams(params);
   if (viewPart === 'planner') {
-    (await loadLazyView('planner')).applyPlannerParams(params);
-    return;
+    const mod = await loadLazyView('planner');
+    mod.applyJourney(fromCalculatorInput(state.input), { rerender: false });
+    mod.applyPlannerParams(params);
   }
-  if (viewPart !== 'calculator') return;
-  const byCrs = (code) => STATIONS.find((s) => s.crs.toUpperCase() === String(code).toUpperCase())?.name;
+}
 
+// One URL carries the whole journey for both views: From, To, When, Railcard and every option.
+// A link with a query is the full state, so values it leaves out are the defaults.
+async function applySharedParams(params) {
+  const byCrs = (code) => STATIONS.find((s) => s.crs.toUpperCase() === String(code).toUpperCase())?.name;
   const from = cleanStr(params.get('from'));
   const to = cleanStr(params.get('to'));
   const rawFn = cleanStr(params.get('fn'));
@@ -337,25 +387,34 @@ async function readUrlState() {
     if (direct) return direct.id || direct.name;
     return byCrs(val);
   };
-  if (from) state.input.from = resolveParam(from) || state.input.from;
-  if (to) state.input.to = resolveParam(to) || state.input.to;
-  state.input.fromTflName = rawFn && isTflZonesLoaded() ? cleanTflName(state.input.from, validateTflName(rawFn)) : null;
-  state.input.toTflName = rawTn && isTflZonesLoaded() ? cleanTflName(state.input.to, validateTflName(rawTn)) : null;
-  if (ALLOWED_RC.has(params.get('rc'))) state.input.railcard = params.get('rc');
-  if (ALLOWED_WIN.has(params.get('win'))) state.input.travelWindow = params.get('win');
-  if (ALLOWED_ZONES.has(params.get('z'))) state.input.londonZones = params.get('z');
-  if (ALLOWED_DAYS.has(params.get('d'))) state.input.daysLabel = params.get('d');
-  if (ALLOWED_TYPES.has(params.get('t'))) state.input.journeyType = params.get('t');
-  const fmt = params.get('fmt');
-  state.input.ticketFormat = ALLOWED_FMT.has(fmt) ? fmt : params.get('dig') === '1' ? 'digital' : 'all';
-  state.input.avoidShortStart = params.get('noss') === '1';
-  state.input.stepFree = params.get('sf') === '1';
-  const dt = params.get('dt');
-  state.input.travelDate = typeof dt === 'string' && parseInputValue(dt) ? dt : null;
-  if (params.has('w')) {
-    state.input.maxWalkMin = clampWalkMinutes(params.get('w'), loadMaxWalkMin());
+  // Older planner links carry a time as mode=scheduled&time=HH:MM[&date=YYYY-MM-DD]
+  const legacyTime = params.get('mode') === 'scheduled' && /^([01]\d|2[0-3]):[0-5]\d$/.test(params.get('time') || '') ? params.get('time') : null;
+  const legacyDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') || '') ? params.get('date') : null;
+  const shared = new URLSearchParams(params);
+  if (legacyTime && !shared.has('dt')) {
+    const d = legacyDate || toInputValue(new Date()).slice(0, 10);
+    shared.set('dt', `${d}T${legacyTime}`);
   }
-  setCalculatorSearched(state, Boolean(state.input.from && state.input.to));
+  const j = journeyFromUrl(shared);
+  const next = toCalculatorInput(
+    {
+      ...j,
+      from: resolveParam(from) || '',
+      to: resolveParam(to) || '',
+      railcard: ALLOWED_RC.has(j.railcard) ? j.railcard : DEFAULT_INPUT.railcard,
+      travelPattern: ALLOWED_DAYS.has(j.travelPattern) ? j.travelPattern : DEFAULT_INPUT.daysLabel,
+    },
+    { ...DEFAULT_INPUT },
+  );
+  next.fromTflName = rawFn && isTflZonesLoaded() ? cleanTflName(next.from, validateTflName(rawFn)) : null;
+  next.toTflName = rawTn && isTflZonesLoaded() ? cleanTflName(next.to, validateTflName(rawTn)) : null;
+  if (ALLOWED_WIN.has(params.get('win'))) next.travelWindow = params.get('win');
+  if (ALLOWED_ZONES.has(params.get('z'))) next.londonZones = params.get('z');
+  if (ALLOWED_TYPES.has(params.get('t'))) next.journeyType = params.get('t');
+  const fmt = params.get('fmt');
+  next.ticketFormat = ALLOWED_FMT.has(fmt) ? fmt : params.get('dig') === '1' ? 'digital' : 'all';
+  state.input = next;
+  setCalculatorSearched(state, Boolean(next.from && next.to));
 }
 
 function buildCalculatorParams() {
@@ -363,27 +422,17 @@ function buildCalculatorParams() {
     if (typeof val === 'string' && val.startsWith('NR:')) return val;
     return STATION_BY_NAME.get(val)?.crs || val;
   };
-  const fromCrs = encodeParam(state.input.from);
-  const toCrs = encodeParam(state.input.to);
+  // The journey half is shared with the Trains view and writes only non-default values.
+  const params = journeyToUrl(fromCalculatorInput(state.input), { stationEncoder: encodeParam });
   const fn = cleanTflName(state.input.from, state.input.fromTflName);
   const tn = cleanTflName(state.input.to, state.input.toTflName);
-  const w = clampWalkMinutes(state.input.maxWalkMin, DEFAULT_MAX_WALK_MIN);
-  return new URLSearchParams({
-    ...(fromCrs ? { from: fromCrs } : {}),
-    ...(toCrs ? { to: toCrs } : {}),
-    ...(fn ? { fn } : {}),
-    ...(tn ? { tn } : {}),
-    rc: state.input.railcard,
-    ...(state.input.travelWindow && state.input.travelWindow !== 'Now' ? { win: state.input.travelWindow } : {}),
-    z: state.input.londonZones,
-    d: state.input.daysLabel,
-    t: state.input.journeyType,
-    ...(state.input.ticketFormat && state.input.ticketFormat !== 'all' ? { fmt: state.input.ticketFormat } : {}),
-    ...(state.input.avoidShortStart ? { noss: '1' } : {}),
-    ...(state.input.stepFree ? { sf: '1' } : {}),
-    ...(state.input.travelDate ? { dt: state.input.travelDate } : {}),
-    ...(w !== DEFAULT_MAX_WALK_MIN ? { w: String(w) } : {}),
-  });
+  if (fn) params.set('fn', fn);
+  if (tn) params.set('tn', tn);
+  if (state.input.travelWindow && state.input.travelWindow !== DEFAULT_INPUT.travelWindow) params.set('win', state.input.travelWindow);
+  if (state.input.londonZones !== DEFAULT_INPUT.londonZones) params.set('z', state.input.londonZones);
+  if (state.input.journeyType !== DEFAULT_INPUT.journeyType) params.set('t', state.input.journeyType);
+  if (state.input.ticketFormat && state.input.ticketFormat !== 'all') params.set('fmt', state.input.ticketFormat);
+  return params;
 }
 
 function buildCalculatorPath() {
@@ -391,8 +440,15 @@ function buildCalculatorPath() {
   return `/calculator?${buildCalculatorParams().toString()}`;
 }
 
+// The Trains view's address carries the same journey, so switching tabs and sharing keep it.
+function buildPlannerPath() {
+  if (!state.input.from || !state.input.to) return '/planner';
+  return `/planner?${buildCalculatorParams().toString()}`;
+}
+
 function buildShareUrl() {
-  return `${window.location.origin}/calculator?${buildCalculatorParams().toString()}`;
+  const view = state.view === 'planner' ? 'planner' : 'calculator';
+  return `${window.location.origin}/${view}?${buildCalculatorParams().toString()}`;
 }
 
 function updateUrl({ preserveQuery = false, push = false } = {}) {
@@ -414,7 +470,9 @@ function updateUrl({ preserveQuery = false, push = false } = {}) {
   }
   const target = state.view === 'calculator'
     ? (crossLondonUrlActive && preserveQuery ? `${currentPath}${window.location.search}` : buildCalculatorPath())
-    : `/${state.view}`;
+    : state.view === 'planner'
+      ? buildPlannerPath()
+      : `/${state.view}`;
   if (currentKey !== target) {
     if (push) history.pushState(null, '', target);
     else history.replaceState(null, '', target);
@@ -530,8 +588,8 @@ function populateChrome() {
 
 // ---------- View Switching ----------
 const VIEW_TITLES = {
-  calculator: 'Ticket calculator',
-  planner: 'Next train & termini',
+  calculator: 'Tickets',
+  planner: 'Trains',
   benchmark: 'MKC–EUS benchmark',
   fares: 'Fares database',
   stations: 'Stations and caps',
@@ -575,7 +633,11 @@ function lazyViewHandler(name, render) {
     return result;
   };
 }
-registerViewHandler('planner', lazyViewHandler('planner', (m) => m.renderPlannerView()));
+registerViewHandler('planner', lazyViewHandler('planner', (m) => {
+  syncCalculatorInputs(state, { onSyncSidebar: syncSavedRouteUi });
+  m.applyJourney(fromCalculatorInput(state.input), { rerender: false });
+  return m.renderPlannerView();
+}));
 registerViewHandler('benchmark', lazyViewHandler('benchmark', (m) => { ensureSecondaryInitialized(m); return m.renderBenchmark(state); }));
 registerViewHandler('fares', lazyViewHandler('fares', (m) => { ensureSecondaryInitialized(m); return m.renderFaresDb(state); }));
 registerViewHandler('stations', lazyViewHandler('stations', (m) => { ensureSecondaryInitialized(m); return m.renderStations(state); }));
@@ -612,10 +674,17 @@ export function switchView(viewName, closeDrawer = true, { preserveQuery = false
   state.view = viewName;
   updateUrl({ preserveQuery, push });
 
-  document.querySelectorAll('[data-view-panel]').forEach((panel) => {
+  document.querySelectorAll('[data-view-panel], [data-view-panels]').forEach((panel) => {
+    // The journey head is shared by the Tickets and Trains views, so it lists both.
+    const shared = panel.dataset.viewPanels;
+    if (shared) {
+      panel.hidden = !shared.split(/\s+/).includes(viewName);
+      return;
+    }
     const name = panel.dataset.viewPanel;
     panel.hidden = name !== viewName || (Object.hasOwn(LAZY_VIEWS, name) && !lazyViewsReady.has(name));
   });
+  syncJourneyHead(state);
 
   document.querySelectorAll('.nav-item[data-view]').forEach((link) => {
     if (link.dataset.view === viewName) link.setAttribute('aria-current', 'page');
@@ -644,15 +713,33 @@ export function switchView(viewName, closeDrawer = true, { preserveQuery = false
 function openCalculatorWithSearch(nextInput = null) {
   const crossView = state.view !== 'calculator';
   crossLondonUrlActive = false;
-  if (nextInput) state.input = nextInput;
+  if (nextInput) state.input = { ...DEFAULT_INPUT, ...nextInput };
   setCalculatorSearched(state, true);
   return switchView('calculator', true, { push: crossView });
 }
 
+// The "More options" values of the current journey, to carry across a new search.
+const OPTION_INPUT_KEYS = ['optimise', 'splitsAllow', 'maxTickets', 'buses', 'valueOfTimePerHour', 'travelMode', 'stepFree', 'maxWalkMin', 'maxChanges', 'avoidShortStart'];
+function currentOptions() {
+  return Object.fromEntries(OPTION_INPUT_KEYS.map((k) => [k, state.input[k]]));
+}
+
+// Re-render whichever view is showing from the shared journey.
+function refreshActiveView() {
+  if (state.view === 'planner') {
+    syncCalculatorInputs(state, { onSyncSidebar: syncSavedRouteUi });
+    return loadLazyView('planner')
+      .then((m) => m.applyJourney(fromCalculatorInput(state.input)))
+      .catch((err) => console.error('Could not update the Trains view', err));
+  }
+  return renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
+}
+
 function onCalculatorInputChange() {
   crossLondonUrlActive = false;
+  saveOptions(safeStorage(), fromCalculatorInput(state.input));
   updateUrl();
-  renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
+  refreshActiveView();
   rememberSearch();
 }
 
@@ -843,7 +930,115 @@ function bindEvents() {
   bindAdv('in-format', (v) => { state.input.ticketFormat = v; });
   bindAdv('in-short-start', (v) => { state.input.avoidShortStart = v === 'avoid'; });
   bindAdv('in-travel-date', (v) => { state.input.travelDate = parseInputValue(v) ? v : null; });
-  bindAdv('in-step-free', (v) => { state.input.stepFree = v === 'step-free'; });
+
+  // ----- Journey: When, optimise, splits, buses, time value, changes -----
+  const nextHalfHour = () => {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0);
+    return toInputValue(d);
+  };
+  $('in-when-mode')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-when]');
+    if (!btn) return;
+    if (btn.dataset.when === 'now') state.input.travelDate = null;
+    else if (!state.input.travelDate) state.input.travelDate = nextHalfHour();
+    onCalculatorInputChange();
+    if (btn.dataset.when === 'depart') $('in-travel-date')?.focus();
+  });
+  // One tap changes the travel mode. Step-free follows it; My commute lists the saved routes.
+  $('in-travel-mode')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mode]');
+    if (!btn || state.input.travelMode === btn.dataset.mode) return;
+    state.input.travelMode = btn.dataset.mode;
+    state.input.stepFree = btn.dataset.mode === 'stepfree';
+    onCalculatorInputChange();
+    announceStatus(`Travel mode: ${btn.getAttribute('aria-label')}.`);
+  });
+  $('commute-routes')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-commute-route]');
+    const saved = btn && state.savedRoutes.find((r) => r.id === btn.dataset.commuteRoute);
+    if (!saved) return;
+    openCalculatorWithSearch({ ...saved.input, ...currentOptions(), maxWalkMin: saved.input.maxWalkMin ?? state.input.maxWalkMin, travelMode: 'commute', stepFree: false });
+  });
+  $('btn-edit-journey')?.addEventListener('click', () => {
+    state.editingJourney = true;
+    syncJourneyHead(state);
+    $('picker-from')?.querySelector('input')?.focus();
+  });
+  $('in-optimise')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-optimise]');
+    if (!btn || state.input.optimise === btn.dataset.optimise) return;
+    state.input.optimise = btn.dataset.optimise;
+    onCalculatorInputChange();
+  });
+  $('in-splits-allow')?.addEventListener('change', (e) => {
+    state.input.splitsAllow = e.target.checked;
+    onCalculatorInputChange();
+  });
+  $('in-max-tickets')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-tickets]');
+    if (!btn || !state.input.splitsAllow) return;
+    state.input.maxTickets = Number(btn.dataset.tickets);
+    onCalculatorInputChange();
+  });
+  $('in-buses')?.addEventListener('change', (e) => {
+    state.input.buses = e.target.checked;
+    onCalculatorInputChange();
+  });
+  $('in-vot')?.addEventListener('change', (e) => {
+    state.input.valueOfTimePerHour = Number(e.target.value) || 0;
+    onCalculatorInputChange();
+  });
+  $('in-max-changes')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-changes]');
+    if (!btn) return;
+    state.input.maxChanges = btn.dataset.changes === 'any' ? null : Number(btn.dataset.changes);
+    onCalculatorInputChange();
+  });
+  // Reset to defaults: every option and ticket detail, keeping From, To and When.
+  $('btn-reset-options')?.addEventListener('click', () => {
+    const { from, to, fromTflName, toTflName, travelDate, travelMode, stepFree } = state.input;
+    state.input = { ...DEFAULT_INPUT, from, to, fromTflName, toTflName, travelDate, travelMode, stepFree };
+    persistMaxWalkMin(DEFAULT_MAX_WALK_MIN);
+    onCalculatorInputChange();
+    announceStatus('Options reset to defaults.');
+  });
+  // Removable chips for each active non-default option
+  $('journey-chips')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-clear-option]');
+    if (!btn) return;
+    const j = fromCalculatorInput(state.input);
+    const hit = activeOptions(j).find((a) => a.id === btn.dataset.clearOption);
+    if (!hit) return;
+    state.input = toCalculatorInput(hit.clear(j), state.input);
+    if (hit.id === 'walk') persistMaxWalkMin(DEFAULT_MAX_WALK_MIN);
+    onCalculatorInputChange();
+    announceStatus(`Removed ${hit.label}.`);
+  });
+  // Tickets | Trains: two views of the same journey
+  const journeyTabs = document.querySelector('.journey-tabs-list');
+  const goToJourneyView = (view) => {
+    if (view === state.view) return;
+    crossLondonUrlActive = false;
+    state.editingJourney = false;
+    if (state.input.from && state.input.to) setCalculatorSearched(state, true);
+    return withViewTransition(() => switchView(view, true, { push: true }));
+  };
+  journeyTabs?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-journey-view]');
+    if (btn) goToJourneyView(btn.dataset.journeyView);
+  });
+  journeyTabs?.addEventListener('keydown', (e) => {
+    const order = ['calculator', 'planner'];
+    let next = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') next = order[(order.indexOf(state.view) + 1) % 2];
+    else if (e.key === 'Home') next = order[0];
+    else if (e.key === 'End') next = order[1];
+    if (!next) return;
+    e.preventDefault();
+    goToJourneyView(next);
+    document.getElementById(next === 'planner' ? 'journey-tab-trains' : 'journey-tab-tickets')?.focus();
+  });
 
   const selectDaysBtn = (btn) => {
     if (state.input.daysLabel === btn.dataset.days) return;
@@ -901,27 +1096,29 @@ function bindEvents() {
     announceStatus('Swapped From and To stations.');
   });
 
-  $('btn-reset-inputs').addEventListener('click', () => {
+  $('btn-reset-inputs')?.addEventListener('click', () => {
     for (const id of ['strategies-panel', 'details-corridor-charts', 'details-rules-notes', 'calc-nearby-checked']) {
       const el = $(id);
       if (el) el.open = false;
     }
     state.input = { ...DEFAULT_INPUT };
     persistMaxWalkMin(DEFAULT_MAX_WALK_MIN);
+    saveOptions(safeStorage(), fromCalculatorInput(state.input));
     crossLondonUrlActive = false;
     setCalculatorSearched(state, false);
     updateUrl();
-    renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
+    refreshActiveView();
   });
 
   const submitCalculatorSearch = () => {
     if (!state.input.from || !state.input.to) return;
     crossLondonUrlActive = false;
+    state.editingJourney = false;
     setCalculatorSearched(state, true);
     updateUrl();
-    renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
+    refreshActiveView();
     rememberSearch();
-    announceStatus('Fare comparison updated.');
+    announceStatus(state.view === 'planner' ? 'Train times updated.' : 'Fare comparison updated.');
   };
   const calcSearchForm = $('calc-search-form');
   if (calcSearchForm) {
@@ -1008,9 +1205,9 @@ function bindEvents() {
       }
       const opened = openCalculatorWithSearch({
         ...DEFAULT_INPUT,
+        ...currentOptions(),
         from: mappedFrom,
         to: mappedTo,
-        maxWalkMin: loadMaxWalkMin(),
         travelWindow: ALLOWED_WIN.has(chip.dataset.quickWin) ? chip.dataset.quickWin : DEFAULT_INPUT.travelWindow,
         railcard: ALLOWED_RC.has(chip.dataset.quickRc) ? chip.dataset.quickRc : DEFAULT_INPUT.railcard,
         fromTflName: cleanTflName(mappedFrom, fromTflName),
@@ -1074,22 +1271,6 @@ function bindEvents() {
       });
     });
 
-    const narrowMq = window.matchMedia ? window.matchMedia('(max-width: 960px)') : null;
-    if (narrowMq) {
-      if (narrowMq.matches) calcOptionsDisclosure.open = false;
-      const onViewportChange = (e) => {
-        if (!e.matches) {
-          calcOptionsDisclosure.open = true;
-          requestAnimationFrame(() => {
-            syncSegmentedThumb($('in-days'));
-            syncSegmentedThumb($('in-type'));
-            syncSegmentedThumb($('in-walk'));
-          });
-        }
-      };
-      if (narrowMq.addEventListener) narrowMq.addEventListener('change', onViewportChange);
-      else if (narrowMq.addListener) narrowMq.addListener(onViewportChange);
-    }
   }
 
   let copyFeedbackTimer = null;
@@ -1147,6 +1328,7 @@ function bindEvents() {
     persistSavedRoutes();
     renderSavedRoutes();
     syncFavouriteButton();
+    syncCalculatorInputs(state, { onSyncSidebar: syncSavedRouteUi });
   });
 
   bindCalculatorInteractions({

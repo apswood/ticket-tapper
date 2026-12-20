@@ -477,10 +477,9 @@ async function run() {
           text: (s?.textContent || '').trim(),
         };
       }`);
-      assert.notEqual(optSummary.display, 'none', 'Journey options summary bar must be visible on desktop');
+      assert.notEqual(optSummary.display, 'none', 'More options summary bar must be visible on desktop');
       assert.ok(optSummary.height >= 24, `Expected visible summary bar height >= 24px, got ${optSummary.height}`);
-      assert.match(optSummary.text, /Now/);
-      assert.match(optSummary.text, /Return/);
+      assert.match(optSummary.text, /More options/);
 
       // Dropdown in #picker-from must paint above #calc-quick-picks-wrap / #calc-recent-wrap
       await cdp.evaluate(`() => {
@@ -558,7 +557,7 @@ async function run() {
         rc: document.getElementById('in-railcard').value,
         fmt: document.getElementById('in-format').value,
         noss: document.getElementById('in-short-start').value,
-        sf: document.getElementById('in-step-free').value,
+        sf: document.querySelector('#in-travel-mode [aria-pressed="true"]').dataset.mode,
         winVal: document.getElementById('kpi-win-val').textContent,
         meta: document.getElementById('strategies-meta').textContent,
       })`);
@@ -567,7 +566,7 @@ async function run() {
       assert.equal(restored.rc, 'Network Railcard');
       assert.equal(restored.fmt, 'digital');
       assert.equal(restored.noss, 'avoid');
-      assert.equal(restored.sf, 'step-free');
+      assert.equal(restored.sf, 'stepfree');
       assert.match(restored.winVal, /£/);
       assert.match(restored.meta, /Network Railcard/);
 
@@ -586,7 +585,7 @@ async function run() {
       assert.equal(params.get('win'), 'Weekday Off-Peak');
       assert.equal(params.get('fmt'), 'digital');
       assert.equal(params.get('noss'), '1');
-      assert.equal(params.get('sf'), '1');
+      assert.equal(params.get('tm'), 'stepfree');
     });
 
     // Scenario 3: Save/remove favourite route in localStorage & reload persistence
@@ -824,16 +823,11 @@ async function run() {
 
     // Scenario 5: Responsive & accessibility checks
     await runScenario('5. Responsive resize, mobile drawer inert, strategy buttons, labels & theme toggle', async () => {
-      // 5a. Resize 900px -> 1100px reopens #calc-options-disclosure (TICK-P01-04)
+      // 5a. More options stays closed at every width until the person opens it (one journey screen)
       await cdp.setViewport(900, 800, false);
-      await cdp.waitFor(`() => window.matchMedia('(max-width: 960px)').matches`, { label: 'narrow viewport 900px' });
-      await cdp.evaluate(`() => { document.getElementById('calc-options-disclosure').open = false; }`);
       await cdp.setViewport(1100, 800, false);
-      const reopened = await cdp.waitFor(
-        `() => document.getElementById('calc-options-disclosure').open === true`,
-        { label: 'calc-options-disclosure reopened at 1100px' }
-      );
-      assert.equal(reopened, true);
+      const stillClosed = await cdp.evaluate(`() => document.getElementById('calc-options-disclosure').open === false`);
+      assert.equal(stillClosed, true);
 
       // 5b. Mobile drawer sets inert on .canvas AND header.mobile-bar (TICK-P03-01)
       await cdp.setViewport(390, 844, true);

@@ -1156,18 +1156,6 @@
   flex: 1 1 260px;
 }
 
-.planner-controls > #planner-time-field {
-  flex: 0 0 120px;
-}
-
-.planner-controls > .planner-field-split {
-  flex: 0 1 150px;
-}
-
-.planner-controls > .planner-field-split .input {
-  width: 100%;
-}
-
 .planner-crs-input::placeholder {
   text-transform: none;
   letter-spacing: normal;
@@ -1179,9 +1167,7 @@
 }
 
 @media (max-width: 640px) {
-  .planner-controls > *,
-  .planner-controls > .planner-field-split,
-  .planner-controls > #planner-time-field {
+  .planner-controls > * {
     flex: 1 1 100%;
   }
   .planner-refresh-wrap {
@@ -1316,7 +1302,7 @@ body.nf-expanded .app {
 }
 
 body.nf-expanded .sidebar,
-body.nf-expanded #view-planner .title-row,
+body.nf-expanded .journey-head,
 body.nf-expanded .nf-quick,
 body.nf-expanded #planner-next-fastest-panel > header .meta {
   display: none;

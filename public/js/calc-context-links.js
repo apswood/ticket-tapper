@@ -108,6 +108,11 @@ const CORRIDOR_DEFAULT_ORIGINS = {
   HS1: 'STP',
 };
 
+/** The station code for a calculator station id (name, `NR:` id or code), or null when it has none. */
+export function stationCrs(value, tflName = null) {
+  return resolveNrCrs(resolveStation(value), tflName);
+}
+
 function resolveNrCrs(station, tflName) {
   const crs = String(station?.crs || '').trim().toUpperCase();
   if (/^[A-Z]{3}$/.test(crs) && !/^Z[1-6]$/.test(crs)) return crs;

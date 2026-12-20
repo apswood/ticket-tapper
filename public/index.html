@@ -45,7 +45,7 @@
         <path d="M4 19.5h13.6l5-7.5H28" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
         <path d="M4 23.5h15.7l5-7.5H28" stroke="#d4251f" stroke-width="3.4" stroke-linejoin="round"/>
       </svg>
-      <span class="mobile-bar-title" id="mobile-view-title">Fare calculator</span>
+      <span class="mobile-bar-title" id="mobile-view-title">Tickets</span>
     </div>
     <div class="mobile-bar-right">
       <button type="button" class="btn ghost icon-btn mobile-theme-btn" id="theme-toggle-mobile" data-theme-toggle aria-label="Switch colour mode" title="Switch colour mode">
@@ -88,14 +88,14 @@
             <rect x="2.5" y="2" width="11" height="12" rx="1.5"/>
             <path d="M5 5h6M5 8.5h2M9 8.5h2M5 11h2M9 11h2"/>
           </svg>
-          <span>Fare calculator</span>
+          <span>Tickets</span>
         </a>
         <a href="/planner" class="nav-item" data-view="planner">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="8" cy="8" r="5.5"/>
             <path d="M8 4.8V8l2.2 1.4"/>
           </svg>
-          <span>Next train &amp; termini</span>
+          <span>Trains</span>
         </a>
         <a href="/anomalies" class="nav-item" data-view="anomalies">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -159,12 +159,11 @@
     </aside>
 
     <main class="canvas" id="main-content" tabindex="-1">
-      <!-- ==================== VIEW 1: CALCULATOR & CROSS-LONDON JOURNEY CHECK ==================== -->
-      <section class="view" id="view-calculator" data-view-panel="calculator" data-searched="false">
+      <section class="view view-stack journey-head" id="journey-head" data-view-panels="calculator planner" data-searched="false" aria-label="Your journey">
         <div class="title-row">
           <div>
-            <h1>Ticket calculator</h1>
-            <p class="sub calc-landing-sub">Compare UK rail tickets, split fares, cross-London routes, Day Travelcards and contactless caps.</p>
+            <h1 id="journey-title">Plan your journey</h1>
+            <p class="sub calc-landing-sub" id="journey-sub">Find the cheapest way to buy, then the trains that get you there.</p>
           </div>
           <div class="title-actions" id="calc-title-actions" hidden>
             <button type="button" class="btn icon-btn title-icon-btn" id="btn-copy-link" aria-label="Copy journey link" title="Copy journey link">
@@ -181,13 +180,36 @@
                 <path d="M8 2.2l1.78 3.6 3.97.58-2.88 2.8.68 3.96L8 11.27l-3.55 1.87.68-3.96-2.88-2.8 3.97-.58L8 2.2z"/>
               </svg>
             </button>
-            <a class="btn" id="btn-verify-brfares" href="https://www.brfares.com/" target="_blank" rel="noopener noreferrer">Verify on BR Fares</a>
           </div>
         </div>
 
-        <!-- Search-engine-first hero -->
+        <div class="journey-tabs" id="journey-tabs-wrap" hidden>
+          <div class="planner-tabs journey-tabs-list" role="tablist" aria-label="Journey views">
+            <button type="button" role="tab" class="planner-tab" id="journey-tab-tickets" data-journey-view="calculator" aria-selected="true">Tickets</button>
+            <button type="button" role="tab" class="planner-tab" id="journey-tab-trains" data-journey-view="planner" aria-selected="false" tabindex="-1">Trains</button>
+          </div>
+        </div>
+
+        <!-- Search-engine-first hero: From, To, When, and everything else under More options -->
         <section class="search-hero" aria-label="Journey search and options">
+          <div class="journey-summary" id="journey-summary" hidden>
+            <p class="journey-summary-text" id="journey-summary-text"></p>
+            <button type="button" class="btn compact" id="btn-edit-journey">Edit</button>
+          </div>
           <form id="calc-search-form" novalidate>
+          <div class="field travel-mode-field">
+            <label id="label-travel-mode">Travel mode</label>
+            <div class="segmented" id="in-travel-mode" role="group" aria-labelledby="label-travel-mode">
+              <button type="button" data-mode="p2p" aria-pressed="true" aria-label="Station to station">Station to station</button>
+              <button type="button" data-mode="stepfree" aria-pressed="false" aria-label="Step-free, street to platform">Step-free</button>
+              <button type="button" data-mode="commute" aria-pressed="false" aria-label="My commute, from your saved routes">My commute</button>
+            </div>
+            <span class="hint" id="travel-mode-hint"></span>
+          </div>
+          <div class="commute-row" id="commute-row" hidden>
+            <span class="calc-quick-picks-label">Saved routes</span>
+            <div class="chip-scroller" id="commute-routes" role="group" aria-label="Your saved routes"></div>
+          </div>
           <div class="search-route-row">
             <div class="field search-station-field" data-picker="from">
               <label for="in-from" id="label-from">From</label>
@@ -207,121 +229,178 @@
               <div id="picker-to"></div>
               <select id="in-to" class="input" hidden aria-hidden="true" tabindex="-1"></select>
             </div>
+
+            <div class="field search-when-field">
+              <label id="label-when">When</label>
+              <div class="when-row">
+                <div class="segmented" id="in-when-mode" role="group" aria-labelledby="label-when">
+                  <button type="button" data-when="now" aria-pressed="true">Now</button>
+                  <button type="button" data-when="depart" aria-pressed="false">Leave at</button>
+                </div>
+                <input type="datetime-local" id="in-travel-date" class="input when-input" aria-label="Leave date and time" hidden>
+              </div>
+              <span class="hint" id="travel-date-hint"></span>
+            </div>
           </div>
 
           <details class="calc-options-disclosure" id="calc-options-disclosure">
             <summary class="calc-options-summary">
               <span class="calc-options-summary-head">
-                <span class="calc-options-title">Journey options</span>
+                <span class="calc-options-title">More options</span>
+                <span class="options-count" id="options-count" hidden></span>
                 <span class="options-summary-pills" id="options-summary-pills"></span>
               </span>
               <svg class="options-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3.5 5.25L7 8.75l3.5-3.5"/>
               </svg>
             </summary>
-            <div class="search-filters-row">
-              <div class="field search-filter-item">
-                <label for="in-railcard">Railcard</label>
-                <select id="in-railcard" class="input"></select>
+            <div class="options-body">
+              <div class="options-group-head">
+                <h2 class="options-group-title">Your journey</h2>
+                <button type="button" class="btn ghost compact" id="btn-reset-options">Reset to defaults</button>
               </div>
-
-              <div class="field search-filter-item">
-                <label for="in-window">Travel window</label>
-                <select id="in-window" class="input"></select>
-                <span class="hint" id="window-hint"></span>
-              </div>
-
-              <div class="field search-filter-item">
-                <label for="in-zones">Additional London travel</label>
-                <select id="in-zones" class="input"></select>
-                <span class="hint" id="zones-hint"></span>
-              </div>
-
-              <div class="field search-filter-item search-filter-days">
-                <div class="field-head">
-                  <label id="days-label">Days this week</label>
-                  <span class="field-value-badge" id="days-value-badge">1 day</span>
+              <div class="search-filters-row">
+                <div class="field search-filter-item search-filter-wide">
+                  <label id="optimise-label">Optimise for</label>
+                  <div class="segmented full-row" id="in-optimise" role="group" aria-labelledby="optimise-label">
+                    <button type="button" data-optimise="cheapest" aria-pressed="true">Cheapest</button>
+                    <button type="button" data-optimise="fastest" aria-pressed="false">Fastest</button>
+                    <button type="button" data-optimise="simplest" aria-pressed="false">Simplest</button>
+                  </div>
+                  <span class="hint" id="optimise-hint"></span>
                 </div>
-                <div class="segmented full-row is-draggable" id="in-days" data-draggable-seg="days" role="group" aria-labelledby="days-label"></div>
-              </div>
 
-              <div class="field search-filter-item search-filter-type">
-                <label id="type-label">Journey type</label>
-                <div class="segmented full-row is-draggable" id="in-type" data-draggable-seg="type" role="group" aria-labelledby="type-label"></div>
-              </div>
-
-              <div class="field search-filter-item">
-                <label for="in-format">Ticket type</label>
-                <select id="in-format" class="input">
-                  <option value="all">All tickets</option>
-                  <option value="digital">Digital or contactless only</option>
-                  <option value="eticket">Phone e-ticket only</option>
-                  <option value="paper">Paper ticket only</option>
-                </select>
-              </div>
-
-              <div class="field search-filter-item search-filter-walk">
-                <div class="field-head">
-                  <label id="walk-label">Max walk time</label>
-                  <span class="field-value-badge" id="walk-value-badge">10 min</span>
+                <div class="field search-filter-item search-filter-wide">
+                  <label for="in-railcard">Railcard</label>
+                  <select id="in-railcard" class="input"></select>
                 </div>
-                <div class="segmented full-row is-draggable" id="in-walk" data-draggable-seg="walk" role="group" aria-labelledby="walk-label">
-                  <button type="button" data-walk="0" aria-pressed="false" aria-label="0 minutes (hide walk tips)">0</button>
-                  <button type="button" data-walk="5" aria-pressed="false" aria-label="5 minutes">5m</button>
-                  <button type="button" data-walk="10" aria-pressed="true" aria-label="10 minutes">10m</button>
-                  <button type="button" data-walk="15" aria-pressed="false" aria-label="15 minutes">15m</button>
-                  <button type="button" data-walk="20" aria-pressed="false" aria-label="20 minutes">20m</button>
+
+                <div class="field search-filter-item search-filter-wide">
+                  <div class="field-head">
+                    <label class="switch" for="in-splits-allow">
+                      <input type="checkbox" id="in-splits-allow" role="switch" checked>
+                      <span class="switch-track" aria-hidden="true"></span>
+                      <span class="switch-label">Split tickets</span>
+                    </label>
+                    <span class="field-value-badge" id="splits-value-badge">Up to 3 tickets</span>
+                  </div>
+                  <div class="segmented full-row" id="in-max-tickets" role="group" aria-label="Most tickets to buy">
+                    <button type="button" data-tickets="2" aria-pressed="false">2</button>
+                    <button type="button" data-tickets="3" aria-pressed="true">3</button>
+                    <button type="button" data-tickets="4" aria-pressed="false">4</button>
+                  </div>
                 </div>
-                <span class="hint" id="walk-pace-hint">Standard pace (80 m/min)</span>
+
+                <div class="field search-filter-item search-filter-wide search-filter-walk">
+                  <div class="field-head">
+                    <label id="walk-label">Max walk time</label>
+                    <span class="field-value-badge" id="walk-value-badge">10 min</span>
+                  </div>
+                  <div class="segmented full-row is-draggable" id="in-walk" data-draggable-seg="walk" role="group" aria-labelledby="walk-label">
+                    <button type="button" data-walk="0" aria-pressed="false" aria-label="0 minutes (hide walk tips)">0</button>
+                    <button type="button" data-walk="5" aria-pressed="false" aria-label="5 minutes">5 min</button>
+                    <button type="button" data-walk="10" aria-pressed="true" aria-label="10 minutes">10 min</button>
+                    <button type="button" data-walk="15" aria-pressed="false" aria-label="15 minutes">15 min</button>
+                    <button type="button" data-walk="20" aria-pressed="false" aria-label="20 minutes">20 min</button>
+                  </div>
+                  <span class="hint" id="walk-pace-hint">Standard pace (80 m/min)</span>
+                </div>
+
+                <div class="field search-filter-item">
+                  <label id="changes-label">Changes</label>
+                  <div class="segmented full-row" id="in-max-changes" role="group" aria-labelledby="changes-label">
+                    <button type="button" data-changes="any" aria-pressed="true">Any</button>
+                    <button type="button" data-changes="0" aria-pressed="false">Direct</button>
+                    <button type="button" data-changes="1" aria-pressed="false">1</button>
+                    <button type="button" data-changes="2" aria-pressed="false">2</button>
+                  </div>
+                </div>
+
+                <div class="field search-filter-item">
+                  <label for="in-short-start">Break of journey</label>
+                  <select id="in-short-start" class="input">
+                    <option value="allow">Allow starting or ending short</option>
+                    <option value="avoid">Avoid (direct tickets only)</option>
+                  </select>
+                </div>
+
+                <div class="field search-filter-item">
+                  <label for="in-vot">Your time is worth</label>
+                  <select id="in-vot" class="input">
+                    <option value="0">Not counted</option>
+                    <option value="5">£5 an hour</option>
+                    <option value="10">£10 an hour</option>
+                    <option value="15">£15 an hour</option>
+                    <option value="20">£20 an hour</option>
+                    <option value="30">£30 an hour</option>
+                  </select>
+                </div>
+
+                <div class="field search-filter-item">
+                  <label class="switch" for="in-buses">
+                    <input type="checkbox" id="in-buses" role="switch">
+                    <span class="switch-track" aria-hidden="true"></span>
+                    <span class="switch-label">Include buses</span>
+                  </label>
+                  <span class="hint" id="buses-hint">Off by default.</span>
+                </div>
+              </div>
+
+              <div class="options-group-head options-tickets-only" id="options-tickets-head">
+                <h2 class="options-group-title">Ticket details</h2>
+              </div>
+              <div class="search-filters-row options-tickets-only" id="options-tickets-row">
+                <div class="field search-filter-item">
+                  <label for="in-window">Ticket time band</label>
+                  <select id="in-window" class="input"></select>
+                  <span class="hint" id="window-hint"></span>
+                </div>
+
+                <div class="field search-filter-item">
+                  <label for="in-zones">Additional London travel</label>
+                  <select id="in-zones" class="input"></select>
+                  <span class="hint" id="zones-hint"></span>
+                </div>
+
+                <div class="field search-filter-item">
+                  <label for="in-format">Ticket type</label>
+                  <select id="in-format" class="input">
+                    <option value="all">All tickets</option>
+                    <option value="digital">Digital or contactless only</option>
+                    <option value="eticket">Phone e-ticket only</option>
+                    <option value="paper">Paper ticket only</option>
+                  </select>
+                </div>
+
+                <div class="field search-filter-item search-filter-days">
+                  <div class="field-head">
+                    <label id="days-label">How often</label>
+                    <span class="field-value-badge" id="days-value-badge">1 day</span>
+                  </div>
+                  <div class="segmented full-row is-draggable" id="in-days" data-draggable-seg="days" role="group" aria-labelledby="days-label"></div>
+                </div>
+
+                <div class="field search-filter-item search-filter-type">
+                  <label id="type-label">Journey type</label>
+                  <div class="segmented full-row is-draggable" id="in-type" data-draggable-seg="type" role="group" aria-labelledby="type-label"></div>
+                </div>
               </div>
             </div>
           </details>
 
-          <details class="calc-options-disclosure calc-advanced-disclosure" id="calc-advanced-disclosure">
-            <summary class="calc-options-summary">
-              <span class="calc-options-summary-head">
-                <span class="calc-options-title">More options</span>
-                <span class="options-summary-pills" id="advanced-summary-pills"></span>
-              </span>
-              <svg class="options-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3.5 5.25L7 8.75l3.5-3.5"/>
-              </svg>
-            </summary>
-            <div class="search-filters-row">
-              <div class="field search-filter-item">
-                <label for="in-travel-date">Travel date &amp; time</label>
-                <input type="datetime-local" id="in-travel-date" class="input">
-                <span class="hint" id="travel-date-hint"></span>
-              </div>
-
-              <div class="field search-filter-item">
-                <label for="in-short-start">Start / finish short</label>
-                <select id="in-short-start" class="input">
-                  <option value="allow">Allow starting or ending short</option>
-                  <option value="avoid">Avoid (direct tickets only)</option>
-                </select>
-              </div>
-
-              <div class="field search-filter-item">
-                <label for="in-step-free">Step-free &amp; pace</label>
-                <select id="in-step-free" class="input">
-                  <option value="standard">Standard pace (4.8 km/h)</option>
-                  <option value="step-free">Step-free &amp; slower pace (3.0 km/h)</option>
-                </select>
-              </div>
-            </div>
-          </details>
+          <div class="journey-chips" id="journey-chips" role="group" aria-label="Active options" hidden></div>
 
           <div class="search-hero-actions">
-            <button type="button" class="btn ghost swap-inline" id="btn-reset-inputs">Reset</button>
-            <span class="calc-live-note">Updates automatically</span>
             <div class="search-submit-group">
-              <button type="submit" class="btn primary search-submit-btn" id="btn-search-fares" disabled>Compare fares</button>
-              <button type="button" class="btn search-journey-btn" id="btn-compare-journey" disabled>Compare journey</button>
+              <button type="submit" class="btn primary search-submit-btn" id="btn-search-fares" disabled>Search</button>
             </div>
           </div>
           </form>
         </section>
+      </section>
+
+      <!-- ==================== VIEW 1: TICKETS (calculator and cross-London journey check) ==================== -->
+      <section class="view" id="view-calculator" data-view-panel="calculator" data-searched="false">
 
         <div class="calc-quick-row" id="calc-recent-wrap" hidden>
           <span class="calc-quick-picks-label">Recent</span>
@@ -387,6 +466,10 @@
               </div>
             </div>
 
+            <div class="calc-result-actions">
+            <button type="button" class="btn compact search-journey-btn" id="btn-compare-journey" disabled>Compare journey</button>
+            <a class="btn" id="btn-verify-brfares" href="https://www.brfares.com/" target="_blank" rel="noopener noreferrer">Verify on BR Fares</a>
+          </div>
             <div id="calc-undo-bar" class="notice-banner info calc-undo-bar" hidden></div>
             <div id="calc-special-banner" hidden></div>
             <div id="calc-single-leg-banner" hidden></div>
@@ -609,47 +692,18 @@
 
       <!-- ==================== VIEW: NEXT TRAIN & MULTI-TERMINUS PLANNER ==================== -->
       <section class="view view-stack" id="view-planner" data-view-panel="planner" hidden>
-        <div class="title-row">
-          <div>
-            <p class="eyebrow">Live &amp; timetable departures</p>
-            <h1>Next train &amp; termini</h1>
-            <p class="sub">Compare the quickest train and cheapest walk-up ticket to one station, or see the first train to every stop.</p>
-          </div>
-        </div>
-
         <div class="panel planner-tabbar">
-          <div class="planner-tabs" role="tablist" aria-label="Planner boards">
-            <button type="button" role="tab" class="planner-tab" id="planner-tab-going" data-planner-tab="going" aria-controls="planner-termini-panel" aria-selected="true">Going to</button>
-            <button type="button" role="tab" class="planner-tab" id="planner-tab-nf" data-planner-tab="nf" aria-controls="planner-next-fastest-panel" aria-selected="false" tabindex="-1">Next fastest from</button>
+          <div class="planner-tabs" role="tablist" aria-label="Train boards">
+            <button type="button" role="tab" class="planner-tab" id="planner-tab-going" data-planner-tab="going" aria-controls="planner-termini-panel" aria-selected="true">Trains to your station</button>
+            <button type="button" role="tab" class="planner-tab" id="planner-tab-nf" data-planner-tab="nf" aria-controls="planner-next-fastest-panel" aria-selected="false" tabindex="-1">Fastest to every stop</button>
           </div>
           <div class="planner-controls planner-shared-controls">
-            <div class="field" id="planner-time-field" hidden>
-              <label for="planner-depart-time">Depart from</label>
-              <input type="time" id="planner-depart-time" class="input" value="09:00">
-            </div>
-
-            <div class="field">
-              <label id="planner-mode-label">Departure source</label>
-              <div class="segmented" id="planner-mode-toggle" role="group" aria-labelledby="planner-mode-label">
-                <button type="button" data-planner-mode="live" aria-pressed="true">Live now</button>
-                <button type="button" data-planner-mode="scheduled" aria-pressed="false">Choose time</button>
-              </div>
-            </div>
-
-            <div class="field">
-              <label id="planner-day-label">Day type</label>
-              <div class="segmented" id="planner-day-type" role="group" aria-labelledby="planner-day-label">
-                <button type="button" data-day-type="weekday" aria-pressed="true">Weekday</button>
-                <button type="button" data-day-type="weekend" aria-pressed="false">Weekend</button>
-              </div>
-            </div>
-
             <div class="planner-refresh-wrap">
               <button type="button" class="btn" id="nf-dashboard-btn" title="Full-screen live departures board for the stations and filter chosen in Next fastest (F)">
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="1.8" y="2.8" width="12.4" height="8.4" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M5 14h6M8 11.4V14"/></svg>
                 Live dashboard
               </button>
-              <button type="button" class="btn primary" id="planner-refresh-btn">Refresh</button>
+              <button type="button" class="btn" id="planner-refresh-btn">Refresh</button>
             </div>
           </div>
         </div>
@@ -657,28 +711,15 @@
         <section class="panel planner-panel" id="planner-termini-panel" role="tabpanel" aria-labelledby="planner-tab-going">
           <header>
             <div>
-              <h2>Departures across termini</h2>
-              <p class="meta">Trains to your station from each London origin you pick. Tap a train to see its calling points.</p>
+              <h2 id="planner-panel-title">Trains to your station</h2>
+              <p class="meta" id="planner-panel-meta">Departures from the stations you pick. Tap a train to see its calling points.</p>
             </div>
             <span class="pill neutral" id="planner-status-badge">Ready</span>
           </header>
 
-          <div class="planner-controls">
-            <div class="field planner-field-corridor">
-              <label for="planner-destination">Going to</label>
-              <select id="planner-destination" data-station-picker class="input"></select>
-            </div>
-
-            <div class="field planner-field-split">
-              <label for="planner-split-crs">Split stop (optional)</label>
-              <select id="planner-split-crs" class="input" data-station-picker></select>
-              <span class="hint" id="planner-split-hint"></span>
-            </div>
-          </div>
-
           <div class="planner-origin-bar" aria-label="Travel from origin stations">
             <div class="planner-origin-bar-head">
-              <span class="planner-origin-label">Travel from (select up to 6 origins)</span>
+              <span class="planner-origin-label">Leave from (up to 6 stations)</span>
               <span class="meta num" id="planner-origins-meta"></span>
             </div>
             <div class="planner-origin-row">
@@ -704,7 +745,7 @@
                   <th class="n">Journey</th>
                   <th>Operator / Platform</th>
                   <th>Cheapest Valid Fare</th>
-                  <th>Split-stop</th>
+                  <th class="planner-price-col">Best price</th>
                 </tr>
               </thead>
               <tbody id="planner-departures-tbody"></tbody>
