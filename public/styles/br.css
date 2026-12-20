@@ -2592,3 +2592,34 @@ th[aria-sort="descending"] .sort-btn::after {
 }
 .calc-result-actions .btn { width: auto; flex: 0 1 auto; padding: 0 1.1rem; font-size: 0.95rem; }
 .calc-result-actions #btn-compare-journey { width: auto; }
+
+/* ---- Review round 2 ---- */
+/* Icon buttons: fixed 44 px, never scaled by text size */
+.journey-head .title-icon-btn { width: 44px; height: 44px; min-height: 44px; border-radius: 50%; }
+
+/* Labels in sentence case, no tracking (easier to read, and they wrap sensibly at large text) */
+#kpi-win-label,
+.kpi.lead .kpi-label,
+.journey-head .kpi-label,
+.kpis.verdict-strip .kpi-label,
+.mv-strategy,
+.planner-origin-label,
+.options-group-title,
+.journey-head .eyebrow {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* Update notice sits on the bottom edge, full width, clear of the form */
+.sw-update-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: auto;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  transform: none;
+  border-radius: 0;
+}

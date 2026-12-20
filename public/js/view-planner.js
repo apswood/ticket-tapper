@@ -407,9 +407,7 @@ function renderOriginSelector() {
   }
 
   if (metaEl) {
-    const preset = getOwn(MULTI_TERMINUS_GROUPS, dest);
-    const lineNote = preset?.lineSummary ? `${preset.lineSummary} · ` : '';
-    metaEl.textContent = `${lineNote}${plannerState.selectedOrigins.length} of ${MAX_ORIGINS} origins selected`;
+    metaEl.textContent = `${plannerState.selectedOrigins.length} of ${MAX_ORIGINS} starting stations chosen`;
   }
 }
 
@@ -419,7 +417,7 @@ function syncControlsFromState() {
   if (title) title.textContent = `Trains to ${destLabelFor(plannerState.destination)}`;
   const meta = byId('planner-panel-meta');
   if (meta) {
-    const w = plannerState.mode === 'scheduled' ? `Timetable for ${plannerState.departTime}` : 'Live departures';
+    const w = plannerState.mode === 'scheduled' ? `Timetable for ${plannerState.departTime}` : 'Checking live departures';
     meta.textContent = `${w}. Tap a train to see its calling points.`;
   }
   const grid = byId('planner-summary-cards');
@@ -544,6 +542,11 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
   const noticesEl = byId('planner-notices');
   const footerEl = byId('planner-meta-footer');
 
+  const metaEl = byId('planner-panel-meta');
+  if (metaEl) {
+    const lead = isLive ? 'Live departures' : plannerState.mode === 'scheduled' ? `Timetable for ${plannerState.departTime}` : 'Timetable, no live data';
+    metaEl.textContent = `${lead}. Tap a train to see its calling points.`;
+  }
   if (isLive) {
     renderStatusBadge('pos', 'Live departures');
   } else if (fallbackReason) {
