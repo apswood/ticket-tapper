@@ -190,10 +190,22 @@ test('step-free mode checks only where the passenger boards and alights, not a s
   assert.equal(solve({ ...base, calls: calls('AAA', 'BBB', 'CCC'), options: end, edgeProviders: [rail(table)] }).best, null, 'an alighting station that is not step-free rules every ticket out');
 });
 
+test('preload with buses on registers the bus provider the loader returns, and leaves buses off when it fails', async () => {
+  await preload(['EUS', 'WFJ'], { buses: true });
+  assert.equal(CAPABILITIES.buses, false, 'no loader yet');
+  await preload(['EUS', 'WFJ'], { buses: true, loadBus: () => Promise.reject(new Error('offline')) });
+  assert.equal(CAPABILITIES.buses, false);
+  await preload(['EUS', 'WFJ'], { buses: true, loadBus: async () => ({ createBusProvider: ({ enabled, links }) => ({ id: 'bus', enabled, links, edgesFor: () => [] }) }) });
+  assert.equal(CAPABILITIES.buses, true);
+  assert.equal(defaultEdgeProviders({ buses: true }).at(-1).enabled, true);
+  registerEdgeProvider('bus', null);
+});
+
 test('the ticket ceiling is three, and the bus provider is included only when buses is on', () => {
   assert.equal(MAX_TICKETS, 3);
   assert.equal(CAPABILITIES.maxTickets, 3);
   registerEdgeProvider('bus', { id: 'bus', edgesFor: () => [] });
+  assert.equal(CAPABILITIES.buses, true);
   assert.deepEqual(defaultEdgeProviders({ buses: true }).map((p) => p.id), ['rail', 'payg', 'bus']);
   assert.deepEqual(defaultEdgeProviders({ buses: false }).map((p) => p.id), ['rail', 'payg']);
   registerEdgeProvider('bus', null);
