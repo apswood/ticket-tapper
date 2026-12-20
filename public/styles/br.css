@@ -295,6 +295,10 @@
   display: none;
 }
 
+#view-calculator[data-searched="false"] .calc-cross-london-tools:not([open]) {
+  display: none;
+}
+
 .search-filter-actions {
   grid-column: span 2;
   display: flex;
@@ -315,19 +319,45 @@
   border-top: 1px solid var(--rule);
 }
 
+.search-submit-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 .search-submit-btn,
-#btn-search-fares {
+#btn-search-fares,
+.search-journey-btn,
+#btn-compare-journey {
   min-height: 44px;
-  padding: 0 26px;
+  padding: 0 22px;
   font-size: 0.96rem;
   font-weight: 600;
   letter-spacing: 0.01em;
+}
+
+.search-submit-btn,
+#btn-search-fares {
+  padding: 0 26px;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
-.search-submit-btn:hover,
-#btn-search-fares:hover {
+.search-submit-btn:hover:not(:disabled),
+#btn-search-fares:hover:not(:disabled) {
   box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.search-journey-btn,
+#btn-compare-journey {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface);
+}
+
+.search-journey-btn:hover:not(:disabled),
+#btn-compare-journey:hover:not(:disabled) {
+  background: var(--accent-wash);
 }
 
 /* ---------- Calculator results flow ---------- */
@@ -855,7 +885,10 @@
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  right: 0;
+  right: auto;
+  min-width: 100%;
+  width: max(100%, 340px);
+  max-width: min(440px, calc(100vw - 24px));
   z-index: 40;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -866,11 +899,17 @@
   animation: drop-in var(--t-ui) var(--ease-out) both;
 }
 
+.quick-zone-box.is-align-right {
+  left: auto;
+  right: 0;
+}
+
 .quick-zone-results {
   display: flex;
   flex-direction: column;
   gap: 2px;
   max-height: 260px;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -901,6 +940,9 @@
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--ink);
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 .quick-zone-meta {
@@ -2062,10 +2104,20 @@ th[aria-sort="descending"] .sort-btn::after {
     gap: 8px;
   }
 
-  .search-submit-btn,
-  #btn-search-fares {
+  .search-submit-group {
     order: -1;
     width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .search-submit-btn,
+  #btn-search-fares,
+  .search-journey-btn,
+  #btn-compare-journey {
+    width: 100%;
+    justify-content: center;
   }
 
   .calc-live-note { display: none !important; }

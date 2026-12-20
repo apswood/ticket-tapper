@@ -442,9 +442,12 @@ async function run() {
         resultsHidden: document.getElementById('search-results-region').hidden,
         actionsHidden: document.getElementById('calc-title-actions').hidden,
         quickPicksHidden: document.getElementById('calc-quick-picks').hidden,
+        optionsOpen: document.getElementById('calc-options-disclosure')?.open,
+        formatInOptions: Boolean(document.querySelector('#calc-options-disclosure #in-format')),
         fromVal: document.getElementById('in-from').value,
         toVal: document.getElementById('in-to').value,
         submitDisabled: document.getElementById('btn-search-fares').disabled,
+        journeyDisabled: document.getElementById('btn-compare-journey')?.disabled,
         daysBadge: document.getElementById('days-value-badge')?.textContent?.trim() || '',
         winVal: document.getElementById('in-window')?.value || '',
         winHint: document.getElementById('window-hint')?.textContent?.trim() || '',
@@ -453,9 +456,12 @@ async function run() {
       assert.equal(landing.resultsHidden, true);
       assert.equal(landing.actionsHidden, true);
       assert.equal(landing.quickPicksHidden, false);
+      assert.equal(landing.optionsOpen, false, '#calc-options-disclosure should start collapsed for a clean search-engine landing');
+      assert.equal(landing.formatInOptions, true, '#in-format (Ticket type) should live inside #calc-options-disclosure');
       assert.equal(landing.fromVal, '');
       assert.equal(landing.toVal, '');
       assert.equal(landing.submitDisabled, true, '#btn-search-fares should be disabled until both stations are selected');
+      assert.equal(landing.journeyDisabled, true, '#btn-compare-journey should be disabled until both stations are selected');
       assert.equal(landing.daysBadge, '1 day');
       assert.equal(landing.winVal, 'Now');
       assert.match(landing.winHint, /^Now:\s+/);
@@ -469,8 +475,8 @@ async function run() {
         setSelect('in-from', 'Hemel Hempstead');
         setSelect('in-to', 'London Euston');
       }`);
-      const submitEnabled = await cdp.evaluate(`() => !document.getElementById('btn-search-fares').disabled`);
-      assert.equal(submitEnabled, true, '#btn-search-fares should enable once both stations are selected');
+      const submitEnabled = await cdp.evaluate(`() => !document.getElementById('btn-search-fares').disabled && !document.getElementById('btn-compare-journey').disabled`);
+      assert.equal(submitEnabled, true, 'Both #btn-search-fares and #btn-compare-journey should enable once both stations are selected');
       await cdp.evaluate(`() => document.getElementById('calc-search-form').requestSubmit()`);
 
       const searched = await cdp.waitFor(`() => {
@@ -627,6 +633,29 @@ async function run() {
         return fast.length > 0 && cheap.length > 0 ? { fastLen: fast.length, cheapLen: cheap.length } : null;
       }`, { label: 'merged cross-london pathfinder cards inside calculator' });
       assert.ok(crossStats.fastLen > 0 && crossStats.cheapLen > 0);
+
+      // Verify pathfinder station selector dropdown width & no horizontal overflow
+      const pfDrop = await cdp.evaluate(`() => {
+        const wrap = document.getElementById('pathfinder-from')?.closest('.station-picker');
+        const btn = wrap?.querySelector('.icon-btn');
+        if (!wrap || !btn) return null;
+        btn.click();
+        const input = wrap.querySelector('input[role="combobox"]');
+        input.value = 'Stratford';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        const box = wrap.querySelector('.quick-zone-box');
+        const list = wrap.querySelector('.quick-zone-results');
+        const rect = box?.getBoundingClientRect();
+        const out = {
+          width: Math.round(rect?.width || 0),
+          scrollWidth: list?.scrollWidth || 0,
+          clientWidth: list?.clientWidth || 0,
+        };
+        btn.click();
+        return out;
+      }`);
+      assert.ok(pfDrop && pfDrop.width >= 280, `Expected pathfinder dropdown width >= 280px, got ${JSON.stringify(pfDrop)}`);
+      assert.ok(pfDrop.scrollWidth <= pfDrop.clientWidth + 1, `Expected no horizontal overflow in pathfinder dropdown, got ${JSON.stringify(pfDrop)}`);
 
       await clickNav('anomalies');
       const anomaliesStats = await cdp.waitFor(`() => {
@@ -1066,7 +1095,11 @@ async function run() {
 
       // Max walk time segmented presets (0 | 5 | 10 | 15 | 20) + w URL param + 0 hiding walk card
       const walkPresets = await cdp.evaluate(
-        `() => [...document.querySelectorAll('#in-walk button[data-walk]')].map((b) => Number(b.dataset.walk))`
+        `() => {
+          const disc = document.getElementById('calc-options-disclosure');
+          if (disc) disc.open = true;
+          return [...document.querySelectorAll('#in-walk button[data-walk]')].map((b) => Number(b.dataset.walk));
+        }`
       );
       assert.deepEqual(walkPresets, [0, 5, 10, 15, 20]);
 
@@ -1092,6 +1125,37 @@ async function run() {
       }`);
       assert.equal(walkDefault.w20, '20');
       assert.equal(walkDefault.w10, null, 'Default 10 min walk should be omitted from URL query');
+
+      // Compare journey button on London pair (Stratford -> London Euston) opens & syncs cross-London panel
+      await cdp.evaluate(`() => {
+        const input = document.querySelector('#picker-from input[role="combobox"]');
+        input.focus();
+        input.value = 'Stratford';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }`);
+      await cdp.waitFor(
+        `() => [...document.querySelectorAll('#picker-from [role="option"]')].some((o) => (o.textContent || '').includes('Stratford'))`,
+        { label: 'Stratford option for Compare journey' }
+      );
+      await cdp.evaluate(`() => {
+        const opt = [...document.querySelectorAll('#picker-from [role="option"]')].find((o) => o.dataset.tflName === 'Stratford' || o.querySelector('.quick-zone-name')?.textContent?.trim() === 'Stratford');
+        opt.click();
+        const toEl = document.getElementById('in-to');
+        toEl.value = 'London Euston';
+        toEl.dispatchEvent(new Event('change', { bubbles: true }));
+        const d = document.getElementById('calc-cross-london-tools');
+        if (d) d.open = false;
+        document.getElementById('btn-compare-journey').click();
+      }`);
+      const cjState = await cdp.waitFor(`() => {
+        const d = document.getElementById('calc-cross-london-tools');
+        const fast = document.getElementById('pathfinder-card-fastest')?.textContent?.trim() || '';
+        const cheapEl = document.getElementById('pathfinder-card-cheapest');
+        const cheapReady = cheapEl?.hidden || (cheapEl?.textContent?.trim() || '').length > 0;
+        return d?.open && fast.length > 0 && cheapReady ? { from: document.getElementById('pathfinder-from')?.value, to: document.getElementById('pathfinder-to')?.value } : null;
+      }`, { label: 'Compare journey opens cross-London cards' });
+      assert.equal(cjState.from, 'SRA');
+      assert.equal(cjState.to, 'EUS');
 
       // Cross-corridor journey (Reading -> Chelmsford) renders route cards without MISMATCH dead-end
       await cdp.evaluate(`() => {

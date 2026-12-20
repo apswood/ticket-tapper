@@ -933,6 +933,39 @@ function bindEvents() {
     const btnSearchFares = $('btn-search-fares');
     if (btnSearchFares) btnSearchFares.addEventListener('click', submitCalculatorSearch);
   }
+  const btnCompareJourney = $('btn-compare-journey');
+  if (btnCompareJourney) {
+    btnCompareJourney.addEventListener('click', async () => {
+      if (!state.input.from || !state.input.to) return;
+      submitCalculatorSearch();
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const scrollBehavior = reduce ? 'auto' : 'smooth';
+      let matchedBoth = false;
+      try {
+        const mod = await loadLazyView('cross-london');
+        const sync = mod.syncCrossLondonFromCalculator({
+          ...state.input,
+          travelWindow: resolveEffectiveWindow(state.input.travelWindow),
+        });
+        matchedBoth = Boolean(sync?.matchedBoth);
+      } catch (err) {
+        console.error('Could not load cross-London journey check', err);
+      }
+      if (matchedBoth) {
+        const details = $('calc-cross-london-tools');
+        if (details) {
+          details.open = true;
+          details.scrollIntoView({ behavior: scrollBehavior, block: 'start' });
+        }
+        announceStatus('Comparing journey time and cost.');
+      } else {
+        const routeBox = $('calc-route-options');
+        const target = routeBox && !routeBox.hidden ? routeBox : $('calc-kpis');
+        target?.scrollIntoView({ behavior: scrollBehavior, block: 'start' });
+        announceStatus('Comparing journey time and cost.');
+      }
+    });
+  }
 
   initJumpLinks();
   renderRecentChips($('calc-recent'), recentSearches);
