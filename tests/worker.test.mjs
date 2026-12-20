@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as workerModule from '../src/worker.js';
-import { handleDepartures, normalizeDarwinBoard, RDM_LICENCE_ENVELOPE } from '../src/departures.js';
+import {
+  ALLOWED_CRS_CODES,
+  handleDepartures,
+  isAllowedCrs,
+  isAllowedOrigin,
+  normalizeDarwinBoard,
+  RDM_LICENCE_ENVELOPE,
+  validateRdmBaseUrl,
+} from '../src/departures.js';
 
 const worker = workerModule.default;
 
@@ -126,4 +134,180 @@ test('Worker falls through to env.ASSETS.fetch for static routes', async () => {
   );
   assert.equal(assetCalled, true);
   assert.equal(res.status, 200);
+});
+
+test('Worker serves / for allowlisted SPA paths, 301 redirects trailing slashes, and preserves 404 for unknown paths', async () => {
+  const spaPaths = ['/calculator', '/planner', '/cross-london', '/anomalies', '/benchmark', '/fares', '/stations', '/zones', '/disclaimer'];
+  for (const p of spaPaths) {
+    let fetchedPath = null;
+    const res = await worker.fetch(
+      new Request(`https://fares.apswood.uk${p}?from=MKC&to=EUS`),
+      {
+        ASSETS: {
+          async fetch(req) {
+            fetchedPath = new URL(req.url).pathname;
+            return new Response('<html>spa</html>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+          },
+        },
+      },
+      {}
+    );
+    assert.equal(res.status, 200, `expected 200 for ${p}`);
+    assert.equal(fetchedPath, '/', `expected ASSETS.fetch('/') for ${p}`);
+
+    const redir = await worker.fetch(
+      new Request(`https://fares.apswood.uk${p}/?from=MKC`),
+      { ASSETS: { async fetch() { throw new Error('should redirect before ASSETS'); } } },
+      {}
+    );
+    assert.equal(redir.status, 301, `expected 301 for ${p}/`);
+    assert.equal(redir.headers.get('location'), `https://fares.apswood.uk${p}?from=MKC`);
+  }
+
+  let unknownPath = null;
+  const miss = await worker.fetch(
+    new Request('https://fares.apswood.uk/does-not-exist'),
+    {
+      ASSETS: {
+        async fetch(req) {
+          unknownPath = new URL(req.url).pathname;
+          return new Response('Not found', { status: 404 });
+        },
+      },
+    },
+    {}
+  );
+  assert.equal(miss.status, 404);
+  assert.equal(unknownPath, '/does-not-exist');
+});
+
+test('/api/departures rejects unknown/random CRS codes before hitting cache or upstream', async () => {
+  let fetchCalls = 0;
+  let cacheCalls = 0;
+  const mockFetch = async () => {
+    fetchCalls += 1;
+    return new Response('{}', { status: 200 });
+  };
+  const mockCache = {
+    async match() {
+      cacheCalls += 1;
+      return undefined;
+    },
+    async put() {
+      cacheCalls += 1;
+    },
+  };
+  const env = { RDM_LDBWS_API_KEY: 'test-key-1234' };
+
+  assert.equal(isAllowedCrs('KGX'), true);
+  assert.equal(isAllowedCrs('ZZZ'), false);
+  assert.ok(ALLOWED_CRS_CODES.size >= 200);
+
+  for (const qs of ['from=ZZZ', 'origins=KGX,QQQ', 'from=KGX&to=ZZZ']) {
+    const res = await handleDepartures(
+      new Request(`https://fares.apswood.uk/api/departures?${qs}`),
+      env,
+      {},
+      { fetchImpl: mockFetch, cacheImpl: mockCache }
+    );
+    assert.equal(res.status, 400, `expected 400 for ?${qs}`);
+  }
+  assert.equal(fetchCalls, 0);
+  assert.equal(cacheCalls, 0);
+});
+
+test('isAllowedOrigin tightens localhost and cross-site access in production', () => {
+  const prodReq = (headers = {}) =>
+    new Request('https://fares.apswood.uk/api/departures?from=KGX', { headers });
+
+  assert.equal(isAllowedOrigin(prodReq({ Origin: 'https://fares.apswood.uk' }), {}), true);
+  assert.equal(isAllowedOrigin(prodReq({ Origin: 'https://evil-reseller.example' }), {}), false);
+  assert.equal(isAllowedOrigin(prodReq({ Origin: 'http://localhost:8787' }), {}), false);
+  assert.equal(isAllowedOrigin(prodReq({ Origin: 'http://127.0.0.1:9999' }), {}), false);
+  assert.equal(isAllowedOrigin(prodReq({ Origin: 'http://localhost:8787' }), { DEV_ALLOW_LOCALHOST: '1' }), true);
+  assert.equal(
+    isAllowedOrigin(prodReq({ Origin: 'https://preview.apswood.uk' }), { ALLOWED_ORIGINS: 'https://preview.apswood.uk' }),
+    true
+  );
+  assert.equal(isAllowedOrigin(prodReq({ 'Sec-Fetch-Site': 'cross-site' }), {}), false);
+  assert.equal(isAllowedOrigin(prodReq({ 'Sec-Fetch-Site': 'same-origin' }), {}), true);
+  assert.equal(isAllowedOrigin(prodReq({}), { REQUIRE_ORIGIN: '1' }), false);
+
+  // Local dev server request itself allows localhost origins
+  const localReq = new Request('http://127.0.0.1:8787/api/departures?from=KGX', {
+    headers: { Origin: 'http://localhost:8787' },
+  });
+  assert.equal(isAllowedOrigin(localReq, {}), true);
+});
+
+test('/api/departures validates RDM_LDBWS_BASE_URL before sending x-apikey', async () => {
+  let fetchCalls = 0;
+  const mockFetch = async () => {
+    fetchCalls += 1;
+    return new Response(JSON.stringify(SAMPLE_DARWIN_KGX), { status: 200 });
+  };
+
+  const badUrls = [
+    'http://api1.raildata.org.uk/ldbws',
+    'https://evil.example/ldbws',
+    'https://user:pass@api1.raildata.org.uk/ldbws',
+    'https://api1.raildata.org.uk:8443/ldbws',
+    'https://api1.raildata.org.uk\\@evil.example/ldbws',
+    'not-a-url',
+  ];
+  for (const badUrl of badUrls) {
+    assert.throws(() => validateRdmBaseUrl(badUrl), `should reject ${badUrl}`);
+    const res = await handleDepartures(
+      new Request('https://fares.apswood.uk/api/departures?from=KGX'),
+      { RDM_LDBWS_API_KEY: 'secret-key-1234', RDM_LDBWS_BASE_URL: badUrl },
+      {},
+      { fetchImpl: mockFetch, cacheImpl: createMemoryCache() }
+    );
+    assert.equal(res.status, 503, `expected 503 for ${badUrl}`);
+  }
+  assert.equal(fetchCalls, 0);
+});
+
+test('/api/departures sanitises upstream errors and supports rate limiting', async () => {
+  const secretLeak = 'SUPER_SECRET_UPSTREAM_TOKEN_XYZ';
+  const resErr = await handleDepartures(
+    new Request('https://fares.apswood.uk/api/departures?from=KGX'),
+    { RDM_LDBWS_API_KEY: 'secret-key-1234' },
+    {},
+    {
+      fetchImpl: async () => new Response(secretLeak, { status: 500 }),
+      cacheImpl: createMemoryCache(),
+    }
+  );
+  assert.equal(resErr.status, 502);
+  const bodyErr = await resErr.json();
+  assert.equal(bodyErr.mode, 'upstream-error');
+  assert.equal(bodyErr.error, 'Failed to fetch live departures from Rail Data Marketplace.');
+  assert.ok(!JSON.stringify(bodyErr).includes(secretLeak));
+
+  const resThrown = await handleDepartures(
+    new Request('https://fares.apswood.uk/api/departures?from=KGX'),
+    { RDM_LDBWS_API_KEY: 'secret-key-1234' },
+    {},
+    {
+      fetchImpl: async () => {
+        throw new Error(`boom ${secretLeak}`);
+      },
+      cacheImpl: createMemoryCache(),
+    }
+  );
+  assert.equal(resThrown.status, 502);
+  const bodyThrown = await resThrown.json();
+  assert.ok(!JSON.stringify(bodyThrown).includes(secretLeak));
+
+  const resLimited = await handleDepartures(
+    new Request('https://fares.apswood.uk/api/departures?from=KGX'),
+    {
+      RDM_LDBWS_API_KEY: 'secret-key-1234',
+      DEPARTURES_RATE_LIMITER: { async limit() { return { success: false }; } },
+    },
+    {}
+  );
+  assert.equal(resLimited.status, 429);
+  assert.equal(resLimited.headers.get('Retry-After'), '30');
 });

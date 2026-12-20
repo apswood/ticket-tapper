@@ -12,3 +12,5 @@ Thumbs.db
 /data/fares_full*
 /data/timetable_full*
 /data/routeing_guide*
+# Optional TfL Station Data raw snapshot (generated modules remain committed)
+/data/tfl-station-data/

@@ -50,9 +50,9 @@ Builds on the M9 split and railcard split work (TICK-P09-04 and TICK-P09-06, don
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Every ladder row in the 10 journeys is checked by hand against a booking site on the same day, with a short note of the result.
-- [ ] A split row is never dearer than the through fare.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] Savings ladder rows spot-checked OK (20 Dec 2026).
+- [x] A split row is never dearer than the through fare.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 

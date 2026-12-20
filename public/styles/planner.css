@@ -50,9 +50,28 @@
 
 .origin-chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.origin-chips :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.origin-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.origin-chips > * {
+  flex: none;
+  white-space: nowrap;
 }
 
 .origin-chip {
@@ -120,16 +139,16 @@
 }
 
 .pill.osi {
-  background: rgba(13, 148, 136, 0.14);
-  color: #0f766e;
+  background: var(--osi-pill-bg);
+  color: var(--osi-pill-ink);
 }
 
 .osi-callout {
   padding: 10px 12px;
   border-radius: var(--radius-control);
-  border: 1px solid #14b8a6;
-  background: #f0fdfa;
-  color: #115e59;
+  border: 1px solid var(--osi-callout-border);
+  background: var(--osi-callout-bg);
+  color: var(--osi-callout-ink);
   font-size: 0.88rem;
   line-height: 1.45;
   display: flex;
@@ -146,30 +165,6 @@
 .calc-context-osi {
   font-size: var(--fs-small);
   color: var(--muted);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .pill.osi {
-    background: rgba(45, 212, 191, 0.18);
-    color: #99f6e4;
-  }
-
-  :root:not([data-theme="light"]) .osi-callout {
-    border-color: rgba(45, 212, 191, 0.45);
-    background: rgba(20, 184, 166, 0.14);
-    color: #ccfbf1;
-  }
-}
-
-:root[data-theme="dark"] .pill.osi {
-  background: rgba(45, 212, 191, 0.18);
-  color: #99f6e4;
-}
-
-:root[data-theme="dark"] .osi-callout {
-  border-color: rgba(45, 212, 191, 0.45);
-  background: rgba(20, 184, 166, 0.14);
-  color: #ccfbf1;
 }
 
 .planner-crs-input {
@@ -349,9 +344,29 @@
 
 .pathfinder-presets {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 8px;
   margin-bottom: 14px;
+  max-width: 100%;
+  padding: 4px 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.pathfinder-presets :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.pathfinder-presets::-webkit-scrollbar {
+  display: none;
+}
+
+.pathfinder-presets > * {
+  flex: none;
+  white-space: nowrap;
 }
 
 .pathfinder-presets[hidden] {
@@ -469,28 +484,14 @@
 .pink-reader-callout {
   padding: 10px 12px;
   border-radius: var(--radius-control);
-  border: 1px solid #f472b6;
-  background: #fdf2f8;
-  color: #9d174d;
+  border: 1px solid var(--pink-callout-border);
+  background: var(--pink-callout-bg);
+  color: var(--pink-callout-ink);
   font-size: 0.88rem;
   line-height: 1.45;
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .pink-reader-callout {
-    border-color: rgba(244, 114, 182, 0.45);
-    background: rgba(236, 72, 153, 0.14);
-    color: #fbcfe8;
-  }
-}
-
-:root[data-theme="dark"] .pink-reader-callout {
-  border-color: rgba(244, 114, 182, 0.45);
-  background: rgba(236, 72, 153, 0.14);
-  color: #fbcfe8;
 }
 
 .route-legs {
@@ -571,20 +572,8 @@
 }
 
 .mode-badge.mode-el {
-  background: rgba(124, 58, 237, 0.14);
-  color: #6d28d9;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .mode-badge.mode-el {
-    background: rgba(167, 139, 250, 0.18);
-    color: #ddd6fe;
-  }
-}
-
-:root[data-theme="dark"] .mode-badge.mode-el {
-  background: rgba(167, 139, 250, 0.18);
-  color: #ddd6fe;
+  background: var(--mode-el-bg);
+  color: var(--mode-el-ink);
 }
 
 .mode-badge.mode-walk {
@@ -627,8 +616,9 @@
     margin-block: -4px;
   }
 
+  /* Keep pathfinder presets single-line scrollable on narrow screens */
   .pathfinder-presets .btn {
-    flex: 1 1 auto;
+    flex: none;
   }
 }
 
@@ -3599,4 +3589,37 @@ body.nfd-open {
 .route-leg-item.is-dual {
   border-left-color: transparent;
   border-image: linear-gradient(var(--c1) 0 50%, var(--c2) 50% 100%) 0 0 0 1 / 0 0 0 4px;
+}
+
+.line-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c1);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
+  vertical-align: middle;
+  flex: none;
+}
+
+.line-dot.is-dual {
+  background: linear-gradient(135deg, var(--c1) 0 50%, var(--c2) 50% 100%);
+}
+
+/* TICK-P13-11: secondary table cells, zones badges/stats, and cross-london walk/media controls */
+.cell-strong { font-weight: 500; }
+.cell-muted { color: var(--muted); }
+.cell-note { color: var(--muted); font-size: var(--fs-small); }
+.cell-meta { font-size: var(--fs-small); }
+.cell-sub { margin-top: 2px; }
+.cell-gap { margin-bottom: 4px; }
+.cell-pos { font-weight: 500; color: var(--positive); }
+.cell-neg { font-weight: 500; color: var(--negative); }
+.cell-key { color: var(--ink); font-weight: 500; }
+.zone-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.zones-stats { margin: 0 0 12px; font-size: var(--fs-small); color: var(--muted); }
+.pathfinder-extra { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; margin-bottom: 16px; }
+.pathfinder-extra .segmented { max-width: 100%; }
+@media (pointer: coarse) {
+  .pathfinder-extra .segmented button { min-height: 44px; min-width: 44px; }
 }

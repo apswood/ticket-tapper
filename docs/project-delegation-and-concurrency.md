@@ -149,6 +149,7 @@ Six hot files are touched by more than one stream across the roadmap. Agents MUS
 | **Checkpoint M4** | Wave 4.1 | `TICK-P04-01`, `TICK-P04-02`, `TICK-P04-03` | `npm run build:anomalies` + `npm test` (0 failures, including Z1–2 `NLC 0790` fares across all 6 corridors and Monthly/Annual season math); `node scripts/verify-fares.mjs` (exit 0); `npm run check` (exit 0). |
 | **Checkpoint M5** | Wave 5.1 | `TICK-P05-01`, `TICK-P05-02`, `TICK-P05-03` | `npm run build:anomalies` + `npm test` (0 failures across all 10 corridors including GWML, GEML, SEML/HS1); `node scripts/verify-fares.mjs` (exit 0); `npm run check` (exit 0); `npm run test:smoke` (exit 0); `npm run build:dist` (exit 0). |
 | **Checkpoint M6** | Wave 6.3 | `TICK-P06-01`, `TICK-P06-02`, `TICK-P06-03`, `TICK-P06-04`, `TICK-P06-05` | `npm run check` (enforcing RDM National Rail/RDG attribution, non-endorsement, `"as is"` notice, and zero leaked keys); `npm run sync:rdm:stations && npm run sync:rdm:fares`; `npm test` + `node --test tests/rdm-etl.test.mjs tests/worker.test.mjs tests/journey-planner.test.mjs tests/pathfinder.test.mjs` (0 failures); `python scripts/verify-ticket-queue.py --by-wave --strict --check-bidirectional` (exit 0). |
+| **Checkpoint M13** | Wave 13.6 | `TICK-P13-01` – `TICK-P13-14` | `node scripts/audit-zone-coverage.mjs`; `npm run verify:fares`; `npm run build:anomalies`; `npm test` (incl. fixed CRLF `p11-polish.test.mjs` & `m13-regression.test.mjs` `< 50 ms` bounds); `npm run check` (expanded CSP/inline-script/`on*=`/`javascript:`/SSOT checks); `npm run build && BUDGET_REPORT=1 npm run check:dist` (`index.html <= 30 req / <= 220 KB gz`, `why-this-price.html <= 10 req / <= 60 KB gz`); `npm run test:ui` (360/412/768/1024/1440 px, light & dark, zero sideways scroll). |
 
 ---
 
@@ -340,3 +341,69 @@ Every open ticket appears exactly once below, ordered so that every ticket's pre
 #### Wave 12.3 — Derived Datasets, Benchmark & Boot Budget
 
 - [x] **Stream B (`P3`):** `TICK-P12-04` (Refresh SWR commuter miner splits, anomalies, explainer & benchmark)
+
+### Queue Batch 13 — Milestone M13: London Zones 1–6 Complete Network, Cross-Corridor & Smart Walking
+
+> **Note:** All Zone 1–6 / cross-corridor / walking work uses `M13` / `TICK-P13-01`–`14`.
+>
+> **Critical Path (6 hops):** `TICK-P13-01`/`02`/`03` → `TICK-P13-05`/`06`/`07` → `TICK-P13-08` → `TICK-P13-10` → `TICK-P13-12` → `TICK-P13-13`/`14`.
+
+```text
+[Wave 13.1 — Foundations (4-way parallel, 0 file overlap)]
+  P13-01 (B: tfl-zones, rdm-stations, audit/build/sync scripts)
+  P13-02 (A: data.js, pathfinder pricing, verify-fares.mjs)
+  P13-03 (B: london-graph.js, build-osi-data.mjs, osi-data.js)
+  P13-04 (D: app.css, planner.css, ui-utils, recent-searches, rail-splits, corridor-svg, line-colours, ?v= cleanup, p11-polish CRLF)
+          |
+          +--> [Wave 13.2 — Lookup, Pathfinder & Walking (3-way parallel)]
+          |      P13-05 (A: tfl-lookup.js)  <-- P13-01, P13-02
+          |      P13-06 (A: pathfinder.js)  <-- P13-02, P13-03
+          |      P13-07 (A: nearby-stations.js, walk-barriers.js) <-- P13-01, P13-02, P13-03
+          |             |
+          +-------------+--> [Wave 13.3 — Composition & Unified Picker (2-way parallel)]
+                             P13-08 (A: engine.js, cross-corridor.js) <-- P13-05, P13-06, P13-07
+                             P13-09 (E: station-picker.js, app.css)   <-- P13-04, P13-05
+                                    |
+                                    +--> [Wave 13.4 — View Redesigns (2-way parallel, 0 file overlap)]
+                                           P13-10 (D: view-calculator, calc-context-links, app.js, index#calc, br.css) <-- P13-08, P13-09
+                                           P13-11 (D: view-cross-london, view-secondary, view-planner, planner.css)    <-- P13-04, P13-06, P13-09
+                                                  |
+                                                  +--> [Wave 13.5 — Integration, SW & Artifacts]
+                                                         P13-12 (C: index#other, sw.js, anomalies-data, README) <-- P13-10, P13-11
+                                                                |
+                                                                +--> [Wave 13.6 — Parallel Sign-Off Gates (2-way parallel)]
+                                                                       P13-13 (F: ui.smoke.mjs, z16-journeys.json, m13-regression)
+                                                                       P13-14 (B: src/departures.js, check-site.mjs, security-privacy.test)
+```
+
+#### Wave 13.1 — Foundations, Data Audit, Tariff SSOT & Design/XSS Hygiene (4-way parallel, `T = 0`)
+
+- [x] **Stream B (`P1`):** `TICK-P13-01` (Audit & complete London Zone 1–6 station database, Thameslink tags, `Battersea Power Station` fix, Z4–6 `nearestTube`, qualifiers, ETL comment/endpoint hardening)
+- [x] **Stream A (`P1`):** `TICK-P13-02` (Unify Zone 1–6 tariff SSOT, canonical `floorTo5p`, `NR_MIXED_TARIFFS` Z1–6 + dual-zone keys, `clampWalkMinutes`, `buildSafeExternalUrl`)
+- [x] **Stream B (`P1`):** `TICK-P13-03` (Expand London multi-modal graph to Zones 1–6 incl. Thameslink/DLR/Tram/EL, memoized adjacency, full 152-rule OSI mapping & `paperAllowed` precedence fix)
+- [x] **Stream D (`P2`):** `TICK-P13-04` (Design-rule tokenisation, scroll fades, shared `escapeHtml` `'`, `rail-splits`/`corridor-svg` XSS fixes, `recent-searches` TfL name preservation, `routeStripHtml`, `?v=` removal, `p11-polish.test.mjs` CRLF fix)
+
+#### Wave 13.2 — Lookup, Pathfinder v2 & Smart Walking Engine (3-way parallel)
+
+- [x] **Stream A (`P1`):** `TICK-P13-05` (Expand `tfl-lookup.js` to all Zone 1–6 NR stops, CRS codes, apostrophe-free query folding, duplicate qualifiers & `isValidTflStationName`)
+- [x] **Stream A (`P1`):** `TICK-P13-06` (Pathfinder v2: binary min-heap Dijkstra, cached adjacency, `O(E)` summary, `isChangeOfTrain` fix, `maxWalkMin`, `ticketMedia` OSI rules, route dedup)
+- [x] **Stream A (`P1`):** `TICK-P13-07` (Nearby cheaper stations & Convenience Cost engine `nearby-stations.js` + `walk-barriers.js` Thames/barrier detours, accessible pace, `<= 10` candidate cap)
+
+#### Wave 13.3 — Cross-Corridor Composition & Unified Station Picker (2-way parallel)
+
+- [x] **Stream A (`P1`):** `TICK-P13-08` (Cross-corridor hub composer `cross-corridor.js`, `FARES_DB` pre-index in `engine.js`, remove `'Putney'` hardcode, `provenance` enum, `buildSafeExternalUrl` encoding)
+- [x] **Stream E (`P2`):** `TICK-P13-09` (Unified accessible search-first `station-picker.js`: zero-query recents/hubs, shimmer preload, line dots, Zone pills, qualifiers, `12`-of-`N` footer)
+
+#### Wave 13.4 — Calculator, Cross-London & Zones View Redesigns (2-way parallel)
+
+- [x] **Stream D (`P1`):** `TICK-P13-10` (Calculator UX redesign: verdict biggest + provenance pill, 2–3 diff cards, `0/5/10/15/20` walk presets + step-free pace, Undo switch, stacked notices, `localStorage`/`fn`/`tn`/`w` hardening)
+- [x] **Stream D (`P2`):** `TICK-P13-11` (Cross-London, Zones & Planner JS polish: remove duplicate `escapeHtml`/`routeStripHtml`, eliminate inline `style=""`, plain-English copy, dynamic counts, finite numeric escaping)
+
+#### Wave 13.5 — HTML Integration, SW Precache, CRLF Fix & Derived Artifacts
+
+- [x] **Stream C (`P1`):** `TICK-P13-12` (Wire `#view-cross-london`, `#view-zones`, `#planner-split-crs` picker, plain-English labels, `sw.js` precache & cache hardening, `build:anomalies`, `README.md`)
+
+#### Wave 13.6 — Independent QA, Security, Privacy & Performance Sign-Off Gates (2-way parallel)
+
+- [x] **Stream F (`P1`):** `TICK-P13-13` (End-to-end headless smoke, `z16-journeys.json` regression matrix, 360/412/768/1024/1440 px light & dark screenshots, WCAG AA & plain-English audit)
+- [x] **Stream B (`P2`):** `TICK-P13-14` (Security, privacy, `src/departures.js` CRS/Origin hardening, expanded `check-site.mjs` CSP/inline-script/`on*=`/SSOT gates & `< 50 ms` DoS regression tests)

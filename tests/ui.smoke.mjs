@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { canonicalSpaPath, isSpaPagePath } from '../src/spa-routes.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -44,7 +45,15 @@ function startStaticServer(rootDir) {
         return;
       }
 
-      let relPath = reqUrl.pathname === '/' ? 'index.html' : reqUrl.pathname.replace(/^\/+/, '');
+      const canonical = canonicalSpaPath(reqUrl.pathname);
+      if (canonical) {
+        res.writeHead(301, { Location: `${canonical}${reqUrl.search}` });
+        res.end();
+        return;
+      }
+      let relPath = (reqUrl.pathname === '/' || isSpaPagePath(reqUrl.pathname))
+        ? 'index.html'
+        : reqUrl.pathname.replace(/^\/+/, '');
       // Like Cloudflare Static Assets: /why-this-price serves why-this-price.html
       if (relPath && !path.extname(relPath) && fs.existsSync(path.join(rootDir, `${relPath}.html`))) relPath += '.html';
       const fullPath = path.resolve(rootDir, decodeURIComponent(relPath));
@@ -433,11 +442,23 @@ async function run() {
         resultsHidden: document.getElementById('search-results-region').hidden,
         actionsHidden: document.getElementById('calc-title-actions').hidden,
         quickPicksHidden: document.getElementById('calc-quick-picks').hidden,
+        fromVal: document.getElementById('in-from').value,
+        toVal: document.getElementById('in-to').value,
+        submitDisabled: document.getElementById('btn-search-fares').disabled,
+        daysBadge: document.getElementById('days-value-badge')?.textContent?.trim() || '',
+        winVal: document.getElementById('in-window')?.value || '',
+        winHint: document.getElementById('window-hint')?.textContent?.trim() || '',
       })`);
       assert.equal(landing.searched, 'false');
       assert.equal(landing.resultsHidden, true);
       assert.equal(landing.actionsHidden, true);
       assert.equal(landing.quickPicksHidden, false);
+      assert.equal(landing.fromVal, '');
+      assert.equal(landing.toVal, '');
+      assert.equal(landing.submitDisabled, true, '#btn-search-fares should be disabled until both stations are selected');
+      assert.equal(landing.daysBadge, '1 day');
+      assert.equal(landing.winVal, 'Now');
+      assert.match(landing.winHint, /^Now:\s+/);
 
       await cdp.evaluate(`() => {
         const setSelect = (id, value) => {
@@ -447,8 +468,10 @@ async function run() {
         };
         setSelect('in-from', 'Hemel Hempstead');
         setSelect('in-to', 'London Euston');
-        document.getElementById('calc-search-form').requestSubmit();
       }`);
+      const submitEnabled = await cdp.evaluate(`() => !document.getElementById('btn-search-fares').disabled`);
+      assert.equal(submitEnabled, true, '#btn-search-fares should enable once both stations are selected');
+      await cdp.evaluate(`() => document.getElementById('calc-search-form').requestSubmit()`);
 
       const searched = await cdp.waitFor(`() => {
         const v = document.getElementById('view-calculator');
@@ -502,14 +525,15 @@ async function run() {
       assert.match(restored.winVal, /£/);
       assert.match(restored.meta, /Network Railcard/);
 
-      const syncedHash = await cdp.evaluate(`() => {
+      const syncedLoc = await cdp.evaluate(`() => {
         const winEl = document.getElementById('in-window');
         winEl.value = 'Weekday Off-Peak';
         winEl.dispatchEvent(new Event('change', { bubbles: true }));
-        return window.location.hash;
+        return { pathname: window.location.pathname, search: window.location.search, hash: window.location.hash };
       }`);
-      assert.match(syncedHash, /^#calculator\?/);
-      const params = new URLSearchParams(syncedHash.split('?')[1]);
+      assert.equal(syncedLoc.pathname, '/calculator');
+      assert.equal(syncedLoc.hash, '');
+      const params = new URLSearchParams(syncedLoc.search);
       assert.equal(params.get('from'), 'MKC');
       assert.equal(params.get('to'), 'EUS');
       assert.equal(params.get('rc'), 'Network Railcard');
@@ -592,12 +616,16 @@ async function run() {
       }`, { label: 'planner departures table' });
       assert.ok(plannerStats.rows > 0);
 
-      await clickNav('cross-london');
+      await clickNav('calculator');
+      await cdp.evaluate(`() => {
+        const details = document.getElementById('calc-cross-london-tools');
+        if (details) details.open = true;
+      }`);
       const crossStats = await cdp.waitFor(`() => {
         const fast = document.getElementById('pathfinder-card-fastest')?.textContent?.trim() || '';
         const cheap = document.getElementById('pathfinder-card-cheapest')?.textContent?.trim() || '';
         return fast.length > 0 && cheap.length > 0 ? { fastLen: fast.length, cheapLen: cheap.length } : null;
-      }`, { label: 'cross-london pathfinder cards' });
+      }`, { label: 'merged cross-london pathfinder cards inside calculator' });
       assert.ok(crossStats.fastLen > 0 && crossStats.cheapLen > 0);
 
       await clickNav('anomalies');
@@ -622,7 +650,16 @@ async function run() {
         `() => document.querySelectorAll('#fares-tbody tr').length`,
         { label: 'fares table rows' }
       );
-      assert.ok(faresCount > 0);
+      assert.ok(faresCount > 0 && faresCount <= 50, `expected <= 50 initial fares rows, got ${faresCount}`);
+      const afterMore = await cdp.evaluate(`() => {
+        const btn = document.getElementById('btn-fares-more');
+        if (!btn || btn.closest('#fares-more-row')?.hidden) return { hadMore: false, count: document.querySelectorAll('#fares-tbody tr').length };
+        btn.click();
+        return { hadMore: true, count: document.querySelectorAll('#fares-tbody tr').length };
+      }`);
+      if (afterMore.hadMore) {
+        assert.ok(afterMore.count > faresCount, `expected more rows after clicking Show more (${afterMore.count} vs ${faresCount})`);
+      }
 
       await clickNav('stations');
       const stationsStats = await cdp.waitFor(`() => {
@@ -641,22 +678,24 @@ async function run() {
         return loaded && chart > 0 ? { rows: rows.length, countText } : null;
       }`, { label: 'lazy-loaded zones table and chart' });
       assert.ok(zonesStats.rows > 0);
-      assert.match(zonesStats.countText, /659/);
+      const zonesTotalMatch = zonesStats.countText.match(/\b(\d{3,4})\b/);
+      assert.ok(zonesTotalMatch && Number(zonesTotalMatch[1]) >= 663, `Expected >= 663 TfL stations, got "${zonesStats.countText}"`);
 
       // Back / Forward history check (stations <-> zones)
       await cdp.evaluate(`() => history.back()`);
       await cdp.waitFor(
-        `() => window.location.hash === '#stations' && document.getElementById('view-stations').hidden === false`,
+        `() => window.location.pathname === '/stations' && document.getElementById('view-stations').hidden === false`,
         { label: 'history.back() to stations' }
       );
       await cdp.evaluate(`() => history.forward()`);
       await cdp.waitFor(
-        `() => window.location.hash === '#zones' && document.getElementById('view-zones').hidden === false`,
+        `() => window.location.pathname === '/zones' && document.getElementById('view-zones').hidden === false`,
         { label: 'history.forward() to zones' }
       );
 
-      // Navigate to benchmark view (via hash/link)
-      await cdp.evaluate(`() => { window.location.hash = '#benchmark'; }`);
+      // Navigate to benchmark view (via clean path URL)
+      await cdp.navigate(`${origin}/benchmark`);
+      await waitForAppBoot(cdp);
       const benchmarkStats = await cdp.waitFor(`() => {
         const panel = document.getElementById('view-benchmark');
         if (!panel || panel.hidden) return null;
@@ -688,19 +727,19 @@ async function run() {
       assert.match(ctxZone5Bushey, /Next trains to Bushey \(BSH\)/);
       assert.equal(ctxZone5Bushey.includes('Putney to Euston'), false);
 
-      // TICK-P03-05 (b): NR:Putney -> London Euston (via unified station search combobox)
+      // TICK-P03-05 (b): NR:Putney -> London Euston (via unified station-picker.js combobox)
       await cdp.evaluate(`() => {
-        document.getElementById('toggle-search-from').click();
-        const input = document.getElementById('search-from');
+        const input = document.querySelector('#picker-from input[role="combobox"]');
+        input.focus();
         input.value = 'Putney';
         input.dispatchEvent(new Event('input', { bubbles: true }));
       }`);
       await cdp.waitFor(
-        `() => Boolean(document.querySelector('#results-from button[data-pick-station="NR:Putney"]'))`,
-        { label: 'Putney NR station search result' }
+        `() => Boolean(document.querySelector('#picker-from [role="option"][data-value="NR:Putney"]'))`,
+        { label: 'Putney NR station combobox option' }
       );
       await cdp.evaluate(`() => {
-        document.querySelector('#results-from button[data-pick-station="NR:Putney"]').click();
+        document.querySelector('#picker-from [role="option"][data-value="NR:Putney"]').click();
         const toEl = document.getElementById('in-to');
         toEl.value = 'London Euston';
         toEl.dispatchEvent(new Event('change', { bubbles: true }));
@@ -822,7 +861,7 @@ async function run() {
 
     await runScenario('6. Live dashboard Era picker, CRT backlit sign click, Sound & Close buttons', async () => {
       await cdp.setViewport(1280, 900, false);
-      await cdp.navigate(`${origin}/#planner?tab=nf`);
+      await cdp.navigate(`${origin}/planner?tab=nf`);
       await waitForAppBoot(cdp);
       await cdp.waitFor(`() => !document.getElementById('view-planner')?.hidden`, { label: 'planner view visible' });
 
@@ -974,6 +1013,116 @@ async function run() {
       assert.ok(theme.after === 'light' || theme.after === 'dark');
       assert.equal(theme.stored, theme.after);
       assert.notEqual(theme.after, theme.before);
+    });
+
+    // Scenario 8: M13 unified combobox, disambiguation, walk presets, old deep links, cross-corridor & responsive overflow
+    await runScenario('8. M13 combobox disambiguation, walk presets, cross-corridor & responsive overflow', async () => {
+      await cdp.setViewport(1280, 900, false);
+      // Old deep-link URL (?from=...&to=...&win=...&d=...) still loads cleanly
+      await cdp.navigate(`${origin}/#calculator?from=MKC&to=EUS&win=Weekday%20Off-Peak&d=2%20days`);
+      await cdp.waitFor(
+        `() => document.getElementById('view-calculator')?.dataset.searched === 'true' &&
+               document.getElementById('in-from')?.value === 'Milton Keynes Central' &&
+               document.getElementById('in-window')?.value === 'Weekday Off-Peak'`,
+        { label: 'legacy deep-link restoration' }
+      );
+
+      // Unified combobox: Stratford, apostrophe-free "kings cross", and Paddington disambiguation
+      await cdp.evaluate(`() => {
+        const input = document.querySelector('#picker-from input[role="combobox"]');
+        input.focus();
+        input.value = 'Stratford';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }`);
+      const stratfordCount = await cdp.waitFor(`() => {
+        const opts = [...document.querySelectorAll('#picker-from [role="option"]')];
+        return opts.some((o) => /Stratford/i.test(o.textContent || '')) ? opts.length : null;
+      }`, { label: 'Stratford combobox results' });
+      assert.ok(stratfordCount >= 1);
+
+      await cdp.evaluate(`() => {
+        const input = document.querySelector('#picker-from input[role="combobox"]');
+        input.value = 'kings cross';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }`);
+      const kxHit = await cdp.waitFor(`() => {
+        const opts = [...document.querySelectorAll('#picker-from [role="option"]')];
+        return opts.some((o) => /King.?s Cross/i.test(o.textContent || '')) ? true : null;
+      }`, { label: 'apostrophe-free kings cross match' });
+      assert.equal(kxHit, true);
+
+      await cdp.evaluate(`() => {
+        const input = document.querySelector('#picker-from input[role="combobox"]');
+        input.value = 'Paddington';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }`);
+      const padDisambig = await cdp.waitFor(`() => {
+        const opts = [...document.querySelectorAll('#picker-from [role="option"]')].filter((o) => (o.textContent || '').includes('Paddington'));
+        return opts.length >= 2 ? opts.map((o) => o.querySelector('.sp-qual')?.textContent?.trim() || '') : null;
+      }`, { label: 'Paddington disambiguated options' });
+      assert.ok(padDisambig.length >= 2, 'Expected multiple Paddington options');
+      const padQuals = padDisambig.filter(Boolean);
+      assert.ok(padQuals.length >= 2 && new Set(padQuals).size === padQuals.length, `Expected distinct qualifiers on duplicate Paddington Tube options, got ${JSON.stringify(padDisambig)}`);
+
+      // Max walk time segmented presets (0 | 5 | 10 | 15 | 20) + w URL param + 0 hiding walk card
+      const walkPresets = await cdp.evaluate(
+        `() => [...document.querySelectorAll('#in-walk button[data-walk]')].map((b) => Number(b.dataset.walk))`
+      );
+      assert.deepEqual(walkPresets, [0, 5, 10, 15, 20]);
+
+      const walkZero = await cdp.evaluate(`() => {
+        document.querySelector('#in-walk button[data-walk="0"]').click();
+        return {
+          pathname: window.location.pathname,
+          search: window.location.search,
+          badge: document.getElementById('walk-value-badge')?.textContent?.trim() || '',
+          nearbyHidden: document.getElementById('calc-nearby-card')?.hidden,
+        };
+      }`);
+      assert.equal(walkZero.pathname, '/calculator');
+      assert.equal(new URLSearchParams(walkZero.search).get('w'), '0');
+      assert.equal(walkZero.nearbyHidden, true, '0 min walk must hide nearby walk suggestion card');
+
+      const walkDefault = await cdp.evaluate(`() => {
+        document.querySelector('#in-walk button[data-walk="20"]').click();
+        const w20 = new URLSearchParams(window.location.search).get('w');
+        document.querySelector('#in-walk button[data-walk="10"]').click();
+        const w10 = new URLSearchParams(window.location.search).get('w');
+        return { w20, w10 };
+      }`);
+      assert.equal(walkDefault.w20, '20');
+      assert.equal(walkDefault.w10, null, 'Default 10 min walk should be omitted from URL query');
+
+      // Cross-corridor journey (Reading -> Chelmsford) renders route cards without MISMATCH dead-end
+      await cdp.evaluate(`() => {
+        const setSelect = (id, value) => {
+          const el = document.getElementById(id);
+          el.value = value;
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        setSelect('in-from', 'Reading');
+        setSelect('in-to', 'Chelmsford');
+        document.getElementById('calc-search-form').requestSubmit();
+      }`);
+      const ccRender = await cdp.waitFor(`() => {
+        const box = document.getElementById('calc-route-options');
+        if (!box || box.hidden) return null;
+        const txt = box.textContent || '';
+        return /Paddington|Liverpool Street/i.test(txt) ? { text: txt, bodyText: document.getElementById('view-calculator').textContent || '' } : null;
+      }`, { label: 'cross-corridor Reading -> Chelmsford route options' });
+      assert.equal(/\bMISMATCH\b/.test(ccRender.bodyText), false, 'Must not render raw MISMATCH dead-end');
+
+      // Responsive zero horizontal overflow at 360px, 412px, 1440px in light & dark themes
+      for (const theme of ['light', 'dark']) {
+        await cdp.evaluate(`() => { document.documentElement.dataset.theme = ${JSON.stringify(theme)}; }`);
+        for (const [w, h, mobile] of [[360, 740, true], [412, 915, true], [1440, 900, false]]) {
+          await cdp.setViewport(w, h, mobile);
+          await cdp.waitFor(`() => Math.abs(window.innerWidth - ${w}) <= 2`, { label: `viewport ${w}px (${theme})` });
+          const overflow = await cdp.evaluate(`() => document.documentElement.scrollWidth - window.innerWidth`);
+          assert.ok(overflow <= 1, `Horizontal overflow of ${overflow}px at ${w}px (${theme})`);
+        }
+      }
+      await cdp.evaluate(`() => { document.documentElement.dataset.theme = 'light'; }`);
     });
 
     const totalMs = (performance.now() - suiteStart).toFixed(0);

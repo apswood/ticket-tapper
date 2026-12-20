@@ -6,9 +6,15 @@
  *
  * Usage: node scripts/verify-fares.mjs
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as defaultData from '../public/js/data.js';
+import { priceCrossLondonPath as defaultPriceCrossLondonPath } from '../public/js/pathfinder.js';
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const REQUIRED_NR_MIXED_KEYS = ['1', '1/2', '2', '2/3', '3', '3/4', '4', '4/5', '5', '5/6', '6', '6/7'];
+const WEEKLY_CAP_5X_TOLERANCE = 0.25;
 
 /**
  * Known zonal / tariff PAYG cap plateaus where consecutive corridor stations
@@ -273,7 +279,222 @@ function checkFaresMeta(faresMeta, faresDb, stations, errors) {
   }
 }
 
-export function verifyFares(data = defaultData) {
+function checkTflTariffSsot(data, errors) {
+  const {
+    STATIONS,
+    TFL_PAYG_ZONAL_FARES,
+    TFL_DAILY_CAPS_BY_ZONE,
+    TFL_WEEKLY_CAPS_BY_ZONE,
+    TFL_WEEKLY_CAPS_EXCL_ZONE1,
+    TFL_DAY_TRAVELCARDS,
+    NR_MIXED_TARIFFS,
+    FARE_PROVENANCE,
+    oysterDiscountSingle,
+  } = data;
+
+  if (!TFL_PAYG_ZONAL_FARES || !TFL_DAILY_CAPS_BY_ZONE || !TFL_WEEKLY_CAPS_BY_ZONE || !TFL_WEEKLY_CAPS_EXCL_ZONE1 || !NR_MIXED_TARIFFS || !oysterDiscountSingle) {
+    errors.push('Missing canonical TfL Zone 1-6 tariff exports from data.js');
+    return;
+  }
+
+  for (const [label, table, maxKey] of [
+    ['via1', TFL_PAYG_ZONAL_FARES.via1, 6],
+    ['notVia1', TFL_PAYG_ZONAL_FARES.notVia1, 5],
+  ]) {
+    let prevPeak = 0;
+    let prevOff = 0;
+    for (let z = 1; z <= maxKey; z++) {
+      const row = Object.hasOwn(table, z) ? table[z] : null;
+      if (!row || !Number.isFinite(row.peak) || !Number.isFinite(row.offPeak) || row.peak <= 0 || row.offPeak <= 0) {
+        errors.push(`TFL_PAYG_ZONAL_FARES.${label}[${z}]: missing or invalid fare`);
+        continue;
+      }
+      if (row.offPeak > row.peak) errors.push(`TFL_PAYG_ZONAL_FARES.${label}[${z}]: offPeak (£${row.offPeak}) > peak (£${row.peak})`);
+      if (row.peak < prevPeak) errors.push(`TFL_PAYG_ZONAL_FARES.${label}[${z}]: peak decreased (£${prevPeak} -> £${row.peak})`);
+      if (row.offPeak < prevOff) errors.push(`TFL_PAYG_ZONAL_FARES.${label}[${z}]: offPeak decreased (£${prevOff} -> £${row.offPeak})`);
+      prevPeak = row.peak;
+      prevOff = row.offPeak;
+    }
+  }
+
+  let prevDaily = 0;
+  let prevRcDaily = 0;
+  let prevWeekly = 0;
+  for (let z = 1; z <= 6; z++) {
+    const d = Object.hasOwn(TFL_DAILY_CAPS_BY_ZONE, z) ? TFL_DAILY_CAPS_BY_ZONE[z] : null;
+    const w = Object.hasOwn(TFL_WEEKLY_CAPS_BY_ZONE, z) ? TFL_WEEKLY_CAPS_BY_ZONE[z] : null;
+    if (!d || !Number.isFinite(d.peak) || !Number.isFinite(d.offPeak) || !Number.isFinite(d.railcardOffPeak)) {
+      errors.push(`TFL_DAILY_CAPS_BY_ZONE[${z}]: missing or invalid cap`);
+      continue;
+    }
+    if (d.offPeak > d.peak) errors.push(`TFL_DAILY_CAPS_BY_ZONE[${z}]: offPeak (£${d.offPeak}) > peak (£${d.peak})`);
+    const expectedRc = oysterDiscountSingle(d.offPeak);
+    if (d.railcardOffPeak !== expectedRc) {
+      errors.push(`TFL_DAILY_CAPS_BY_ZONE[${z}]: railcardOffPeak (£${d.railcardOffPeak}) !== oysterDiscountSingle(£${d.offPeak}) (£${expectedRc})`);
+    }
+    if (d.peak < prevDaily) errors.push(`TFL_DAILY_CAPS_BY_ZONE[${z}]: peak decreased (£${prevDaily} -> £${d.peak})`);
+    if (d.railcardOffPeak < prevRcDaily) errors.push(`TFL_DAILY_CAPS_BY_ZONE[${z}]: railcardOffPeak decreased (£${prevRcDaily} -> £${d.railcardOffPeak})`);
+    prevDaily = d.peak;
+    prevRcDaily = d.railcardOffPeak;
+
+    if (!Number.isFinite(w) || w <= 0) {
+      errors.push(`TFL_WEEKLY_CAPS_BY_ZONE[${z}]: missing or invalid weekly cap`);
+      continue;
+    }
+    if (w < d.peak || w > 5 * d.peak + WEEKLY_CAP_5X_TOLERANCE) {
+      errors.push(`TFL_WEEKLY_CAPS_BY_ZONE[${z}]: £${w} outside [£${d.peak}, 5x£${d.peak}+£${WEEKLY_CAP_5X_TOLERANCE}]`);
+    }
+    if (w < prevWeekly) errors.push(`TFL_WEEKLY_CAPS_BY_ZONE[${z}]: weekly cap decreased (£${prevWeekly} -> £${w})`);
+    prevWeekly = w;
+  }
+
+  let prevExcl = 0;
+  for (let z = 2; z <= 6; z++) {
+    const we = Object.hasOwn(TFL_WEEKLY_CAPS_EXCL_ZONE1, z) ? TFL_WEEKLY_CAPS_EXCL_ZONE1[z] : null;
+    if (!Number.isFinite(we) || we <= 0) {
+      errors.push(`TFL_WEEKLY_CAPS_EXCL_ZONE1[${z}]: missing or invalid cap`);
+      continue;
+    }
+    if (we > TFL_WEEKLY_CAPS_BY_ZONE[z]) {
+      errors.push(`TFL_WEEKLY_CAPS_EXCL_ZONE1[${z}]: £${we} > incl. Zone 1 £${TFL_WEEKLY_CAPS_BY_ZONE[z]}`);
+    }
+    if (we < prevExcl) errors.push(`TFL_WEEKLY_CAPS_EXCL_ZONE1[${z}]: cap decreased (£${prevExcl} -> £${we})`);
+    prevExcl = we;
+  }
+
+  if (TFL_DAY_TRAVELCARDS) {
+    let prevAny = 0;
+    let prevOff = 0;
+    for (let z = 4; z <= 6; z++) {
+      const tc = Object.hasOwn(TFL_DAY_TRAVELCARDS, z) ? TFL_DAY_TRAVELCARDS[z] : null;
+      if (!tc || !Number.isFinite(tc.anytime) || !Number.isFinite(tc.offPeak)) {
+        errors.push(`TFL_DAY_TRAVELCARDS[${z}]: missing or invalid entry`);
+        continue;
+      }
+      if (tc.offPeak > tc.anytime) errors.push(`TFL_DAY_TRAVELCARDS[${z}]: offPeak (£${tc.offPeak}) > anytime (£${tc.anytime})`);
+      if (tc.anytime < prevAny) errors.push(`TFL_DAY_TRAVELCARDS[${z}]: anytime decreased`);
+      if (tc.offPeak < prevOff) errors.push(`TFL_DAY_TRAVELCARDS[${z}]: offPeak decreased`);
+      prevAny = tc.anytime;
+      prevOff = tc.offPeak;
+    }
+  }
+
+  let prevNrPeak = 0;
+  for (const key of REQUIRED_NR_MIXED_KEYS) {
+    const row = Object.hasOwn(NR_MIXED_TARIFFS, key) ? NR_MIXED_TARIFFS[key] : null;
+    if (!row) {
+      errors.push(`NR_MIXED_TARIFFS["${key}"]: missing required Zone 1-6 / dual-zone key`);
+      continue;
+    }
+    const baseZone = Number(key.split('/')[0]);
+    const expDaily = TFL_DAILY_CAPS_BY_ZONE[baseZone];
+    const expWeekly = TFL_WEEKLY_CAPS_BY_ZONE[baseZone];
+    if (!Number.isFinite(row.peakSingle) || row.peakSingle <= 0) {
+      errors.push(`NR_MIXED_TARIFFS["${key}"]: invalid peakSingle (${row.peakSingle})`);
+    } else if (!key.includes('/')) {
+      if (row.peakSingle < prevNrPeak) errors.push(`NR_MIXED_TARIFFS["${key}"]: peakSingle decreased (£${prevNrPeak} -> £${row.peakSingle})`);
+      prevNrPeak = row.peakSingle;
+    }
+    if (row.offPeakSingle === null) {
+      if (row.youthOffPeakSingle !== null) {
+        errors.push(`NR_MIXED_TARIFFS["${key}"]: youthOffPeakSingle must be null when offPeakSingle is null`);
+      }
+      if (FARE_PROVENANCE && row.offPeakProvenance !== FARE_PROVENANCE.CHECK_CONTACTLESS) {
+        errors.push(`NR_MIXED_TARIFFS["${key}"]: null offPeakSingle must carry offPeakProvenance="${FARE_PROVENANCE.CHECK_CONTACTLESS}"`);
+      }
+    } else {
+      if (!Number.isFinite(row.offPeakSingle) || row.offPeakSingle <= 0 || row.offPeakSingle > row.peakSingle) {
+        errors.push(`NR_MIXED_TARIFFS["${key}"]: invalid offPeakSingle (${row.offPeakSingle})`);
+      }
+      const expYouth = oysterDiscountSingle(row.offPeakSingle);
+      if (row.youthOffPeakSingle !== expYouth) {
+        errors.push(`NR_MIXED_TARIFFS["${key}"]: youthOffPeakSingle (£${row.youthOffPeakSingle}) !== oysterDiscountSingle(£${row.offPeakSingle}) (£${expYouth})`);
+      }
+    }
+    if (row.dailyPeakCap !== expDaily.peak || row.dailyOffPeakCap !== expDaily.offPeak || row.youthOffPeakDailyCap !== expDaily.railcardOffPeak || row.weeklyCap !== expWeekly) {
+      errors.push(`NR_MIXED_TARIFFS["${key}"]: caps do not match Zone ${baseZone} canonical TfL caps`);
+    }
+    if (row.weeklyCap > 5 * row.dailyPeakCap + WEEKLY_CAP_5X_TOLERANCE) {
+      errors.push(`NR_MIXED_TARIFFS["${key}"]: weeklyCap (£${row.weeklyCap}) > 5 * dailyPeakCap + £${WEEKLY_CAP_5X_TOLERANCE}`);
+    }
+  }
+
+  for (let z = 1; z <= 6; z++) {
+    const stn = STATIONS.find((s) => s.name === `TfL Zone ${z}`);
+    if (!stn) {
+      errors.push(`STATIONS missing "TfL Zone ${z}"`);
+      continue;
+    }
+    const via1 = TFL_PAYG_ZONAL_FARES.via1[z];
+    const daily = TFL_DAILY_CAPS_BY_ZONE[z];
+    const expYouth = oysterDiscountSingle(stn.tubeOffPeakSingle);
+    if (stn.tubePeakSingle !== via1.peak || stn.tubeOffPeakSingle !== via1.offPeak) {
+      errors.push(`STATIONS "TfL Zone ${z}": singles (${stn.tubePeakSingle}/${stn.tubeOffPeakSingle}) !== TFL_PAYG_ZONAL_FARES.via1[${z}] (${via1.peak}/${via1.offPeak})`);
+    }
+    if (stn.tubeYouthOffPeakSingle !== expYouth) {
+      errors.push(`STATIONS "TfL Zone ${z}": tubeYouthOffPeakSingle (£${stn.tubeYouthOffPeakSingle}) !== oysterDiscountSingle(£${stn.tubeOffPeakSingle}) (£${expYouth})`);
+    }
+    if (stn.paygDailyPeakCap !== daily.peak || stn.paygDailyOffPeakCap !== daily.offPeak || stn.paygYouthOffPeakDailyCap !== daily.railcardOffPeak || stn.paygWeeklyCap !== TFL_WEEKLY_CAPS_BY_ZONE[z]) {
+      errors.push(`STATIONS "TfL Zone ${z}": caps disagree with canonical Zone ${z} cap tables`);
+    }
+  }
+}
+
+function checkPathfinderParity(data, priceFn, errors) {
+  const { TFL_PAYG_ZONAL_FARES, NR_MIXED_TARIFFS, oysterDiscountSingle } = data;
+  if (typeof priceFn !== 'function') return;
+
+  for (let z = 1; z <= 6; z++) {
+    const via1 = TFL_PAYG_ZONAL_FARES.via1[z];
+    const p = priceFn({ minZone: 1, maxZone: z, enteredZone1: true, usedNR: false, usedTfL: true, window: 'peak', railcard: 'None' });
+    const o = priceFn({ minZone: 1, maxZone: z, enteredZone1: true, usedNR: false, usedTfL: true, window: 'offpeak', railcard: 'None' });
+    const rc = priceFn({ minZone: 1, maxZone: z, enteredZone1: true, usedNR: false, usedTfL: true, window: 'offpeak', railcard: '16-25 Railcard' });
+    const rcLegacy = priceFn({ minZone: 1, maxZone: z, enteredZone1: true, usedNR: false, usedTfL: true, window: 'offpeak', railcard: '16-25' });
+    if (p !== via1.peak) errors.push(`pathfinder via1 Z1-${z} peak (${p}) !== data.js (${via1.peak})`);
+    if (o !== via1.offPeak) errors.push(`pathfinder via1 Z1-${z} offPeak (${o}) !== data.js (${via1.offPeak})`);
+    if (rc !== oysterDiscountSingle(via1.offPeak) || rcLegacy !== rc) {
+      errors.push(`pathfinder via1 Z1-${z} railcard (${rc}/${rcLegacy}) !== oysterDiscountSingle (${oysterDiscountSingle(via1.offPeak)})`);
+    }
+
+    const nr = NR_MIXED_TARIFFS[String(z)];
+    const np = priceFn({ minZone: 1, maxZone: z, enteredZone1: true, usedNR: true, usedTfL: true, window: 'peak', railcard: 'None' });
+    const no = priceFn({ minZone: 1, maxZone: z, enteredZone1: true, usedNR: true, usedTfL: true, window: 'offpeak', railcard: 'None' });
+    if (np !== nr.peakSingle) errors.push(`pathfinder NR mixed Z1-${z} peak (${np}) !== data.js (${nr.peakSingle})`);
+    if (no !== nr.offPeakSingle) errors.push(`pathfinder NR mixed Z1-${z} offPeak (${no}) !== data.js (${nr.offPeakSingle})`);
+  }
+
+  for (let zLow = 2; zLow <= 6; zLow++) {
+    for (let zHigh = zLow; zHigh <= 6; zHigh++) {
+      const expected = TFL_PAYG_ZONAL_FARES.notVia1[zHigh - zLow + 1];
+      const p = priceFn({ minZone: zLow, maxZone: zHigh, enteredZone1: false, usedNR: false, usedTfL: true, window: 'peak', railcard: 'None' });
+      const o = priceFn({ minZone: zLow, maxZone: zHigh, enteredZone1: false, usedNR: false, usedTfL: true, window: 'offpeak', railcard: 'None' });
+      if (p !== expected.peak) errors.push(`pathfinder notVia1 Z${zLow}-${zHigh} peak (${p}) !== data.js (${expected.peak})`);
+      if (o !== expected.offPeak) errors.push(`pathfinder notVia1 Z${zLow}-${zHigh} offPeak (${o}) !== data.js (${expected.offPeak})`);
+    }
+  }
+
+  const z7 = priceFn({ minZone: 1, maxZone: 7, enteredZone1: true, usedNR: false, usedTfL: true, window: 'peak', railcard: 'None' });
+  if (z7 !== null) errors.push(`pathfinder Z1-7 must return null rather than clamping/falling back (got ${z7})`);
+}
+
+function checkNoDuplicateTariffTables(errors) {
+  const jsDir = path.join(ROOT_DIR, 'public', 'js');
+  if (!fs.existsSync(jsDir)) return;
+  const dupTableRe = /\bconst\s+(TFL_ONLY_FARES|NR_MIXED_FARES|TFL_PAYG_ZONAL_FARES|NR_MIXED_TARIFFS)\b/;
+  for (const file of fs.readdirSync(jsDir)) {
+    if (!file.endsWith('.js') || file === 'data.js') continue;
+    const src = fs.readFileSync(path.join(jsDir, file), 'utf8');
+    if (dupTableRe.test(src)) {
+      errors.push(`public/js/${file}: contains duplicate hardcoded TfL fare table (must import from data.js)`);
+    }
+    // Note: engine.js's duplicate floorTo5p is removed in TICK-P13-08 (Wave 13.3); guard pathfinder.js now.
+    if (file === 'pathfinder.js' && /\bfunction\s+floorTo5p\s*\(/.test(src)) {
+      errors.push('public/js/pathfinder.js: contains duplicate floorTo5p() (must import from data.js)');
+    }
+  }
+}
+
+export function verifyFares(data = defaultData, opts = {}) {
   const {
     FARES_DB,
     STATIONS,
@@ -291,6 +512,13 @@ export function verifyFares(data = defaultData) {
   checkSeasonFares(SEASON_FARES, stationByName, errors);
   checkRouteMeta(ROUTE_META, STATIONS, stationByName, errors);
   checkFaresMeta(FARES_META, FARES_DB, STATIONS, errors);
+  if (data === defaultData || opts.checkTflSsot) {
+    checkTflTariffSsot(data, errors);
+    checkPathfinderParity(data, opts.priceCrossLondonPath || defaultPriceCrossLondonPath, errors);
+  }
+  if (data === defaultData || opts.checkDuplicateTables) {
+    checkNoDuplicateTariffTables(errors);
+  }
 
   return {
     ok: errors.length === 0,

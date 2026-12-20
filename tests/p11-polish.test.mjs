@@ -95,10 +95,21 @@ import fs from 'node:fs';
 
 test('sw.js serves page shells cache-first and only keeps shells whose files are cached', async () => {
   const src = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const pick = (name) => src.slice(src.indexOf(`function ${name}(`), src.indexOf('\n}\n', src.indexOf(`function ${name}(`)) + 2);
-  const shellKey = new Function(`${pick('shellKey')}; return shellKey;`)();
+  const pick = (name) => {
+    const start = src.indexOf(`function ${name}(`);
+    const endMatch = /\n\}\n/.exec(src.slice(start));
+    assert.ok(start >= 0 && endMatch, `could not find function ${name}`);
+    return src.slice(start, start + endMatch.index + endMatch[0].length);
+  };
+  const setMatch = /const SPA_SHELL_PATHS = new Set\(\[[\s\S]*?\]\);/.exec(src);
+  assert.ok(setMatch, 'could not find SPA_SHELL_PATHS');
+  const shellKey = new Function(`${setMatch[0]}\n${pick('shellKey')}; return shellKey;`)();
   assert.equal(shellKey('/'), '/');
   assert.equal(shellKey('/index.html'), '/');
+  assert.equal(shellKey('/calculator'), '/');
+  assert.equal(shellKey('/planner'), '/');
+  assert.equal(shellKey('/cross-london'), '/');
+  assert.equal(shellKey('/fares'), '/');
   assert.equal(shellKey('/why-this-price'), '/why-this-price.html');
   assert.equal(shellKey('/404.html'), null);
   const shellAssetsCached = new Function(`return async ${pick('shellAssetsCached')};`)();

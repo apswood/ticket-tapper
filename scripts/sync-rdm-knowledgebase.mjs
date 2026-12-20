@@ -14,9 +14,39 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT_FILE = path.join(ROOT, 'public', 'js', 'rdm-stations.js');
+const TFL_ZONES_FILE = path.join(ROOT, 'public', 'js', 'tfl-zones.js');
+const DEFAULT_RDM_KB_ENDPOINT =
+  'https://api1.raildata.org.uk/1010-knowlegebase-stations-xml-feed1_1/4.0/stations.json';
+const ALLOWED_RDM_HOST = 'api1.raildata.org.uk';
+
+export function validateRdmEndpoint(endpoint) {
+  if (typeof endpoint !== 'string' || !endpoint.trim()) {
+    throw new Error('Invalid RDM_KB_ENDPOINT: must be a non-empty https URL on api1.raildata.org.uk');
+  }
+  let parsed;
+  try {
+    parsed = new URL(endpoint.trim());
+  } catch {
+    throw new Error(`Invalid RDM_KB_ENDPOINT URL: "${endpoint.slice(0, 80)}"`);
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error(`Disallowed RDM_KB_ENDPOINT protocol "${parsed.protocol}" (https: required)`);
+  }
+  if (parsed.hostname.toLowerCase() !== ALLOWED_RDM_HOST) {
+    throw new Error(`Disallowed RDM_KB_ENDPOINT host "${parsed.hostname}" (only ${ALLOWED_RDM_HOST} is permitted)`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Disallowed credentials in RDM_KB_ENDPOINT URL');
+  }
+  if (parsed.port && parsed.port !== '443') {
+    throw new Error(`Disallowed RDM_KB_ENDPOINT port "${parsed.port}" (only default HTTPS port 443 is permitted)`);
+  }
+  return parsed.toString();
+}
 
 export const RDM_LICENCE_NOTICE = Object.freeze({
   publisher: 'Rail Delivery Group',
@@ -44,7 +74,7 @@ const BASELINE_STATIONS = [
   { crs: 'PAD', name: 'London Paddington', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'Step-free concourse & Elizabeth line interchange.' },
   { crs: 'LST', name: 'London Liverpool Street', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'Step-free concourse; Elizabeth line & Overground interchange.' },
   { crs: 'VXH', name: 'Vauxhall', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'SWR + Victoria line interchange (Zone 1/2).' },
-  { crs: 'EAL', name: 'Ealing Broadway', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'Zone 3 Elizabeth line, GWR, Central & District interchange.' },
+  { crs: 'EAL', name: 'Ealing Broadway', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: true, notes: 'Zone 3 Elizabeth line, GWR, Central & District interchange; Pink Card Readers.' },
   // Orbital / Zone 1 Avoidance & Pink Reader Hubs
   { crs: 'FPK', name: 'Finsbury Park', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: false, notes: 'Zone 2 Great Northern, Thameslink, Victoria & Piccadilly hub.' },
   { crs: 'CLJ', name: 'Clapham Junction', stepFree: 'full', tvm: true, todCollect: true, eticketGates: true, ticketOffice: true, oyster: true, contactless: true, pinkReader: true, notes: 'Key Zone 2 orbital interchange (SWR, Southern, Overground); Pink Card Readers on Overground platforms.' },
@@ -113,9 +143,9 @@ export function normalizeRdmStation(raw) {
       : stepFreeRaw.includes('partial')
         ? 'partial'
         : 'unknown';
-  return {
+  const out = {
     crs,
-    name: String(raw.name || raw.stationName || crs).trim(),
+    name: String(raw.name || raw.stationName || crs).replace(/[\u0000-\u001F\u007F]/g, '').trim(),
     stepFree,
     tvm: Boolean(raw.tvm ?? raw.ticketMachine ?? true),
     todCollect: Boolean(raw.todCollect ?? raw.ticketOnDeparture ?? raw.tvm ?? false),
@@ -124,11 +154,37 @@ export function normalizeRdmStation(raw) {
     oyster: Boolean(raw.oyster ?? false),
     contactless: Boolean(raw.contactless ?? false),
     pinkReader: Boolean(raw.pinkReader ?? false),
-    notes: String(raw.notes || '').trim(),
+    notes: String(raw.notes || '').replace(/[\u0000-\u001F\u007F]/g, '').trim(),
   };
+  if (raw.zone) out.zone = String(raw.zone).replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  const lat = Number(raw.lat);
+  const lon = Number(raw.lon);
+  if (
+    raw.lat !== null &&
+    raw.lat !== undefined &&
+    raw.lat !== '' &&
+    raw.lon !== null &&
+    raw.lon !== undefined &&
+    raw.lon !== '' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    lat >= 49.8 &&
+    lat <= 60.9 &&
+    lon >= -8.7 &&
+    lon <= 1.8
+  ) {
+    out.lat = +lat.toFixed(5);
+    out.lon = +lon.toFixed(5);
+  }
+  return out;
 }
 
 export function buildRdmStationsModule(stations, { source = 'curated-snapshot', generatedAt = '2026-12-07T00:00:00Z' } = {}) {
+  const safeSource = String(source).replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  const safeGeneratedAt = String(generatedAt).replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}(?:T[\d:.+-]+Z?)?$/.test(safeGeneratedAt)) {
+    throw new Error(`Invalid generatedAt timestamp: "${safeGeneratedAt.slice(0, 40)}"`);
+  }
   const byCrs = {};
   for (const s of stations) {
     const norm = normalizeRdmStation(s);
@@ -139,14 +195,15 @@ export function buildRdmStationsModule(stations, { source = 'curated-snapshot', 
   for (const k of sortedKeys) sortedMap[k] = byCrs[k];
 
   const meta = {
-    source,
-    generatedAt,
+    source: safeSource,
+    generatedAt: safeGeneratedAt,
     stationCount: sortedKeys.length,
     ...RDM_LICENCE_NOTICE,
   };
 
   return `// AUTO-GENERATED by scripts/sync-rdm-knowledgebase.mjs — DO NOT EDIT BY HAND.
 // Attribution: Powered by National Rail via Rail Data Marketplace (Publisher: Rail Delivery Group).
+// London zone & coordinate enrichment: Powered by TfL Open Data (Open Government Licence v2).
 // Non-endorsement: Neither Rail Delivery Group nor National Rail endorses Ticket Tapper.
 // Disclaimer: Licensed data is provided on an "as is" basis without warranty of accuracy or fitness for purpose.
 
@@ -161,12 +218,31 @@ export function getRdmStationInfo(crs) {
 `;
 }
 
+async function loadTflEnrichmentByCrs() {
+  if (!fs.existsSync(TFL_ZONES_FILE)) return new Map();
+  const mod = await import(pathToFileURL(TFL_ZONES_FILE).href);
+  const byCrs = new Map();
+  for (const st of mod.TFL_STATIONS || []) {
+    if (!st.crs) continue;
+    // Prefer National Rail / Elizabeth line record if a hub shares a CRS across modes
+    const existing = byCrs.get(st.crs);
+    if (!existing || (st.isNr && !existing.isNr)) {
+      byCrs.set(st.crs, st);
+    }
+  }
+  // STP shares the King's Cross St Pancras hub in TfL Stations.csv
+  const kgx = byCrs.get('KGX');
+  if (kgx && !byCrs.has('STP')) {
+    byCrs.set('STP', { zone: kgx.zone, lat: kgx.lat, lon: kgx.lon });
+  }
+  return byCrs;
+}
+
 async function fetchLiveKnowledgebase(apiKey) {
-  const endpoint =
-    process.env.RDM_KB_ENDPOINT ||
-    'https://api1.raildata.org.uk/1010-knowlegebase-stations-xml-feed1_1/4.0/stations.json';
+  const endpoint = validateRdmEndpoint(process.env.RDM_KB_ENDPOINT || DEFAULT_RDM_KB_ENDPOINT);
   const res = await fetch(endpoint, {
     headers: { 'x-apikey': apiKey, Accept: 'application/json' },
+    redirect: 'error',
   });
   if (!res.ok) {
     throw new Error(`RDM Knowledgebase API returned HTTP ${res.status}`);
@@ -187,7 +263,7 @@ async function main() {
   const apiKey = process.env.RDM_KB_API_KEY;
   let stations = BASELINE_STATIONS;
   let source = 'curated-snapshot';
-  let generatedAt = '2026-12-07T00:00:00Z';
+  let generatedAt = '2026-12-20T00:00:00Z';
 
   if (apiKey && !apiKey.startsWith('your-')) {
     console.log('Fetching live RDM Knowledgebase Stations...');
@@ -196,12 +272,24 @@ async function main() {
     generatedAt = new Date().toISOString();
   }
 
-  const content = buildRdmStationsModule(stations, { source, generatedAt });
+  const tflByCrs = await loadTflEnrichmentByCrs();
+  const enriched = stations.map((s) => {
+    const tfl = tflByCrs.get(s.crs);
+    if (!tfl) return s;
+    return {
+      ...s,
+      zone: s.zone || tfl.zone,
+      lat: s.lat ?? tfl.lat,
+      lon: s.lon ?? tfl.lon,
+    };
+  });
+
+  const content = buildRdmStationsModule(enriched, { source, generatedAt });
   fs.writeFileSync(OUT_FILE, content, 'utf8');
-  console.log(`Wrote ${path.relative(ROOT, OUT_FILE)} (${stations.length} stations, source=${source}).`);
+  console.log(`Wrote ${path.relative(ROOT, OUT_FILE)} (${enriched.length} stations, ${enriched.filter((s) => s.lat != null).length} with verified TfL coords, source=${source}).`);
 }
 
-if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, '/')}` || process.argv[1]?.endsWith('sync-rdm-knowledgebase.mjs')) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   main().catch((err) => {
     console.error(err);
     process.exit(1);

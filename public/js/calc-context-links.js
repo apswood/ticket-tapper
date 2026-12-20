@@ -1,9 +1,58 @@
 import { $, escapeHtml } from './ui-utils.js';
 import { MULTI_TERMINUS_GROUPS } from './journey-planner.js';
-import { LONDON_NODES } from './london-graph.js';
 import { RDM_STATIONS } from './rdm-stations.js';
-import { findSameNlcOsis, findOsiBetween } from './osi-data.js';
-import { resolveStation } from './tfl-lookup.js?v=5';
+import { resolveStation } from './tfl-lookup.js';
+
+// Shared lazy state keeps london-graph.js and osi-data.js out of the static boot graph
+const CTX_STATE_KEY = Symbol.for('ticket-tapper.calcContextState');
+const ctxState = (globalThis[CTX_STATE_KEY] ||= {
+  londonNodes: null,
+  findOsiBetween: null,
+  findSameNlcOsis: null,
+  loaded: false,
+  loadPromise: null,
+});
+
+export async function ensureContextDataLoaded() {
+  if (ctxState.loaded) {
+    return {
+      londonNodes: ctxState.londonNodes,
+      findOsiBetween: ctxState.findOsiBetween,
+      findSameNlcOsis: ctxState.findSameNlcOsis,
+    };
+  }
+  if (!ctxState.loadPromise) {
+    ctxState.loadPromise = Promise.all([
+      import('./london-graph.js'),
+      import('./osi-data.js'),
+    ])
+      .then(([graphMod, osiMod]) => {
+        ctxState.londonNodes = graphMod.LONDON_NODES || null;
+        ctxState.findOsiBetween = osiMod.findOsiBetween || null;
+        ctxState.findSameNlcOsis = osiMod.findSameNlcOsis || null;
+        ctxState.loaded = true;
+        return {
+          londonNodes: ctxState.londonNodes,
+          findOsiBetween: ctxState.findOsiBetween,
+          findSameNlcOsis: ctxState.findSameNlcOsis,
+        };
+      })
+      .catch((err) => {
+        ctxState.loadPromise = null;
+        throw err;
+      });
+  }
+  return ctxState.loadPromise;
+}
+
+export function isContextDataLoaded() {
+  return ctxState.loaded;
+}
+
+// Warm lazily in the background without adding static boot/modulepreload requests
+void ensureContextDataLoaded().catch(() => {});
+
+let renderToken = 0;
 
 function normStationKey(str) {
   return String(str || '')
@@ -15,19 +64,21 @@ function normStationKey(str) {
 }
 
 function resolveLondonNodeId(station, tflName) {
+  const nodes = ctxState.londonNodes;
+  if (!nodes) return null;
   const candidates = [tflName, station?.crs, station?.name].filter(Boolean);
   for (const c of candidates) {
     const upper = String(c).trim().toUpperCase();
-    if (LONDON_NODES[upper]) return upper;
-    if (upper === 'STP') return 'KGX';
+    if (Object.hasOwn(nodes, upper)) return upper;
     const key = normStationKey(c);
     if (!key) continue;
-    if (key.includes('st pancras') || key.includes('kings cross') || key.includes("king's cross")) return 'KGX';
+    if (key.includes('kings cross') || key.includes('king s cross')) return 'KGX';
+    if (key.includes('st pancras')) return Object.hasOwn(nodes, 'STP') ? 'STP' : 'KGX';
     if (key.includes('highbury') && key.includes('islington')) return 'HHY';
     if (key.includes('shepherd') && key.includes('bush')) return 'SPB';
-    if (key.includes('earls court') || key.includes("earl's court")) return 'ECT';
+    if (key.includes('earls court') || key.includes('earl s court')) return 'ECT';
     if (key === 'east putney') return 'EPU';
-    for (const node of Object.values(LONDON_NODES)) {
+    for (const node of Object.values(nodes)) {
       if (normStationKey(node.name) === key) return node.id;
     }
   }
@@ -76,6 +127,7 @@ function mapPathfinderRailcard(rc) {
 
 export function buildContextualLinksData(res) {
   if (!res || res.sameStation || res.walkingEgg) return { links: [], osiHints: [] };
+  if (!ctxState.loaded) void ensureContextDataLoaded().catch(() => {});
 
   const links = [];
   const fromCrs = resolveNrCrs(res.fromStn, res.input?.fromTflName);
@@ -107,7 +159,7 @@ export function buildContextualLinksData(res) {
     const qs = new URLSearchParams(params).toString();
     links.push({
       kind: 'planner',
-      href: `#planner?${qs}`,
+      href: `/planner?${qs}`,
       label: `Next trains to ${destLabel} (${plannerDest})`,
     });
   }
@@ -130,33 +182,37 @@ export function buildContextualLinksData(res) {
     const rc = mapPathfinderRailcard(res.input?.railcard);
     if (hasDistinctNodes) {
       const qs = new URLSearchParams({ from: nFrom, to: nTo, window: win, rc }).toString();
-      const fromName = LONDON_NODES[nFrom]?.name || nFrom;
-      const toName = LONDON_NODES[nTo]?.name || nTo;
+      const nodes = ctxState.londonNodes;
+      const fromName = (nodes && Object.hasOwn(nodes, nFrom) && nodes[nFrom]?.name) || nFrom;
+      const toName = (nodes && Object.hasOwn(nodes, nTo) && nodes[nTo]?.name) || nTo;
       links.push({
         kind: 'cross-london',
-        href: `#cross-london?${qs}`,
+        href: `/cross-london?${qs}`,
         label: `Cross-London routes (${fromName} to ${toName})`,
       });
     } else {
       const qs = new URLSearchParams({ window: win, rc }).toString();
       links.push({
         kind: 'cross-london',
-        href: `#cross-london?${qs}`,
+        href: `/cross-london?${qs}`,
         label: 'Explore cross-London routes',
       });
     }
   }
 
   const osiHints = [];
-  const pairOsi = (fromCrs || nFrom) && (toCrs || nTo) ? findOsiBetween(nFrom || fromCrs, nTo || toCrs) : null;
+  const pairOsi =
+    ctxState.findOsiBetween && (fromCrs || nFrom) && (toCrs || nTo)
+      ? ctxState.findOsiBetween(nFrom || fromCrs, nTo || toCrs)
+      : null;
   if (pairOsi) {
     osiHints.push(`${pairOsi.nameA} <-> ${pairOsi.nameB} (${pairOsi.mins} min ${pairOsi.type})`);
-  } else {
+  } else if (ctxState.findSameNlcOsis) {
     const checkKeys = [
       ...new Set([plannerDest, nFrom, nTo, res.input?.fromTflName, res.input?.toTflName].filter(Boolean)),
     ];
     for (const k of checkKeys) {
-      const same = findSameNlcOsis(k);
+      const same = ctxState.findSameNlcOsis(k);
       if (same.length > 0) {
         osiHints.push(`Same-station OSI at ${same[0].nameA} (${same[0].minsAB} min ${same[0].type})`);
         break;
@@ -170,20 +226,29 @@ export function buildContextualLinksData(res) {
 export function renderContextualLinks(res) {
   const slot = $('calc-context-links');
   if (!slot) return;
+  const token = ++renderToken;
   const { links, osiHints } = buildContextualLinksData(res);
   if (links.length === 0) {
     slot.hidden = true;
     slot.innerHTML = '';
-    return;
+  } else {
+    const linksHtml = links
+      .map((l) => `<a class="btn compact calc-context-link" href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
+      .join('');
+    const osiBadgeHtml = osiHints.length
+      ? `<span class="pill osi" title="TfL Out-of-Station Interchange window">OSI</span><span class="calc-context-osi">${escapeHtml(osiHints[0])}</span>`
+      : '';
+
+    slot.hidden = false;
+    slot.innerHTML = `<span class="calc-context-label">Live &amp; routing tools</span>${linksHtml}${osiBadgeHtml}`;
   }
-
-  const linksHtml = links
-    .map((l) => `<a class="btn compact calc-context-link" href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
-    .join('');
-  const osiBadgeHtml = osiHints.length
-    ? `<span class="pill osi" title="TfL Out-of-Station Interchange window">OSI</span><span class="calc-context-osi">${escapeHtml(osiHints[0])}</span>`
-    : '';
-
-  slot.hidden = false;
-  slot.innerHTML = `<span class="calc-context-label">Live &amp; routing tools</span>${linksHtml}${osiBadgeHtml}`;
+  if (!ctxState.loaded) {
+    ensureContextDataLoaded()
+      .then(() => {
+        if (token === renderToken && $('calc-context-links') === slot) {
+          renderContextualLinks(res);
+        }
+      })
+      .catch(() => {});
+  }
 }

@@ -23,7 +23,8 @@ import { STATIONS } from './data.js';
 import { stationNameFor, allPatternStations } from './line-patterns.js';
 import { routeDiagram, renderRouteRow } from './planner-route.js';
 import { createNfDashboard, filterRows } from './nf-dashboard.js';
-import { skeletonHtml, emptyStateHtml } from './ui-utils.js';
+import { skeletonHtml, emptyStateHtml, escapeHtml } from './ui-utils.js';
+import { enhanceStationSelect } from './station-picker.js';
 
 const MAX_ORIGINS = 6;
 const GROUP_ORDER = PLANNER_LINE_GROUPS;
@@ -214,13 +215,29 @@ function bindDashboardEvents() {
 
 const byId = (id) => document.getElementById(id);
 
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+/** Finite number rendered as text, else the fallback (never NaN / undefined in markup). */
+function num(val, fallback = '-') {
+  const n = Number(val);
+  return val !== null && val !== '' && typeof val !== 'boolean' && Number.isFinite(n) ? escapeHtml(String(Math.round(n))) : fallback;
+}
+
+/** Strict 24-hour HH:MM (00-23 : 00-59) or null. */
+export function validHHMM(raw) {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(raw ?? '').trim());
+  return m ? `${m[1]}:${m[2]}` : null;
+}
+
+/** Real calendar date YYYY-MM-DD or null. */
+export function validIsoDate(raw) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw ?? '').trim());
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? `${m[1]}-${m[2]}-${m[3]}` : null;
+}
+
+function getOwn(obj, key) {
+  return obj && typeof obj === 'object' && typeof key === 'string' && Object.hasOwn(obj, key) ? obj[key] : undefined;
 }
 
 function formatGbp(val) {
@@ -244,8 +261,9 @@ const LIVE_REFRESH_MS = 60_000;
 let liveRefreshTimer = null;
 
 function hhmmToMinutes(hhmm) {
-  const m = /^(\d{2}):(\d{2})$/.exec(String(hhmm || ''));
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  const valid = validHHMM(hhmm);
+  if (!valid) return null;
+  return Number(valid.slice(0, 2)) * 60 + Number(valid.slice(3, 5));
 }
 
 /** True once a live service has left its origin (actual departure, "Departed", or expected time passed). */
@@ -313,7 +331,7 @@ function normalizedSplitCrs() {
 
 function suggestedOriginsFor(destCrs) {
   const dest = String(destCrs || '').toUpperCase();
-  const preset = MULTI_TERMINUS_GROUPS[dest];
+  const preset = getOwn(MULTI_TERMINUS_GROUPS, dest);
   if (preset) return preset.origins;
   if (['SLO', 'MAI', 'HAY'].includes(dest)) {
     return ['PAD', 'EAL', 'ZFD', 'LST'].filter((c) => c !== dest);
@@ -328,13 +346,13 @@ function suggestedOriginsFor(destCrs) {
     PDL: ['WAT', 'VXH', 'CLJ'],
     WRL: ['WAT', 'VXH', 'CLJ'],
   };
-  if (byRoute[route]) return byRoute[route].filter((c) => c !== dest);
+  if (route && Object.hasOwn(byRoute, route)) return byRoute[route].filter((c) => c !== dest);
   return ['KGX', 'STP', 'PAD', 'VIC', 'WAT', 'LST'].filter((c) => c !== dest).slice(0, 4);
 }
 
 function defaultSelectedOriginsFor(destCrs) {
   const dest = String(destCrs || '').toUpperCase();
-  const preset = MULTI_TERMINUS_GROUPS[dest];
+  const preset = getOwn(MULTI_TERMINUS_GROUPS, dest);
   if (preset) return [...(preset.defaultOrigins || preset.origins)];
   return suggestedOriginsFor(dest).slice(0, 3);
 }
@@ -356,7 +374,7 @@ function destLabelFor(crs) {
   const c = String(crs || '').trim().toUpperCase();
   const sName = stationNameFor(c);
   return (
-    MULTI_TERMINUS_GROUPS[c]?.label ||
+    getOwn(MULTI_TERMINUS_GROUPS, c)?.label ||
     getRdmStationInfo(c)?.name ||
     STATIONS.find((s) => s.crs === c)?.name ||
     (sName !== c ? sName : c)
@@ -460,7 +478,7 @@ function renderOriginSelector() {
   }
 
   if (metaEl) {
-    const preset = MULTI_TERMINUS_GROUPS[dest];
+    const preset = getOwn(MULTI_TERMINUS_GROUPS, dest);
     const lineNote = preset?.lineSummary ? `${preset.lineSummary} · ` : '';
     metaEl.textContent = `${lineNote}${plannerState.selectedOrigins.length} of ${MAX_ORIGINS} origins selected`;
   }
@@ -499,12 +517,13 @@ function syncControlsFromState() {
 
   const splitInput = byId('planner-split-crs');
   if (splitInput && splitInput.value.toUpperCase() !== plannerState.splitCrs) {
-    splitInput.value = plannerState.splitCrs;
+    const unknownOpt = splitInput.tagName === 'SELECT' && ![...splitInput.options].some((o) => o.value === plannerState.splitCrs);
+    if (!unknownOpt) splitInput.value = plannerState.splitCrs;
   }
   const splitHint = byId('planner-split-hint');
   if (splitHint) {
     const raw = String(plannerState.splitCrs || '').trim().toUpperCase();
-    splitHint.textContent = raw.length > 0 && !/^[A-Z]{3}$/.test(raw) ? 'Enter 3-letter CRS (e.g. FPK)' : '';
+    splitHint.textContent = raw.length > 0 && !/^[A-Z]{3}$/.test(raw) ? 'Enter a 3-letter station code (e.g. FPK) or pick a station' : '';
   }
 }
 
@@ -555,14 +574,14 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
     const q = ranked.quickest;
     if (q) {
       const tier = q.cheapestValidTier;
-      const walkNote = q.walkMinutes > 0 ? ` (+${q.walkMinutes} min walk)` : '';
+      const walkNote = Number.isFinite(Number(q.walkMinutes)) && Number(q.walkMinutes) > 0 ? ` (+${num(q.walkMinutes)} min walk)` : '';
       const etdNote = q.etd && !/^on time$/i.test(q.etd) ? ` · Exp ${q.etd}` : '';
       quickestEl.innerHTML = `
         <div class="planner-card-head">
           <span class="pill accent">Quickest Arrival</span>
           <span class="crs-tag">${escapeHtml(q.originCrs)}</span>
         </div>
-        <div class="planner-card-main num">Arr ${escapeHtml(q.estimatedArrival)} <small>(${escapeHtml(String(q.totalDoorToDoorMins))} min door-to-door)</small></div>
+        <div class="planner-card-main num">Arr ${escapeHtml(q.estimatedArrival)} <small>(${num(q.totalDoorToDoorMins)} min door-to-door)</small></div>
         <div class="planner-card-sub">
           Dep <strong>${escapeHtml(q.std)}</strong>${escapeHtml(etdNote)} from ${escapeHtml(q.originName)}${escapeHtml(walkNote)}
         </div>
@@ -632,7 +651,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
                 ${others
                   .map((o) => {
                     const fare = o.cheapestValidTier ? ` · ${escapeHtml(formatGbp(o.cheapestValidTier.price))}` : '';
-                    return `<li><span class="planner-also-label">also from</span> <span class="crs-tag">${escapeHtml(o.originCrs)}</span> <strong class="num">${escapeHtml(o.std)}</strong> <span class="planner-also-meta num">${escapeHtml(String(o.journeyMinutes))} min${fare}</span></li>`;
+                    return `<li><span class="planner-also-label">also from</span> <span class="crs-tag">${escapeHtml(o.originCrs)}</span> <strong class="num">${escapeHtml(o.std)}</strong> <span class="planner-also-meta num">${num(o.journeyMinutes)} min${fare}</span></li>`;
                   })
                   .join('')}
               </ul>`
@@ -657,8 +676,8 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
           }
 
           const platText = svc.platform ? `Plat ${escapeHtml(svc.platform)}` : 'Plat TBC';
-          const walkHtml = svc.walkMinutes > 0
-            ? `<div class="planner-sub-cell">+${svc.walkMinutes} min walk</div>`
+          const walkHtml = Number.isFinite(Number(svc.walkMinutes)) && Number(svc.walkMinutes) > 0
+            ? `<div class="planner-sub-cell">+${num(svc.walkMinutes)} min walk</div>`
             : '';
 
           let fareCellHtml = '<span class="pill neg">No valid tier</span>';
@@ -687,8 +706,8 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
               : `<span class="pill warn">Skips ${escapeHtml(splitCrs)}</span>`;
           }
 
-          const d2dText = svc.totalDoorToDoorMins !== svc.journeyMinutes
-            ? `<div class="planner-sub-cell num">${svc.totalDoorToDoorMins} min total</div>`
+          const d2dText = Number.isFinite(Number(svc.totalDoorToDoorMins)) && svc.totalDoorToDoorMins !== svc.journeyMinutes
+            ? `<div class="planner-sub-cell num">${num(svc.totalDoorToDoorMins)} min total</div>`
             : '';
 
           return `
@@ -708,7 +727,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
               </td>
               <td class="num"><strong>${svc.isCancelled ? '-' : escapeHtml(svc.estimatedArrival)}</strong></td>
               <td class="n num">
-                <strong>${svc.isCancelled ? '-' : `${svc.journeyMinutes} min`}</strong>
+                <strong>${svc.isCancelled || !Number.isFinite(Number(svc.journeyMinutes)) ? '-' : `${num(svc.journeyMinutes)} min`}</strong>
                 ${d2dText}
               </td>
               <td>
@@ -925,7 +944,8 @@ function bindEvents() {
   const timeInput = byId('planner-depart-time');
   if (timeInput) {
     timeInput.addEventListener('change', (e) => {
-      plannerState.departTime = e.target.value || '09:00';
+      plannerState.departTime = validHHMM(e.target.value) || '09:00';
+      if (e.target.value !== plannerState.departTime) e.target.value = plannerState.departTime;
       if (plannerState.mode === 'scheduled') {
         renderMultiTerminusPanel();
         renderNextFastestPanel();
@@ -947,13 +967,17 @@ function bindEvents() {
 
   const splitInput = byId('planner-split-crs');
   if (splitInput) {
-    splitInput.addEventListener('input', (e) => {
+    // Support both a <select data-station-picker> (TICK-P13-12) and the legacy text input.
+    if (splitInput.tagName === 'SELECT') enhanceStationSelect(splitInput, { unified: false });
+    const onSplitChange = (e) => {
       const val = String(e.target.value || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
       plannerState.splitCrs = val;
-      if (e.target.value !== val) e.target.value = val;
+      if (splitInput.tagName !== 'SELECT' && e.target.value !== val) e.target.value = val;
       syncControlsFromState();
       if (val.length === 0 || val.length === 3) renderMultiTerminusPanel();
-    });
+    };
+    splitInput.addEventListener(splitInput.tagName === 'SELECT' ? 'change' : 'input', onSplitChange);
+    if (splitInput.tagName !== 'SELECT') splitInput.addEventListener('change', onSplitChange);
   }
 
   const tbodyEl = byId('planner-departures-tbody');
@@ -1023,7 +1047,13 @@ export function applyPlannerParams(rawParams) {
   const mode = String(get('mode') || '').trim().toLowerCase();
   if (mode === 'live' || mode === 'scheduled') plannerState.mode = mode;
   const time = String(get('time') || '').trim();
-  if (/^\d{2}:\d{2}$/.test(time)) plannerState.departTime = time;
+  const okTime = validHHMM(time);
+  if (okTime) plannerState.departTime = okTime;
+  const rawDate = get('date');
+  if (rawDate !== undefined && rawDate !== null && rawDate !== '') {
+    const okDate = validIsoDate(rawDate);
+    if (okDate) plannerState.travelDate = okDate;
+  }
   const day = String(get('dayType') || get('day') || '').trim().toLowerCase();
   if (day === 'weekday' || day === 'weekend') plannerState.dayType = day;
   // A shared "Going to" link (?to=) opens that tab unless the link names one.
@@ -1127,7 +1157,7 @@ function renderNextFastestBoardHtml(result, { isLive }) {
         ${multi ? `<span class="nf-from"><span class="crs-tag">${escapeHtml(r.originCrs)}</span></span>` : ''}
         <span class="nf-plat num">${escapeHtml(r.platform || '-')}</span>
         <span class="nf-op">${escapeHtml(r.operator)}</span>
-        <span class="nf-arr num">${escapeHtml(r.arrival)} <small>${escapeHtml(String(r.journeyMinutes))} min</small></span>`;
+        <span class="nf-arr num">${escapeHtml(r.arrival)} <small>${num(r.journeyMinutes)} min</small></span>`;
       if (!diagram) return `<div class="nf-row nf-static">${summary}</div>`;
       return `
         <details class="nf-item" data-nf-dest="${escapeHtml(r.destCrs)}"${open ? ' open' : ''}>
