@@ -2107,9 +2107,3 @@ export async function evaluateWithNearbyAsync(req, opts = {}) {
   });
   return { ...base, nearbyAlternatives };
 }
-
-/** Lazy bridge to cross-corridor.js (keeps graph/pathfinder off boot). */
-export async function composeCrossCorridorAsync(req, opts = {}) {
-  const { composeCrossCorridorJourney } = await import('./cross-corridor.js');
-  return composeCrossCorridorJourney(resolveStation(req.from), resolveStation(req.to), req, opts);
-}
