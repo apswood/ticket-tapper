@@ -35,6 +35,7 @@ Tube and rail fares are unchanged until March 2027.
 - A Tube or rail journey between bus taps neither closes nor extends the Hopper window.
 - The bus and tram daily cap and the zonal cap both apply when a day mixes bus and Tube. The combined total never exceeds the zonal cap.
 - Oyster railcard discounts do not apply to bus fares.
+- The fares day runs from 04:30 to 04:29, so Hopper windows span midnight for night buses.
 
 ## Out of scope
 

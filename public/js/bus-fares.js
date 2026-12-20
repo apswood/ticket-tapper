@@ -33,27 +33,34 @@ export const BUS_TARIFF = fr({
  * TfL spend (`tflSpendGbp`) the combined total is limited to the zonal cap (`zoneCapGbp`),
  * because bus taps count towards the Tube and rail daily cap.
  *
- * @param {Array<{minute:number}>} taps Bus or tram touch-ins as minutes since midnight.
+ * @param {Array<{minute:number}>} taps Bus or tram touch-ins as minutes since midnight. They are ordered
+ *   by the TfL fares day (04:30 to 04:29), so a 23:50 and a 00:20 tap fall in the same Hopper window.
  * @param {{travelcard?:boolean, tflSpendGbp?:number, zoneCapGbp?:number|null}} [opts]
  *   travelcard: a Travelcard or Bus & Tram Pass covers the day, so buses cost nothing.
  *   tflSpendGbp: Tube, DLR, Overground, Elizabeth line and rail PAYG spend on the same card.
  *   zoneCapGbp: the day's zonal cap for that spend, or null when there is none.
  */
+/** The TfL fares day runs from 04:30 to 04:29. Maps minutes since midnight to minutes since 04:30. */
+export const TFL_DAY_START_MIN = 270;
+export function tflDayMinute(minuteOfDay) {
+  return (((minuteOfDay - TFL_DAY_START_MIN) % 1440) + 1440) % 1440;
+}
+
 export function priceBusDay(taps, opts = {}) {
   const { travelcard = false, tflSpendGbp = 0, zoneCapGbp = null } = opts;
   const sorted = [...(taps || [])]
     .filter((t) => t && Number.isFinite(t.minute))
-    .sort((a, b) => a.minute - b.minute);
+    .sort((a, b) => tflDayMinute(a.minute) - tflDayMinute(b.minute));
   const window = BUS_TARIFF.hopperWindowMin;
   const single = BUS_TARIFF.singleGbp;
 
   let windowStart = null;
   const legs = sorted.map((t) => {
     if (travelcard) return { minute: t.minute, chargedGbp: 0, hopper: false, covered: true };
-    if (windowStart !== null && t.minute - windowStart < window) {
+    if (windowStart !== null && tflDayMinute(t.minute) - windowStart < window) {
       return { minute: t.minute, chargedGbp: 0, hopper: true, covered: false };
     }
-    windowStart = t.minute;
+    windowStart = tflDayMinute(t.minute);
     return { minute: t.minute, chargedGbp: single, hopper: false, covered: false };
   });
 
@@ -134,12 +141,14 @@ export function createBusEdgeProvider({ enabled = false } = {}) {
     const day = priceBusDay([...dayTaps, { minute: tapMinute }], opts);
     const hopper = day.legs.some((l) => l.minute === tapMinute && l.hopper);
     let validity = 'single';
-    let label = 'Bus: £1.85 flat fare';
+    let label = `Bus: £${BUS_TARIFF.singleGbp.toFixed(2)} flat fare`;
     if (travelcard) { validity = 'travelcard'; label = 'Bus: free with your Travelcard'; }
     else if (hopper) { validity = 'hopper'; label = 'Bus: free within an hour of your first bus'; }
     else if (gbp === 0) { validity = 'capped'; label = 'Bus: free, you have hit the daily cap'; }
     else if (gbp < BUS_TARIFF.singleGbp) { validity = 'capped'; label = `Bus: £${gbp.toFixed(2)}, the daily cap applies`; }
+    // Zone-cap interaction and Hopper across Tube legs are unverified assumptions (TICK-P14-01).
+    const confidence = (tflSpendGbp > 0 || Number.isFinite(zoneCapGbp)) && !travelcard ? 'estimate' : 'exact';
     if (stepFree) label += '. Step-free: low-floor bus with a ramp.';
-    return { from, to, pence: Math.round(gbp * 100), minutes: null, validity, confidence: 'exact', label };
+    return { from, to, pence: Math.round(gbp * 100), minutes: null, validity, confidence, label };
   };
 }

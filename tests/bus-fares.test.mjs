@@ -5,6 +5,7 @@ import {
   marginalBusCostGbp,
   priceBusDay,
   priceBusWeek,
+  tflDayMinute,
   ticketCoversBuses,
 } from '../public/js/bus-fares.js';
 import { TFL_DAILY_CAPS_BY_ZONE } from '../public/js/data.js';
@@ -110,4 +111,20 @@ test('bus edge label carries a step-free note when step-free mode is on', () => 
   assert.equal(on.pence, 185);
   assert.match(on.label, /Step-free: low-floor bus with a ramp\.$/);
   assert.doesNotMatch(edge('A', 'B', { tapMinute: 480 }).label, /Step-free/);
+});
+
+test('Hopper spans midnight because the fares day starts at 04:30', () => {
+  const r = priceBusDay(taps(23 * 60 + 50, 20));
+  assert.deepEqual(r.legs.map((l) => l.chargedGbp), [1.85, 0]);
+  assert.equal(r.totalGbp, 1.85);
+  assert.equal(tflDayMinute(270), 0);
+  assert.equal(tflDayMinute(269), 1439);
+});
+
+test('bus edge label follows BUS_TARIFF and confidence drops to estimate when a zonal cap is involved', () => {
+  const edge = createBusEdgeProvider({ enabled: true });
+  assert.ok(edge('A', 'B', { tapMinute: 480 }).label.includes(BUS_TARIFF.singleGbp.toFixed(2)));
+  assert.equal(edge('A', 'B', { tapMinute: 480 }).confidence, 'exact');
+  assert.equal(edge('A', 'B', { tapMinute: 480, tflSpendGbp: 3.1, zoneCapGbp: 8.9 }).confidence, 'estimate');
+  assert.equal(edge('A', 'B', { tapMinute: 480, travelcard: true, tflSpendGbp: 3.1 }).confidence, 'exact');
 });
