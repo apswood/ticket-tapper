@@ -215,7 +215,17 @@ export function renderBenchmark(state) {
 
 // ---------- Render Fares Database View ----------
 export function renderFaresDb(state) {
-  const res = evaluateJourney(state.input);
+  const fallbackFrom = state.input.from || (state.input.to === 'Hemel Hempstead' ? 'London Euston' : 'Hemel Hempstead');
+  const fallbackTo = state.input.to || (fallbackFrom === 'London Euston' ? 'Hemel Hempstead' : 'London Euston');
+  const evalInput =
+    state.input.from && state.input.to && state.input.from !== state.input.to
+      ? state.input
+      : {
+          ...state.input,
+          from: fallbackFrom,
+          to: fallbackTo === fallbackFrom ? (fallbackFrom === 'London Euston' ? 'Hemel Hempstead' : 'London Euston') : fallbackTo,
+        };
+  const res = evaluateJourney(evalInput);
   $('fares-sub').textContent = `${res.pricedFares.length} verified fares · Effective prices calculated for ${state.input.railcard}, ${state.input.travelWindow}, ${state.input.journeyType}.`;
   $('fares-rc-sync').value = state.input.railcard;
   const faresTypeSync = $('fares-type-sync');
