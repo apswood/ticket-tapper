@@ -151,3 +151,11 @@ test('bus provider follows the solver contract and only offers listed links', ()
   assert.equal(unknown.confidence, 'estimate');
   assert.equal(createBusProvider({ enabled: true }).edgesFor(node('AAA'), node('BBB'), {}).length, 0);
 });
+
+test('a registered bus provider stays off unless the solver options set buses', () => {
+  const p = createBusProvider({ enabled: true, links: [{ from: 'AAA', to: 'BBB' }] });
+  const node = (crs) => ({ crs });
+  assert.deepEqual(p.edgesFor(node('AAA'), node('BBB'), { tapMinute: 480, options: {} }), []);
+  assert.deepEqual(p.edgesFor(node('AAA'), node('BBB'), { tapMinute: 480, options: { buses: false } }), []);
+  assert.equal(p.edgesFor(node('AAA'), node('BBB'), { tapMinute: 480, options: { buses: true } }).length, 1);
+});

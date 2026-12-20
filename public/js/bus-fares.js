@@ -177,6 +177,8 @@ export function createBusProvider({ enabled = false, links = [] } = {}) {
     id: 'bus',
     edgesFor(a, b, ctx = {}) {
       if (!enabled) return [];
+      // Registered once at load: buses stay off unless the journey options turn them on.
+      if (ctx.options && ctx.options.buses !== true) return [];
       const link = byPair.get(key(a.crs, b.crs));
       if (!link) return [];
       const known = Number.isFinite(ctx.tapMinute);
