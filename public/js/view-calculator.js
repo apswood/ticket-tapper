@@ -411,6 +411,7 @@ export function syncJourneyHead(state) {
     const parts = [
       `${stationDisplayLabel(state.input.from, state.input.fromTflName)} → ${stationDisplayLabel(state.input.to, state.input.toTflName)}`,
       when,
+      j.travelMode === 'stepfree' ? 'Step-free' : '',
       n ? `${n} option${n === 1 ? '' : 's'}` : '',
     ].filter(Boolean);
     const text = $('journey-summary-text');

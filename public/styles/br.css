@@ -2424,8 +2424,6 @@ th[aria-sort="descending"] .sort-btn::after {
 }
 
 /* Trains view: price per train from the ticket solver */
-.planner-table:not(.has-train-prices) .planner-price-col,
-.planner-table:not(.has-train-prices) .planner-price-cell { display: none; }
 
 .train-price { display: grid; gap: 4px; justify-items: start; }
 .train-price-total { font-size: 1.05rem; color: var(--ink); }
@@ -2631,3 +2629,24 @@ span.planner-origin-label {
   text-transform: none;
   letter-spacing: normal;
 }
+
+.train-price-access { font-size: var(--fs-small); color: var(--muted); }
+.train-price-access summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
+.train-price-access ul { margin: 0; padding-left: 1.1rem; }
+
+/* Trains rows as cards on phones: origin first, the best price in reach without sideways scrolling */
+@media (max-width: 640px) {
+  .planner-table tbody tr:not(.planner-route-row) > td:first-child { min-width: 0; padding-left: 0; grid-column: 1 / -1; }
+  .planner-table td.planner-price-cell { grid-column: 1 / -1; }
+  .planner-table tr.planner-route-row > td { padding-left: 0; }
+  .planner-table .planner-price-cell:empty { display: none; }
+}
+
+.train-price-way { font-size: var(--fs-small); color: var(--muted); }
+.planner-refresh-wrap { flex-wrap: wrap; gap: 8px 12px; }
+/* Column headers and phone labels in sentence case */
+.planner-table thead th,
+.planner-table td[data-label]::before { text-transform: none; letter-spacing: normal; }
+
+/* No empty band above the tabs when the heading is visually hidden */
+.journey-head[data-collapsed="true"] .title-row { margin-bottom: 0; min-height: 0; }

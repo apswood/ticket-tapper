@@ -11,7 +11,7 @@ import {
 } from '../public/js/journey-solver.js';
 
 const missing = () => Promise.reject(new Error('not found'));
-const train = (id, std = '09:10') => ({ serviceId: id, std, callingPoints: [{ crs: 'HML', dep: std }, { crs: 'BKM' }, { crs: 'EUS' }] });
+const train = (id, std = '09:10') => ({ serviceId: id, std, operatorCode: 'LM', callingPoints: [{ crs: 'HML', dep: std }, { crs: 'BKM' }, { crs: 'EUS' }] });
 
 test('without a solver there are no prices and no per-train capability', async () => {
   resetSolverCache();
@@ -30,9 +30,13 @@ test('a module without solve() counts as missing', async () => {
 test('prices each train and passes journey options through', async () => {
   resetSolverCache();
   const calls = [];
+  const preloaded = [];
   const solver = {
     CAPABILITIES: { buses: true, maxTickets: 3 },
-    defaultEdgeProviders: ({ buses }) => ({ buses }),
+    preload: async (crs) => {
+      preloaded.push(crs);
+    },
+    defaultEdgeProviders: ({ extra }) => ({ extra }),
     solve: (req) => {
       calls.push(req);
       return {
@@ -50,13 +54,16 @@ test('prices each train and passes journey options through', async () => {
     },
   };
   const j = createJourney({ railcard: 'Senior Railcard', buses: true, optimise: 'fastest', splits: { allow: true, maxTickets: 2 }, when: { mode: 'depart', iso: '2027-01-12T09:30' } });
-  const out = await priceTrains(j, [train('a', '09:10'), { serviceId: 'bad', callingPoints: [] }], { importer: async () => solver });
+  const out = await priceTrains(j, [train('a', '09:10'), { serviceId: 'bad', callingPoints: [] }], { importer: async () => solver, extraProviders: [{ id: 'bus' }] });
   assert.equal(calls.length, 1);
+  assert.equal(preloaded.length, 1);
+  assert.ok(preloaded[0].includes('HML'));
+  assert.equal(calls[0].operatorCode, 'LM');
   assert.equal(calls[0].departIso, '2027-01-12T09:10');
   assert.equal(calls[0].railcard, 'Senior Railcard');
   assert.equal(calls[0].options.maxTickets, 2);
   assert.equal(calls[0].options.optimise, 'fastest');
-  assert.deepEqual(calls[0].edgeProviders, { buses: true });
+  assert.deepEqual(calls[0].edgeProviders, { extra: [{ id: 'bus' }] });
   assert.deepEqual(Object.keys(out.prices), ['a']);
   assert.equal(out.prices.a.totalPence, 1590);
   assert.deepEqual(out.prices.a.splitAt, ['BKM']);
@@ -101,4 +108,46 @@ test('depart time uses the journey date, or today for Now', () => {
 test('capabilities report no solver when missing', async () => {
   resetSolverCache();
   assert.equal((await solverCapabilities({ importer: missing })).perTrain, false);
+});
+
+test('with the real solver, a West Coast train gets a priced answer', async () => {
+  resetSolverCache();
+  const calls = [
+    { crs: 'MKC', arr: null, dep: '09:10' },
+    { crs: 'EUS', arr: '10:00', dep: null },
+  ];
+  const out = await priceTrains(createJourney({ when: { mode: 'depart', iso: '2027-01-12T09:00' } }), [
+    { serviceId: 'x', std: '09:10', operatorCode: 'LM', callingPoints: calls },
+  ]);
+  assert.equal(out.capabilities.perTrain, true);
+  assert.equal(out.capabilities.maxTickets, 3);
+  const p = out.prices.x;
+  assert.ok(p, 'expected a price');
+  assert.ok(p.totalPence > 0 && p.tickets.length >= 1);
+});
+
+test('Include buses registers the bus provider once and asks for buses', async () => {
+  resetSolverCache();
+  const registered = [];
+  const asked = [];
+  const solver = {
+    registerEdgeProvider: (id, p) => registered.push([id, p]),
+    defaultEdgeProviders: (o) => (asked.push(o.buses), []),
+    solve: () => ({ best: null }),
+  };
+  const bus = { createBusProvider: (cfg) => ({ id: 'bus', cfg }) };
+  const opts = { importer: async () => solver, busImporter: async () => bus, busLinks: [{ from: 'A', to: 'B' }] };
+  await priceTrains(createJourney({ buses: true }), [train('a')], opts);
+  await priceTrains(createJourney({ buses: true }), [train('a')], opts);
+  await priceTrains(createJourney(), [train('a')], opts);
+  assert.equal(registered.length, 1);
+  assert.equal(registered[0][0], 'bus');
+  assert.equal(registered[0][1].cfg.enabled, true);
+  assert.deepEqual(asked, [true, true, false]);
+});
+
+test('shapePrice keeps effort and step-free notes', () => {
+  const p = shapePrice({ totalPence: 100, effortKnown: false, tickets: [{ from: 'A', to: 'B', confidence: 'exact', stepFreeNotes: ['A: Step-free.'] }] });
+  assert.equal(p.effortKnown, false);
+  assert.deepEqual(p.tickets[0].stepFreeNotes, ['A: Step-free.']);
 });

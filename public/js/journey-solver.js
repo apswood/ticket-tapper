@@ -62,39 +62,71 @@ export function shapePrice(best) {
     pence: t.pence,
     restriction: t.restriction || '',
     confidence: t.confidence,
+    label: t.label || '',
+    minutes: Number.isFinite(t.minutes) ? t.minutes : 0,
+    stepFree: t.stepFree ?? null,
+    stepFreeNotes: Array.isArray(t.stepFreeNotes) ? t.stepFreeNotes : [],
   }));
   return {
     totalPence: best.totalPence,
     tickets,
     // Tickets change at each boundary between consecutive tickets.
-    splitAt: tickets.slice(1).map((t) => t.from),
+    splitAt: Array.isArray(best.splitAt) ? best.splitAt : tickets.slice(1).map((t) => t.from),
+    throughPence: Number.isFinite(best.throughPence) ? best.throughPence : null,
     savingPence: Math.max(0, Number(best.savingVsThroughPence) || 0),
     effortMinutes: Number.isFinite(best.effortMinutes) ? best.effortMinutes : null,
+    effortKnown: best.effortKnown !== false,
     notes: Array.isArray(best.notes) ? best.notes : [],
-    confidence: weakestConfidence(tickets),
+    confidence: best.confidence || weakestConfidence(tickets),
   };
+}
+
+const crsOf = (calls) => [...new Set((calls || []).map((c) => String(c.crs || '').toUpperCase()).filter(Boolean))];
+
+const busRegistered = new WeakSet();
+
+/** Register the bus provider with the solver once. It is optional: a missing module leaves rail and contactless pricing as they are. */
+async function registerBus(mod, busImporter, busLinks) {
+  if (busRegistered.has(mod) || typeof mod.registerEdgeProvider !== 'function') return;
+  const bus = await Promise.resolve().then(busImporter).catch(() => null);
+  if (!bus?.createBusProvider) return;
+  mod.registerEdgeProvider('bus', bus.createBusProvider({ enabled: true, links: busLinks }));
+  busRegistered.add(mod);
 }
 
 /**
  * Price each train for a journey.
- * trains: [{ serviceId, std, callingPoints: [{ crs, arr, dep }] }]
+ * trains: [{ serviceId, std, operatorCode, callingPoints: [{ crs, arr, dep }] }]
  * Returns { prices: { [serviceId]: shapedPrice }, capabilities }. A train with no answer is left out.
+ * Include buses registers the bus provider with the solver once (`busLinks`: the station pairs a bus can cover). `extraProviders` is for tests.
  */
-export async function priceTrains(journey, trains, { importer, now } = {}) {
+export async function priceTrains(journey, trains, { importer, now, extraProviders, busLinks = [], busImporter = () => import('./bus-fares.js') } = {}) {
   const mod = await loadSolver(importer);
   if (!mod) return { prices: {}, capabilities: { ...NO_SOLVER } };
-  const options = toSolverOptions(journey);
-  const edgeProviders = typeof mod.defaultEdgeProviders === 'function' ? mod.defaultEdgeProviders({ buses: options.buses }) : undefined;
-  const prices = {};
-  for (const train of trains || []) {
-    if (!train?.serviceId || !Array.isArray(train.callingPoints) || train.callingPoints.length < 2) continue;
+  // Every train is one leg, so each is priced one way, whatever the calculator's ticket type says.
+  const options = { ...toSolverOptions(journey), journeyType: 'single' };
+  const priceable = (trains || []).filter((t) => t?.serviceId && Array.isArray(t.callingPoints) && t.callingPoints.length >= 2);
+  // The solver is synchronous: its ticket tables are loaded first, once for every stop on every train.
+  if (typeof mod.preload === 'function') {
     try {
-      const out = await mod.solve({
+      await mod.preload([...new Set(priceable.flatMap((t) => crsOf(t.callingPoints)))]);
+    } catch {
+      // Without the tables the solver finds no rail tickets and the rows stay unpriced.
+    }
+  }
+  if (options.buses && !extraProviders) await registerBus(mod, busImporter, busLinks);
+  const edgeProviders =
+    typeof mod.defaultEdgeProviders === 'function' ? mod.defaultEdgeProviders({ buses: options.buses, extra: extraProviders || [] }) : undefined;
+  const prices = {};
+  for (const train of priceable) {
+    try {
+      const out = mod.solve({
         calls: train.callingPoints,
         departIso: departIsoFor(journey, train.std, now),
         railcard: journey.railcard,
         options,
         edgeProviders,
+        operatorCode: train.operatorCode || null,
       });
       const shaped = shapePrice(out?.best);
       if (shaped) prices[train.serviceId] = shaped;

@@ -324,6 +324,11 @@ async function openCrossLondonTools(params = null, { scroll = false } = {}) {
   }
 }
 
+/** The shared journey for the planner, plus whether the calculator is set to a return. */
+function plannerJourney() {
+  return { ...fromCalculatorInput(state.input), isReturn: /return/i.test(String(state.input.journeyType || '')) };
+}
+
 async function readUrlState() {
   const { viewPart, queryPart } = parseRouteLocation();
   crossLondonUrlActive = false;
@@ -355,7 +360,7 @@ async function readUrlState() {
   await applySharedParams(params);
   if (viewPart === 'planner') {
     const mod = await loadLazyView('planner');
-    mod.applyJourney(fromCalculatorInput(state.input), { rerender: false });
+    mod.applyJourney(plannerJourney(), { rerender: false });
     mod.applyPlannerParams(params);
   }
 }
@@ -635,7 +640,7 @@ function lazyViewHandler(name, render) {
 }
 registerViewHandler('planner', lazyViewHandler('planner', (m) => {
   syncCalculatorInputs(state, { onSyncSidebar: syncSavedRouteUi });
-  m.applyJourney(fromCalculatorInput(state.input), { rerender: false });
+  m.applyJourney(plannerJourney(), { rerender: false });
   return m.renderPlannerView();
 }));
 registerViewHandler('benchmark', lazyViewHandler('benchmark', (m) => { ensureSecondaryInitialized(m); return m.renderBenchmark(state); }));
@@ -729,7 +734,7 @@ function refreshActiveView() {
   if (state.view === 'planner') {
     syncCalculatorInputs(state, { onSyncSidebar: syncSavedRouteUi });
     return loadLazyView('planner')
-      .then((m) => m.applyJourney(fromCalculatorInput(state.input)))
+      .then((m) => m.applyJourney(plannerJourney()))
       .catch((err) => console.error('Could not update the Trains view', err));
   }
   return renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
