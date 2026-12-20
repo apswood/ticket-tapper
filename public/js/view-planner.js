@@ -467,11 +467,24 @@ function trainPriceHtml(svc, price) {
     : price.tickets.length > 1
       ? `${price.tickets.length} tickets`
       : 'One ticket';
+  const effort = !price.effortKnown
+    ? '<div class="planner-sub-cell">Walking or waiting time not known</div>'
+    : price.effortMinutes > 0
+      ? `<div class="planner-sub-cell">Includes ${escapeHtml(String(Math.round(price.effortMinutes)))} min walking or waiting</div>`
+      : '';
+  const notes = plannerState.journey?.stepFree
+    ? [...new Set(price.tickets.flatMap((t) => t.stepFreeNotes || []))]
+    : [];
+  const access = notes.length
+    ? `<details class="train-price-access"><summary>Step-free access</summary><ul>${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></details>`
+    : '';
   return `
     <div class="train-price">
       <strong class="num train-price-total">${escapeHtml(priceLabel(price.totalPence))}</strong>
       ${lines.join(' ')}
       <div class="planner-sub-cell">${detail}</div>
+      ${effort}
+      ${access}
       <div class="planner-sub-cell train-price-meta">
         <span class="train-price-conf is-${escapeHtml(price.confidence)}">${escapeHtml(CONFIDENCE_LABEL[price.confidence] || CONFIDENCE_LABEL.check)}</span>
         · <a href="${escapeHtml(whyPriceHref(svc, price))}">Why this price?</a>
@@ -500,7 +513,7 @@ async function fillTrainPrices(groups) {
         stops.push({ crs: cp.crs, arr: cp.st || null, dep: cp.st || null });
         if (String(cp.crs).toUpperCase() === dest) break;
       }
-      return { serviceId: svc.serviceId, std: svc.std, svc, callingPoints: [{ crs: svc.originCrs, arr: null, dep: svc.std }, ...stops] };
+      return { serviceId: svc.serviceId, std: svc.std, operatorCode: svc.operatorCode || null, svc, callingPoints: [{ crs: svc.originCrs, arr: null, dep: svc.std }, ...stops] };
     });
   let result;
   try {

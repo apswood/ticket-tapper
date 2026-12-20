@@ -2631,3 +2631,7 @@ span.planner-origin-label {
   text-transform: none;
   letter-spacing: normal;
 }
+
+.train-price-access { font-size: var(--fs-small); color: var(--muted); }
+.train-price-access summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
+.train-price-access ul { margin: 0; padding-left: 1.1rem; }
