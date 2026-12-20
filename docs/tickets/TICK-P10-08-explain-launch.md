@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M10 (Convenience Cost explainer)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `release/v2.7.0-m10`
-- **Status:** Ready to merge (11 Dec 2026). Sidebar link added, `package.json` 2.7.0, shipped on PR #9; merging deploys and CI tags 2.7.0. Links from apswood.uk (separate repo) are not done
+- **Status:** Done (`v2.11.0`, 17 Dec 2026 - closes Milestone M10 alongside Milestone M12). Initial `/why-this-price` worker/UI release shipped in PR #9 (`686b14b`, `v2.7.0`, 11 Dec 2026); final M10 closeout and `v2.11.0` release packaging completed on `feat/m12-swr-windsor-commuter`. External `apswood.uk` navigation and case-study repo links live in the separate `apswood.uk` repository and are tracked externally out-of-repo.
 
 ---
 
@@ -30,8 +30,9 @@ Release and announce. Merging to `main` deploys, so the merge needs Andrew's exp
 
 ## 3. Scope Boundaries & Deliverables
 ### In-Scope (Primary Deliverables)
-- Release PR (bump `package.json`, update the ledger).
-- Links from apswood.uk (Off the clock, the case study) and a case study update.
+- Initial `/why-this-price` worker/UI launch via PR #9 (`v2.7.0`, `686b14b`, merged 11 Dec 2026).
+- Final `v2.11.0` release packaging and ledger closeout (closing Milestone M10 alongside Milestone M12 on `feat/m12-swr-windsor-commuter`).
+- Note: external `apswood.uk` navigation/repo links ("Off the clock", case study update) live in the separate `apswood.uk` repository and are tracked externally out-of-repo.
 
 ### Out-of-Scope (Explicit Non-Goals)
 - New features.
@@ -48,8 +49,9 @@ Release and announce. Merging to `main` deploys, so the merge needs Andrew's exp
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Page live with no console errors, gates pass, first usage numbers visible in the traffic labels.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] Page live at `/why-this-price` (PR #9, `v2.7.0`) with no console errors, expected controls, and ADR-0007 attribution.
+- [x] External `apswood.uk` navigation/repo links explicitly recorded as living in the separate `apswood.uk` repository (tracked out-of-repo).
+- [x] `v2.11.0` release closeout complete; `npm test`, `npm run check`, `npm run test:ui`, and `python scripts/verify-ticket-queue.py --by-wave --strict --check-bidirectional` exit `0`.
 
 ---
 

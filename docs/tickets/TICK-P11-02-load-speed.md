@@ -21,7 +21,7 @@ A cold load of the calculator on a throttled phone (1.6 Mbps, 150 ms latency, CP
 - **Input Prerequisites (Must be fulfilled before start):**
   - `TICK-P11-01`
 - **Blocks (Downstream tickets waiting on this):**
-  - None
+  - `TICK-P11-07`
 
 ---
 

@@ -4,13 +4,14 @@ Standalone UK rail fare calculator and commuter ticket comparison desk ([fares.a
 
 ## What is included
 
-- **Fare calculator (`#calculator`)**: Compares four strategies (Direct Rail, Split PAYG + Rail / Start-Finish Short, Day Travelcard Z1-6, and Contactless / Oyster PAYG with daily and Mon-Sun weekly capping) across 100 core stations (WCML to Birmingham New Street, ECML, Midland Main Line to Bedford, Brighton Main Line to Brighton, South Western lines from Waterloo to Basingstoke (SWML), Guildford (PDL) and Reading via Staines (WRL), Paddington to Oxford (GWML, incl. Elizabeth line), Liverpool Street to Colchester (GEML), Charing Cross / London Bridge to Ashford (SEML), St Pancras to Ebbsfleet and Ashford on HS1, and London Zones 1-6), Thameslink (MML to BML) and Elizabeth line (GWML to GEML) cross-London through fares, station-to-station fares along each line, 107 Zones 1-3 London National Rail stations (`NR:<Name>` with March 2026 NR+Tube mixed-mode tariffs, TfL FareTo hub PAYG fares, and nearby Tube saving tips within 1.2 km), and 1,798 corridor fares (from BR Fares and the Rail Data Marketplace fares feed, Dec 2026), with exact `FLOOR(x, 0.05)` railcard clamping, a live route corridor diagram, strategy cost bars, a 1-5 day weekly cap curve, dynamic NRCoT 16.1/16.2 & railcard rules, BR Fares / National Rail deep links, saved routes, and shareable URLs.
+- **Fare calculator (`#calculator`)**: Compares four strategies (Direct Rail, Split PAYG + Rail / Start-Finish Short, Day Travelcard Z1-6, and Contactless / Oyster PAYG with daily and Mon-Sun weekly capping) across 135 core stations on 20 corridors (22 routes including Thameslink and Elizabeth line cross-London through routes): WCML to Birmingham New Street, ECML, Midland Main Line to Bedford, Brighton Main Line to Brighton, South Western Railway lines out of London Waterloo (SWML to Basingstoke, PDL to Guildford via Woking, WRL to Reading via Staines, WNR to Windsor & Eton Riverside, SHP to Kingston & Shepperton, HMC to Hampton Court, CSS to Chessington South, HOU to Hounslow via Brentford, DKG to Dorking via Epsom, COB to Guildford via Cobham, CHY to Chertsey & Addlestone, and AON to Alton via Aldershot), Paddington to Oxford (GWML, incl. Elizabeth line), Liverpool Street to Colchester (GEML), Charing Cross / London Bridge to Ashford (SEML), St Pancras to Ebbsfleet and Ashford on HS1, and London Zones 1-6; plus Thameslink (MML to BML) and Elizabeth line (GWML to GEML) cross-London through fares, station-to-station fares along each line, 107 Zones 1-3 London National Rail stations (`NR:<Name>` with March 2026 NR+Tube mixed-mode tariffs, TfL FareTo hub PAYG fares, and nearby Tube saving tips within 1.2 km), 2,195 RDM/corridor fares (from BR Fares and the Rail Data Marketplace fares feed, Dec 2026), and 81 season fares (`7DS` and `FL1`), with exact `FLOOR(x, 0.05)` railcard clamping, a live route corridor diagram, strategy cost bars, a 1-5 day weekly cap curve, dynamic NRCoT 16.1/16.2 & railcard rules, BR Fares / National Rail deep links, saved routes, and shareable URLs.
+- **Why this price? (`/why-this-price`)**: Convenience Cost explainer where you enter a station pair, travel date, departure time, and optional seen price to identify the matching published ticket, restriction bars, railcard effect, and a savings ladder of cheaper alternatives (with an explicit non-prediction notice for quota fares such as Advance and Lumo).
 - **Next train & termini (`#planner`)**: Live Darwin LDBWS departures (`/api/departures`) and timetable-backed scheduled queries across London termini (`Going to` and `Next fastest from`), pairing arrival times and restriction-code validity with the cheapest walk-up and split-stop fares.
 - **Cross-London routes (`#cross-london`)**: Multi-objective Dijkstra pathfinder comparing the quickest Zone 1 journey against Zone 1-avoiding orbital Overground links and Pink Card Reader taps, plus a searchable directory of 152 official TfL Out-of-Station Interchange (OSI) rules.
 - **Fare anomalies (`#anomalies`)**: Precomputed top savings where split tickets, start/finish short, Travelcards, or Contactless beat the obvious direct fare, Zones 1-2 (`NLC 0790`) fares across all contactless corridors that beat PAYG, route-restriction price gaps, and mined anomalies from full Rail Data Marketplace fares, timetable, and routeing feeds.
 - **MKC-EUS benchmark (`#benchmark`)**: Complete Milton Keynes Central to London Euston reference table, Hemel Hempstead and Watford Junction baselines, Break of Journey filter, and practical boundary rules.
-- **Fares database (`#fares`)**: Searchable, filterable, sortable directory of all 1,798 same-day fares (plus 1-month open returns) with live effective prices recalculated for your active railcard and travel window.
-- **Stations and caps (`#stations`)**: All 100 stations across WCML, ECML, MML, BML, SWML, PDL, WRL, GWML, GEML, SEML, HS1 and London Zones 1-6 with Oyster and Contactless boundaries plus a Mon-Sun weekly cap chart.
+- **Fares database (`#fares`)**: Searchable, filterable, sortable directory of all 2,195 same-day fares (plus 1-month open returns and 81 season fares) with live effective prices recalculated for your active railcard and travel window.
+- **Stations and caps (`#stations`)**: All 135 stations across 20 corridors (WCML, ECML, MML, BML, SWML, PDL, WRL, WNR, SHP, HMC, CSS, HOU, DKG, COB, CHY, AON, GWML, GEML, SEML, HS1) and London Zones 1-6 with Oyster and Contactless boundaries plus a Mon-Sun weekly cap chart.
 - **TfL zone lookup (`#zones`)**: Searchable directory of 659 London Tube, Overground, Elizabeth line, DLR, Tram, and National Rail stations with Zone 1 PAYG tariffs, line filters, and 1-click loading into the Fare Calculator.
 
 ## Commands
@@ -19,14 +20,26 @@ Standalone UK rail fare calculator and commuter ticket comparison desk ([fares.a
 # Run fare calculation, planner, pathfinder, worker, and miner unit tests
 npm test
 
+# Verify dataset invariants (135 stations, 20 corridors / 22 routes, 2,195 fares, 81 seasons)
+npm run verify:fares
+
 # Run static hygiene, CSP, RDM licence, and sw.js precache checks
 npm run check
 
 # Build fingerprinted ./dist bundle for Cloudflare Workers Static Assets
 npm run build
 
+# Check built ./dist bundle integrity and boot budgets
+npm run check:dist
+
+# Run headless browser smoke and accessibility checks
+npm run test:ui
+
 # Regenerate public/js/anomalies-data.js from data.js + engine.js
 npm run build:anomalies
+
+# Regenerate public/js/explain-data.js from RDM fares/timetable feeds
+npm run build:explain-data
 
 # Compile public/js/osi-data.js from data/tfl-osi-2026-03-01.csv
 npm run build:osi
@@ -69,3 +82,8 @@ Add these two repository secrets under **Settings -> Secrets and variables -> Ac
 - `CLOUDFLARE_ACCOUNT_ID`: Your Cloudflare Account ID.
 
 After the first deployment succeeds, attach `fares.apswood.uk` under the `ticket-tapper` Worker's **Settings -> Domains & Routes** in the Cloudflare Dashboard.
+
+## Data sources & licences
+
+- **National Rail & Rail Delivery Group (RDM)**: Live departures (`/api/departures`), station reference data, fares, timetable, and routeing feeds are powered by **National Rail** via the Rail Data Marketplace, published by **Rail Delivery Group** under the RDM Open Data Sharing Agreement (see [ADR-0007](./docs/adr/0007-rdm-data-integration-and-licence-compliance.md)). Neither Rail Delivery Group nor National Rail endorses Ticket Tapper or its use of the data. Licensed data is provided on an "as is" basis without warranty of accuracy or fitness for purpose, and all liability for loss arising from reliance on it is excluded to the fullest extent permitted by law.
+- **Transport for London (TfL) & BRFares**: Station zone mappings, Out-of-Station Interchanges, and Contactless/Oyster PAYG cap tables incorporate TfL Open Data; walk-up ticket flows and restriction rules are cross-referenced against BRFares reference tables. Ticket Tapper is a comparison desk only and does not sell tickets.

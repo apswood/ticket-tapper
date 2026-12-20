@@ -38,6 +38,23 @@ export const ALLOWED_CAP_PLATEAUS = new Set([
   'MML:Luton->Leagrave:paygDailyPeakCap',
   'MML:Luton->Leagrave:paygDailyOffPeakCap',
   'MML:Luton->Leagrave:paygWeeklyCap',
+  // SWR Zone 6 stations (Kingston->Teddington->Fulwell->Hampton and Surbiton->Thames Ditton->Hampton Court) share TfL Zone 6 caps
+  'SHP:Kingston->Teddington:paygDailyPeakCap',
+  'SHP:Kingston->Teddington:paygDailyOffPeakCap',
+  'SHP:Kingston->Teddington:paygWeeklyCap',
+  'SHP:Teddington->Fulwell:paygDailyPeakCap',
+  'SHP:Teddington->Fulwell:paygDailyOffPeakCap',
+  'SHP:Teddington->Fulwell:paygWeeklyCap',
+  'SHP:Fulwell->Hampton:paygDailyPeakCap',
+  'SHP:Fulwell->Hampton:paygDailyOffPeakCap',
+  'SHP:Fulwell->Hampton:paygWeeklyCap',
+  'SHP:Upper Halliford->Shepperton:paygDailyOffPeakCap',
+  'HMC:Surbiton->Thames Ditton:paygDailyPeakCap',
+  'HMC:Surbiton->Thames Ditton:paygDailyOffPeakCap',
+  'HMC:Surbiton->Thames Ditton:paygWeeklyCap',
+  'HMC:Thames Ditton->Hampton Court:paygDailyPeakCap',
+  'HMC:Thames Ditton->Hampton Court:paygDailyOffPeakCap',
+  'HMC:Thames Ditton->Hampton Court:paygWeeklyCap',
 ]);
 
 function checkFareRows(faresDb, stationByName, errors) {
