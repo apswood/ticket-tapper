@@ -128,3 +128,26 @@ test('bus edge label follows BUS_TARIFF and confidence drops to estimate when a 
   assert.equal(edge('A', 'B', { tapMinute: 480, tflSpendGbp: 3.1, zoneCapGbp: 8.9 }).confidence, 'estimate');
   assert.equal(edge('A', 'B', { tapMinute: 480, travelcard: true, tflSpendGbp: 3.1 }).confidence, 'exact');
 });
+
+import { createBusProvider } from '../public/js/bus-fares.js';
+
+test('bus provider follows the solver contract and only offers listed links', () => {
+  const links = [{ from: 'AAA', to: 'BBB', minutes: 12 }];
+  const node = (crs) => ({ crs });
+  assert.deepEqual(createBusProvider({ links }).edgesFor(node('AAA'), node('BBB'), { tapMinute: 480 }), []);
+  const p = createBusProvider({ enabled: true, links });
+  assert.equal(p.id, 'bus');
+  assert.deepEqual(p.edgesFor(node('AAA'), node('CCC'), { tapMinute: 480 }), []);
+  const [e] = p.edgesFor(node('BBB'), node('AAA'), { tapMinute: 480, dayTaps: [], stepFree: true });
+  assert.equal(e.type, 'bus');
+  assert.equal(e.pence, 185);
+  assert.equal(e.minutes, 12);
+  assert.equal(e.tickets, 0);
+  assert.deepEqual(e.validity, { ok: true });
+  assert.match(e.label, /Step-free/);
+  const [free] = p.edgesFor(node('AAA'), node('BBB'), { tapMinute: 500, dayTaps: [{ minute: 480 }] });
+  assert.equal(free.pence, 0);
+  const [unknown] = p.edgesFor(node('AAA'), node('BBB'), { tapMinute: null });
+  assert.equal(unknown.confidence, 'estimate');
+  assert.equal(createBusProvider({ enabled: true }).edgesFor(node('AAA'), node('BBB'), {}).length, 0);
+});

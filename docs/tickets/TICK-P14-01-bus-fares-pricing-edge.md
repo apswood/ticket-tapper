@@ -8,7 +8,7 @@ Price a London bus or tram leg so the solver can treat it as an edge with a fare
 
 ## Scope
 
-- `public/js/bus-fares.js` holds `BUS_TARIFF`, `priceBusDay`, `marginalBusCostGbp`, `priceBusWeek` and `ticketCoversBuses`.
+- `public/js/bus-fares.js` holds `BUS_TARIFF`, `priceBusDay`, `marginalBusCostGbp`, `priceBusWeek`, `ticketCoversBuses`, `createBusEdgeProvider` and `createBusProvider` (the solver provider; it only prices links it is given, because stage 1 has no stop data).
 - Adult fares only. Concession fares are out of scope.
 - Buses are off by default. The planner exposes them through an "Include buses" option.
 

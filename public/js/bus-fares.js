@@ -152,3 +152,45 @@ export function createBusEdgeProvider({ enabled = false } = {}) {
     return { from, to, pence: Math.round(gbp * 100), minutes: null, validity, confidence, label };
   };
 }
+
+/**
+ * Provider for the stacked solver (`{id, edgesFor(a, b, ctx) -> Edge[]}`).
+ *
+ * Stage 1 has no stop data, so it can only price a bus link it is told about: `links` lists the
+ * station pairs a bus can cover, as `{from, to, minutes?}` using CRS codes, in either direction.
+ * With no links, or with `enabled` false (the default), it offers nothing.
+ *
+ * A bus tap is not a ticket to carry, so edges count as 0 tickets and do not use up the
+ * solver's ticket limit. `ctx.dayTaps` holds taps from other legs that day; the solver does not
+ * yet carry a bus tap from earlier in the same plan.
+ */
+export function createBusProvider({ enabled = false, links = [] } = {}) {
+  const price = createBusEdgeProvider({ enabled });
+  const key = (x, y) => `${x}>${y}`;
+  const byPair = new Map();
+  for (const l of links) {
+    if (!l || !l.from || !l.to) continue;
+    byPair.set(key(l.from, l.to), l);
+    byPair.set(key(l.to, l.from), l);
+  }
+  return {
+    id: 'bus',
+    edgesFor(a, b, ctx = {}) {
+      if (!enabled) return [];
+      const link = byPair.get(key(a.crs, b.crs));
+      if (!link) return [];
+      const known = Number.isFinite(ctx.tapMinute);
+      const edge = price(a.crs, b.crs, { ...ctx, tapMinute: known ? ctx.tapMinute : 0, dayTaps: known ? ctx.dayTaps : [] });
+      if (!edge) return [];
+      return [{
+        ...edge,
+        minutes: Number.isFinite(link.minutes) ? link.minutes : null,
+        validity: { ok: true },
+        confidence: known ? edge.confidence : 'estimate',
+        type: 'bus',
+        restriction: '',
+        tickets: 0,
+      }];
+    },
+  };
+}
