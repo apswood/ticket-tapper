@@ -103,3 +103,11 @@ test('bus edge provider is off by default and returns solver edge shape when ena
   assert.equal(edge('A', 'B', { tapMinute: 900, dayTaps: taps(0, 70, 140) }).validity, 'capped');
   assert.equal(edge('A', 'B', { tapMinute: NaN }), null);
 });
+
+test('bus edge label carries a step-free note when step-free mode is on', () => {
+  const edge = createBusEdgeProvider({ enabled: true });
+  const on = edge('A', 'B', { tapMinute: 480, stepFree: true });
+  assert.equal(on.pence, 185);
+  assert.match(on.label, /Step-free: low-floor bus with a ramp\.$/);
+  assert.doesNotMatch(edge('A', 'B', { tapMinute: 480 }).label, /Step-free/);
+});

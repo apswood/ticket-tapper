@@ -122,13 +122,13 @@ function cents(v) {
  *
  * @param {{enabled?:boolean}} [config]
  * @returns {(from:string, to:string, ctx?:{tapMinute:number, dayTaps?:Array<{minute:number}>,
- *   travelcard?:boolean, tflSpendGbp?:number, zoneCapGbp?:number|null}) => null|{from:string, to:string,
+ *   travelcard?:boolean, tflSpendGbp?:number, zoneCapGbp?:number|null, stepFree?:boolean}) => null|{from:string, to:string,
  *   pence:number, minutes:null, validity:string, confidence:string, label:string}}
  */
 export function createBusEdgeProvider({ enabled = false } = {}) {
   return function busEdge(from, to, ctx = {}) {
     if (!enabled || !ctx || !Number.isFinite(ctx.tapMinute)) return null;
-    const { tapMinute, dayTaps = [], travelcard = false, tflSpendGbp = 0, zoneCapGbp = null } = ctx;
+    const { tapMinute, dayTaps = [], travelcard = false, tflSpendGbp = 0, zoneCapGbp = null, stepFree = false } = ctx;
     const opts = { travelcard, tflSpendGbp, zoneCapGbp };
     const gbp = marginalBusCostGbp(dayTaps, { minute: tapMinute }, opts);
     const day = priceBusDay([...dayTaps, { minute: tapMinute }], opts);
@@ -139,6 +139,7 @@ export function createBusEdgeProvider({ enabled = false } = {}) {
     else if (hopper) { validity = 'hopper'; label = 'Bus: free within an hour of your first bus'; }
     else if (gbp === 0) { validity = 'capped'; label = 'Bus: free, you have hit the daily cap'; }
     else if (gbp < BUS_TARIFF.singleGbp) { validity = 'capped'; label = `Bus: £${gbp.toFixed(2)}, the daily cap applies`; }
+    if (stepFree) label += '. Step-free: low-floor bus with a ramp.';
     return { from, to, pence: Math.round(gbp * 100), minutes: null, validity, confidence: 'exact', label };
   };
 }
