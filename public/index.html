@@ -157,7 +157,7 @@
           <span class="theme-toggle-label">Night service</span>
         </button>
         <p class="desk-note">Comparison desk only. Powered by National Rail (RDM) &amp; TfL · <a href="#disclaimer" data-view="disclaimer">Disclaimer &amp; licences</a>.</p>
-        <div class="stamp" id="sidebar-stamp">BRFares &amp; TfL 2026 · 659 stations</div>
+        <div class="stamp" id="sidebar-stamp">BRFares &amp; TfL 2026 · 663 stations</div>
         <div class="provenance">
           <span>Built by <a href="https://www.apswood.uk/">Andrew Wood</a></span>
           <span aria-hidden="true">·</span>
@@ -577,7 +577,7 @@
 
             <div class="field planner-field-split">
               <label for="planner-split-crs">Split stop (optional)</label>
-              <input type="text" id="planner-split-crs" class="input planner-crs-input" maxlength="3" placeholder="e.g. FPK" autocomplete="off">
+              <select id="planner-split-crs" class="input" data-station-picker></select>
               <span class="hint" id="planner-split-hint"></span>
             </div>
           </div>
@@ -780,15 +780,15 @@
             </svg>
           </summary>
           <div class="deep-details-body">
-            <p class="osi-note">OSIs charge two separate gateline touches as a single through-journey when completed within the listed time window. TfL may also enable temporary ad hoc OSIs during service disruption.</p>
+            <p class="osi-note">Out-of-station interchanges charge two separate gateline touches as a single through-journey when completed within the listed time window. TfL may also enable temporary interchanges during service disruption.</p>
             <div class="filter-bar">
-              <input type="search" id="osi-search" class="input filter-search" placeholder="Search station (e.g. Hammersmith, Putney, Euston)..." aria-label="Filter OSI stations">
-              <select id="osi-type-filter" class="input filter-select" aria-label="Filter OSI ticket validity">
+              <input type="search" id="osi-search" class="input filter-search" placeholder="Search station (e.g. Hammersmith, Putney, Euston)..." aria-label="Filter interchange stations">
+              <select id="osi-type-filter" class="input filter-select" aria-label="Filter interchange ticket validity">
                 <option value="ALL">All ticket types</option>
-                <option value="Magnetic & PAYG">Magnetic &amp; PAYG (Paper + Contactless/Oyster)</option>
-                <option value="PAYG only">PAYG only (Oyster / Contactless)</option>
-                <option value="Contactless Only">Contactless Only</option>
-                <option value="Same NLC">Same-station gateline OSI</option>
+                <option value="Magnetic & PAYG">Paper, Contactless &amp; Oyster</option>
+                <option value="PAYG only">Contactless &amp; Oyster only</option>
+                <option value="Contactless Only">Contactless only</option>
+                <option value="Same NLC">Same-station interchange</option>
               </select>
               <span class="spacer"></span>
               <span class="meta num" id="osi-count">152 rules</span>
@@ -923,7 +923,7 @@
             <select id="fares-format-filter" class="input filter-select" aria-label="Filter by ticket format">
               <option value="ALL">All formats</option>
               <option value="eticket">E-ticket allowed</option>
-              <option value="paper">Paper only (CCST)</option>
+              <option value="paper">Paper ticket only</option>
               <option value="payg">PAYG only</option>
             </select>
             <select id="fares-rc-sync" class="input filter-select" aria-label="Pricing railcard"></select>
@@ -972,7 +972,7 @@
             <button type="button" data-route="SEML" aria-pressed="false">SEML</button>
             <button type="button" data-route="HS1" aria-pressed="false">HS1</button>
             <button type="button" data-route="CROSS" aria-pressed="false">TfL Zones 1–6</button>
-            <button type="button" data-route="ALL" aria-pressed="false" id="stations-all-btn">All 73</button>
+            <button type="button" data-route="ALL" aria-pressed="false" id="stations-all-btn">All 100</button>
           </div>
         </div>
 
@@ -999,7 +999,7 @@
                     <th>Code</th>
                     <th>Oyster</th>
                     <th>Contactless</th>
-                    <th>Fast TOC</th>
+                    <th>Fast operator</th>
                     <th class="n">Daily peak cap</th>
                     <th class="n">Daily off-peak cap</th>
                     <th class="n">Weekly cap</th>
@@ -1075,7 +1075,7 @@
         <section class="panel" id="anomaly-panel-zones" role="tabpanel" aria-labelledby="anomaly-tab-zones" hidden>
           <header>
             <h2>Zones 1-2 tickets cheaper than tapping</h2>
-            <span class="meta">1 Tube/DLR trip each way in Zones 1-2 (NLC 0790)</span>
+            <span class="meta">1 Tube/DLR trip each way in Zones 1-2</span>
           </header>
           <div class="table-wrap">
             <table class="anomalies-table">
@@ -1258,7 +1258,7 @@
           <div>
             <p class="eyebrow">Zone finder</p>
             <h1>TfL zone lookup</h1>
-            <p class="sub" id="zones-lookup-sub">Search 659 London Underground, Overground, Elizabeth line, DLR, Tram and National Rail stations by name, line or postcode.</p>
+            <p class="sub" id="zones-lookup-sub">Search 663 London Underground, Overground, Elizabeth line, DLR, Tram and National Rail stations by name, line or postcode.</p>
           </div>
           <div class="title-actions">
             <span class="stamp" id="zones-feed-stamp">TfL feed</span>
@@ -1289,7 +1289,7 @@
               <option value="ALL">All lines</option>
             </select>
             <span class="spacer"></span>
-            <span class="meta num" id="zones-count">659 stations</span>
+            <span class="meta num" id="zones-count">663 stations</span>
           </div>
 
           <div class="table-wrap">
@@ -1343,7 +1343,7 @@
           <header>
             <h2>TfL &amp; BRFares data sources</h2>
           </header>
-          <p>Station zone mappings, line details, and Contactless/Oyster PAYG cap tables incorporate Transport for London (TfL) Open Data feeds. Walk-up National Rail ticket flows, restriction codes, and routeing rules are cross-referenced against BRFares reference tables.</p>
+          <p>Powered by TfL Open Data (Open Government Licence v2.0): station zone mappings, line details, and Contactless/Oyster PAYG cap tables incorporate Transport for London (TfL) Open Data feeds. Walk-up National Rail ticket flows, restriction codes, and routeing rules are cross-referenced against BRFares reference tables.</p>
           <p>Ticket Tapper is a comparison desk only and does not retail tickets. Tickets must be purchased from a Train Operating Company (TOC), National Rail, or TfL.</p>
         </section>
       </section>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ticket-tapper-v42';
+const CACHE_NAME = 'ticket-tapper-v43';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -41,6 +41,9 @@ const PRECACHE_ASSETS = [
   '/js/london-graph.js',
   '/js/osi-data.js',
   '/js/pathfinder.js',
+  '/js/cross-corridor.js',
+  '/js/nearby-stations.js',
+  '/js/walk-barriers.js',
   '/js/ui-utils.js',
   '/js/corridor-svg.js',
   '/js/view-calculator.js',
@@ -75,10 +78,14 @@ self.addEventListener('activate', (event) => {
       self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
     ])
       .then(([keys, clients]) => {
-        const prevCaches = keys.filter(
-          (key) => key !== CACHE_NAME && key.startsWith('ticket-tapper-')
-        );
-        const keepPrev = clients.length > 0 ? prevCaches[prevCaches.length - 1] : null;
+        const cacheVersion = (key) => {
+          const m = /^ticket-tapper-v(\d+)$/.exec(key);
+          return m ? Number(m[1]) : -1;
+        };
+        const prevCaches = keys
+          .filter((key) => key !== CACHE_NAME && key.startsWith('ticket-tapper-'))
+          .sort((a, b) => cacheVersion(a) - cacheVersion(b) || a.localeCompare(b));
+        const keepPrev = clients.length > 0 && prevCaches.length > 0 ? prevCaches[prevCaches.length - 1] : null;
         return Promise.all(
           keys
             .filter((key) => key !== CACHE_NAME && key !== keepPrev)
@@ -166,7 +173,7 @@ self.addEventListener('fetch', (event) => {
 
       return fetch(request)
         .then((response) => {
-          if (response && response.ok && response.type === 'basic') {
+          if (response && response.ok && response.type === 'basic' && !url.search) {
             cache.put(request, response.clone());
           }
           return response;
