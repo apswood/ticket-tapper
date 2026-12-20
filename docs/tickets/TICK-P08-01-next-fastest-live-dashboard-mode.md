@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M8 (Planner UX & Live Boards)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `feat/m8-phase8-next-fastest-dashboard`
-- **Status:** Open (plan agreed 8 Dec 2026, not started)
+- **Status:** Done (merged to `main` in `13b3bcc` / v2.2.0)
 
 ---
 
@@ -114,18 +114,18 @@ A dedicated `<section id="nf-dashboard" hidden>` overlay that uses the Fullscree
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Expand fills the main column, keeps the filter, origins and open rows, and exits with the button or `Esc`.
-- [ ] Dashboard opens full screen (or as a full-viewport overlay where full screen is unsupported) with a live London-time clock that stays within 1 s of the system clock.
-- [ ] Rows stay A–Z by destination in the current navy and yellow/orange style; the Next to go strip shows the soonest departure; countdowns update every second; departed trains fade out without waiting for a refetch.
-- [ ] The corner clock uses the dot-matrix accent; the rest of the board does not.
-- [ ] The dashboard opens in Live; switching to Choose time shows the timetable board for the chosen time, with countdowns hidden.
-- [ ] Overflow pages cycle every 12 s, and pause on hover or touch.
-- [ ] The "Calling at" ticker scrolls in the Next to go strip, and is static under `prefers-reduced-motion`.
-- [ ] Freshness light shows Live, Delayed data (over 3 min) and Offline states correctly.
-- [ ] Screen stays awake where the Wake Lock API is supported, and the lock is released on exit.
-- [ ] `#planner?tab=nf&board=1` opens the dashboard overlay.
-- [ ] Keyboard and screen reader: focus trapped and restored, clock not announced, refresh announced politely.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] Expand fills the main column, keeps the filter, origins and open rows, and exits with the button or `Esc`.
+- [x] Dashboard opens full screen (or as a full-viewport overlay where full screen is unsupported) with a live London-time clock that stays within 1 s of the system clock.
+- [x] Rows stay A–Z by destination in the current navy and yellow/orange style; the Next to go strip shows the soonest departure; countdowns update every second; departed trains fade out without waiting for a refetch.
+- [x] The corner clock uses the dot-matrix accent; the rest of the board does not.
+- [x] The dashboard opens in Live; switching to Choose time shows the timetable board for the chosen time, with countdowns hidden.
+- [x] Overflow pages cycle every 12 s, and pause on hover or touch.
+- [x] The "Calling at" ticker scrolls in the Next to go strip, and is static under `prefers-reduced-motion`.
+- [x] Freshness light shows Live, Delayed data (over 3 min) and Offline states correctly.
+- [x] Screen stays awake where the Wake Lock API is supported, and the lock is released on exit.
+- [x] `#planner?tab=nf&board=1` opens the dashboard overlay.
+- [x] Keyboard and screen reader: focus trapped and restored, clock not announced, refresh announced politely.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 

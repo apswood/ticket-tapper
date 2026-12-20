@@ -54,10 +54,10 @@ Commuters travelling from central London often have multiple viable London termi
 ---
 
 ## 5. Acceptance Criteria
-- [ ] `rankMultiTerminusDepartures` accurately ranks `(STP | KGX | MOG) -> WGC` options for both live departures and user-specified departure times, identifying both **Quickest** and **Cheapest Valid** trains.
-- [ ] Cancelled trains are clearly marked and never selected as the recommended quickest option.
-- [ ] Restriction-code crossover (e.g. waiting 15 minutes for Off-Peak / Super Off-Peak) surfaces exact £ saving and arrival time delta.
-- [ ] `node --test tests/journey-planner.test.mjs`, `npm test`, and `npm run check` exit `0`.
+- [x] `rankMultiTerminusDepartures` accurately ranks `(STP | KGX | MOG) -> WGC` options for both live departures and user-specified departure times, identifying both **Quickest** and **Cheapest Valid** trains.
+- [x] Cancelled trains are clearly marked and never selected as the recommended quickest option.
+- [x] Restriction-code crossover (e.g. waiting 15 minutes for Off-Peak / Super Off-Peak) surfaces exact £ saving and arrival time delta.
+- [x] `node --test tests/journey-planner.test.mjs`, `npm test`, and `npm run check` exit `0`.
 
 ---
 

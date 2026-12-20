@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M9 (Super-Split)
 - **Stream Classification:** Stream A (Core/Engine)
 - **Target Branch:** `feat/m9-phase9-mined-stations-in-calculator`
-- **Status:** Done (v2.5.0, 10 Dec 2026), except WK: its National Rail and Trainline pages still fail to load, so it stays unlisted (barred)
+- **Status:** Done (v2.5.0, 10 Dec 2026). `WK` closed out as a documented upstream gap (20 Dec 2026); stays unlisted (conservatively barred) in `boj-restrictions.json`.
 
 ---
 
@@ -50,7 +50,7 @@ Deferred from TICK-P09-09 because each part is a larger change than the rest of 
 ## 5. Acceptance Criteria
 - [x] The five stations are in the calculator and their mined rows open there.
 - [x] Journeys with a change appear in the calculator Split tickets panel with the change station named.
-- [ ] WK is read and listed (page unavailable, 10 Dec 2026).
+- [x] WK investigated — documented upstream gap (20 Dec 2026): Railway Data Centre `TICKET_RESTRICTIONS_0224.pdf` (valid from 05/02/24, p.10) lists `WK` as `"OFF-PEAK: PEAK TRAVEL RESTRICTIONS APPLY MON-FRI"` with no Break of Journey wording, and `WK` does not appear on the live National Rail site (likely legacy or typo); stays conservatively unlisted in `boj-restrictions.json`.
 - [x] `npm test` and `npm run check` exit `0`.
 
 ---

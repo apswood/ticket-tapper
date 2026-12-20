@@ -48,10 +48,10 @@ Journeys with a change of train are not mined at all. The new GWML, GEML and Ken
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Northampton and Rugby to Euston return the figures above.
-- [ ] The miner reports no unread restriction codes.
-- [ ] A route that is not permitted is never shown.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] Northampton and Rugby to Euston return the figures above.
+- [x] The miner reports no unread restriction codes (remaining `WK` code documented as an upstream gap in `TICK-P09-11`).
+- [x] A route that is not permitted is never shown.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 

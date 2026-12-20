@@ -47,9 +47,9 @@ Before connecting `ticket-tapper` to Rail Data Marketplace (RDM) feeds (Live Dep
 ---
 
 ## 5. Acceptance Criteria
-- [ ] `.gitignore` ignores `.dev.vars` and `.env*`, and `.dev.vars.example` documents RDM API key placeholders.
-- [ ] `public/index.html` displays attribution to **National Rail** and **Rail Delivery Group**, states no endorsement is implied, and includes an `"as is"` accuracy/liability notice.
-- [ ] `scripts/check-site.mjs` enforces the RDM attribution/disclaimer presence and scans for leaked API keys, exiting non-zero on violation.
+- [x] `.gitignore` ignores `.dev.vars` and `.env*`, and `.dev.vars.example` documents RDM API key placeholders.
+- [x] `public/index.html` displays attribution to **National Rail** and **Rail Delivery Group**, states no endorsement is implied, and includes an `"as is"` accuracy/liability notice.
+- [x] `scripts/check-site.mjs` enforces the RDM attribution/disclaimer presence and scans for leaked API keys, exiting non-zero on violation.
 
 ---
 

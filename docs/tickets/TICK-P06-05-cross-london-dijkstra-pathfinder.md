@@ -53,9 +53,9 @@ Build a compact, zero-dependency London multi-modal transit graph (`public/js/lo
 ---
 
 ## 5. Acceptance Criteria
-- [ ] `findCrossLondonRoutes('PUT', 'EUS', { window: 'offpeak' })` returns both a **Fastest** route (via Zone 1) and a **Cheapest** route (avoiding Zone 1 via Overground / orbital links) with accurate leg breakdown, minutes, £ cost, and explicit `Save £X.XX (+Y min)` tradeoff.
-- [ ] Pink Card Reader stations along Zone-1-avoiding routes are automatically identified and surfaced.
-- [ ] `node --test tests/pathfinder.test.mjs`, `npm test`, and `npm run check` exit `0`.
+- [x] `findCrossLondonRoutes('PUT', 'EUS', { window: 'offpeak' })` returns both a **Fastest** route (via Zone 1) and a **Cheapest** route (avoiding Zone 1 via Overground / orbital links) with accurate leg breakdown, minutes, £ cost, and explicit `Save £X.XX (+Y min)` tradeoff.
+- [x] Pink Card Reader stations along Zone-1-avoiding routes are automatically identified and surfaced.
+- [x] `node --test tests/pathfinder.test.mjs`, `npm test`, and `npm run check` exit `0`.
 
 ---
 

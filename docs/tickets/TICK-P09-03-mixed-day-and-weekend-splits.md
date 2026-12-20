@@ -50,10 +50,10 @@ In the probe, peak out and evening back gave 225 returns where a split saves 50p
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Euston to Bletchley, peak both ways, finds £35.70 or less (the probe's cheapest through price was £37.10).
-- [ ] Never returns a dearer split than the current search on the same trains.
-- [ ] A weekend run uses weekend trains and rules.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] Euston to Bletchley, peak both ways, finds £35.70 or less (the probe's cheapest through price was £37.10).
+- [x] Never returns a dearer split than the current search on the same trains.
+- [x] A weekend run uses weekend trains and rules.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 
