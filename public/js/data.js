@@ -3,7 +3,7 @@
 // then South Western lines out of London Waterloo: SWML (to Basingstoke), PDL (to Guildford) and WRL (to Reading via Staines),
 // then GWML (Paddington – Oxford), GEML (Liverpool Street – Colchester) and SEML / HS1 (Charing Cross / St Pancras – Ashford) from the RDM fares feed,
 // plus station-to-station fares along each line and Thameslink / Elizabeth line through fares (RDM)
-// 95 stations across WCML, ECML, MML, BML, SWML, PDL, WRL, GWML, GEML, SEML, HS1 and London Zones 1–6 · 1,592 fares · MKC-EUS benchmark
+// 100 stations across WCML, ECML, MML, BML, SWML, PDL, WRL, GWML, GEML, SEML, HS1 and London Zones 1–6 · 1,798 fares · MKC-EUS benchmark
 
 export const RAILCARDS = [
   { id: 'None', label: 'No Railcard', short: 'None', brCode: '', annualCost: 0 },
@@ -174,12 +174,12 @@ export const STATIONS = [
   // HS1: High Speed 1 from London St Pancras. Ebbsfleet International is HS1 only; Ashford International is on both SEML and HS1.
   { name: 'Ebbsfleet International', route: 'HS1', order: 2, oysterValid: false, contactlessValid: false, networkRcArea: true, fastTocStops: true, crs: 'EBD', paygDailyPeakCap: null, paygDailyOffPeakCap: null, paygWeeklyCap: null },
 
-  // TfL Zones 1–6 (Cross-London, Order 0) — TfL March 2026 single fares to Zone 1 terminus
+  // TfL Zones 1–6 (Cross-London, Order 0) — TfL March 2026 single fares to Zone 1 terminus (MD3464 Table A1); tubeYouthOffPeakSingle = oysterDiscountSingle(tubeOffPeakSingle)
   { name: 'TfL Zone 1', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z1', brFaresCode: '0785', tubePeakSingle: 3.1, tubeOffPeakSingle: 3.0, tubeYouthOffPeakSingle: 1.95, paygDailyPeakCap: 8.9, paygDailyOffPeakCap: 8.9, paygYouthOffPeakDailyCap: 5.9, paygWeeklyCap: 44.7 },
   { name: 'TfL Zone 2', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z2', brFaresCode: '0786', tubePeakSingle: 3.6, tubeOffPeakSingle: 3.1, tubeYouthOffPeakSingle: 2.05, paygDailyPeakCap: 8.9, paygDailyOffPeakCap: 8.9, paygYouthOffPeakDailyCap: 5.9, paygWeeklyCap: 44.7 },
   { name: 'TfL Zone 2/3', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z2/3', brFaresCode: '0786', tubePeakSingle: 3.6, tubeOffPeakSingle: 3.1, tubeYouthOffPeakSingle: 2.05, paygDailyPeakCap: 8.9, paygDailyOffPeakCap: 8.9, paygYouthOffPeakDailyCap: 5.9, paygWeeklyCap: 44.7 },
   { name: 'TfL Zone 3', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z3', brFaresCode: '0787', tubePeakSingle: 3.9, tubeOffPeakSingle: 3.3, tubeYouthOffPeakSingle: 2.15, paygDailyPeakCap: 10.5, paygDailyOffPeakCap: 10.5, paygYouthOffPeakDailyCap: 6.95, paygWeeklyCap: 52.5 },
-  { name: 'TfL Zone 4', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z4', brFaresCode: '0788', tubePeakSingle: 4.8, tubeOffPeakSingle: 3.6, tubeYouthOffPeakSingle: 2.3, paygDailyPeakCap: 12.8, paygDailyOffPeakCap: 12.8, paygYouthOffPeakDailyCap: 8.5, paygWeeklyCap: 64.2 },
+  { name: 'TfL Zone 4', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z4', brFaresCode: '0788', tubePeakSingle: 4.8, tubeOffPeakSingle: 3.6, tubeYouthOffPeakSingle: 2.35, paygDailyPeakCap: 12.8, paygDailyOffPeakCap: 12.8, paygYouthOffPeakDailyCap: 8.5, paygWeeklyCap: 64.2 },
   { name: 'TfL Zone 5', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z5', brFaresCode: '0789', tubePeakSingle: 5.3, tubeOffPeakSingle: 3.8, tubeYouthOffPeakSingle: 2.5, paygDailyPeakCap: 15.3, paygDailyOffPeakCap: 15.3, paygYouthOffPeakDailyCap: 10.15, paygWeeklyCap: 76.4 },
   { name: 'TfL Zone 6', route: 'CROSS', order: 0, oysterValid: true, contactlessValid: true, networkRcArea: true, fastTocStops: false, crs: 'Z6', brFaresCode: '0790', tubePeakSingle: 5.9, tubeOffPeakSingle: 4.0, tubeYouthOffPeakSingle: 2.65, paygDailyPeakCap: 16.3, paygDailyOffPeakCap: 16.3, paygYouthOffPeakDailyCap: 10.85, paygWeeklyCap: 81.6 },
 ];
@@ -304,70 +304,111 @@ export const SEASON_FARES = [
 
 export const SEASON_FARE_BY_STATION = new Map(SEASON_FARES.map((s) => [s.station, s]));
 
-// TfL March 2026 adult PAYG single fares (Tube / DLR / Overground / Elizabeth line), GLA MD3464 Annex Table A1
-// (cross-checked with Time Out's March 2026 zone table). Frozen through the July 2026 changes (MD3517) for Zones 1-6.
-// via1: journeys including Zone 1, keyed by the outer zone. notVia1: journeys outside Zone 1, keyed by zones crossed.
-export const TFL_PAYG_ZONAL_FARES = {
-  via1: {
-    1: { peak: 3.1, offPeak: 3.0 },
-    2: { peak: 3.6, offPeak: 3.1 },
-    3: { peak: 3.9, offPeak: 3.3 },
-    4: { peak: 4.8, offPeak: 3.6 },
-    5: { peak: 5.3, offPeak: 3.8 },
-    6: { peak: 5.9, offPeak: 4.0 },
-  },
-  notVia1: {
-    1: { peak: 2.3, offPeak: 2.2 },
-    2: { peak: 2.5, offPeak: 2.3 },
-    3: { peak: 3.2, offPeak: 2.4 },
-    4: { peak: 3.4, offPeak: 2.5 },
-    5: { peak: 3.8, offPeak: 2.6 },
-  },
-};
+// ADR-0002 currency helpers & M13 bounds
+export function floorTo5p(value) {
+  if (!Number.isFinite(value)) return NaN;
+  const scaled = Math.round((value / 0.05) * 1e6) / 1e6;
+  return Math.round(Math.floor(scaled) * 5) / 100;
+}
+export const round2 = (value) => Math.round(value * 100) / 100;
+// Linked Oyster Railcard / Zip off-peak: 33.4% off (x0.666) floored to 5p; Z4 reconciled 2.30 -> 2.35
+export const oysterDiscountSingle = (offPeak) => (Number.isFinite(offPeak) ? floorTo5p(offPeak * 0.666) : null);
 
-// Zones 2-N 7-day Travelcards = the Monday-Sunday PAYG cap for journeys that stay outside Zone 1 (MD3464, frozen)
-export const TFL_WEEKLY_CAPS_EXCL_ZONE1 = { 2: 33.5, 3: 33.5, 4: 37.1, 5: 44.5, 6: 55.9 };
+export const FARE_PROVENANCE = Object.freeze({ VERIFIED: 'verified', ZONE_ESTIMATE: 'zone-estimate', CHECK_CONTACTLESS: 'check-contactless' });
+export const WALK_TIME_PRESETS = Object.freeze([0, 5, 10, 15, 20]);
+export const DEFAULT_MAX_WALK_MIN = 10;
+export const MAX_WALK_CLAMP_MIN = 30;
+export function clampWalkMinutes(raw, fallback = DEFAULT_MAX_WALK_MIN) {
+  const fb = Number.isInteger(fallback) && fallback >= 0 && fallback <= MAX_WALK_CLAMP_MIN ? fallback : DEFAULT_MAX_WALK_MIN;
+  if (raw == null || raw === '' || typeof raw === 'boolean') return fb;
+  const n = typeof raw === 'number' ? raw : (typeof raw === 'string' && /^-?\d+(?:\.\d+)?$/.test(raw.trim()) ? Number(raw.trim()) : NaN);
+  return Number.isFinite(n) ? Math.min(MAX_WALK_CLAMP_MIN, Math.max(0, Math.trunc(n))) : fb;
+}
+const ALLOWED_EXT_HOSTS = Object.freeze(['www.brfares.com', 'www.nationalrail.co.uk']);
+export function buildSafeExternalUrl(url, allowedHosts = ALLOWED_EXT_HOSTS) {
+  if (typeof url !== 'string' || !url || /[\u0000-\u001f\u007f]/.test(url)) return null;
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) return null;
+  const h = u.hostname.toLowerCase();
+  return (Array.isArray(allowedHosts) ? allowedHosts : ALLOWED_EXT_HOSTS).some((a) => typeof a === 'string' && a.toLowerCase() === h) ? u.href : null;
+}
 
-// Official March 2026 TfL National Rail + Tube mixed-mode ("Through Fares") and daily/weekly caps
-// Sources: GLA MD3464 Annex Tables A1 & A3; TfL National Railcard discount off-peak caps
-export const NR_MIXED_TARIFFS = {
-  '1': {
-    peakSingle: 5.5,
-    offPeakSingle: 4.8,
-    youthOffPeakSingle: 3.15,
-    dailyPeakCap: 8.9,
-    dailyOffPeakCap: 8.9,
-    youthOffPeakDailyCap: 5.9,
-    weeklyCap: 44.7,
-  },
-  '2': {
-    peakSingle: 5.9,
-    offPeakSingle: 5.1,
-    youthOffPeakSingle: 3.35,
-    dailyPeakCap: 8.9,
-    dailyOffPeakCap: 8.9,
-    youthOffPeakDailyCap: 5.9,
-    weeklyCap: 44.7,
-  },
-  '2/3': {
-    peakSingle: 5.9,
-    offPeakSingle: 5.1,
-    youthOffPeakSingle: 3.35,
-    dailyPeakCap: 8.9,
-    dailyOffPeakCap: 8.9,
-    youthOffPeakDailyCap: 5.9,
-    weeklyCap: 44.7,
-  },
-  '3': {
-    peakSingle: 6.6,
-    offPeakSingle: 5.4,
-    youthOffPeakSingle: 3.55,
-    dailyPeakCap: 10.5,
-    dailyOffPeakCap: 10.5,
-    youthOffPeakDailyCap: 6.95,
-    weeklyCap: 52.5,
-  },
+const RAILCARD_BY_ID = new Map(RAILCARDS.map((r) => [r.id, r]));
+const RAILCARD_ALIASES = new Map([
+  ['none', 'None'], ['network', 'Network Railcard'], ['16-25', '16-25 Railcard'], ['26-30', '26-30 Railcard'],
+  ['two together', 'Two Together Railcard'], ['two-together', 'Two Together Railcard'],
+  ['senior', 'Senior Railcard'], ['disabled', 'Disabled Persons Railcard'], ['disabled persons', 'Disabled Persons Railcard'], ['16-17', '16-17 Saver'],
+]);
+const OYSTER_RC_IDS = new Set(['16-25 Railcard', '26-30 Railcard', 'Senior Railcard', 'Disabled Persons Railcard', '16-17 Saver']);
+export function normalizeRailcardId(raw) {
+  if (typeof raw !== 'string') return 'None';
+  const t = raw.trim();
+  return RAILCARD_BY_ID.has(t) ? t : (RAILCARD_ALIASES.get(t.toLowerCase()) || 'None');
+}
+export const isOysterDiscountRailcard = (rc) => OYSTER_RC_IDS.has(normalizeRailcardId(rc));
+
+const fr = Object.freeze;
+// TfL March 2026 adult PAYG singles (MD3464 Table A1, frozen MD3517). via1: incl Z1; notVia1: zones crossed excl Z1.
+export const TFL_PAYG_ZONAL_FARES = fr({
+  via1: fr({
+    1: fr({ peak: 3.1, offPeak: 3.0 }), 2: fr({ peak: 3.6, offPeak: 3.1 }), 3: fr({ peak: 3.9, offPeak: 3.3 }),
+    4: fr({ peak: 4.8, offPeak: 3.6 }), 5: fr({ peak: 5.3, offPeak: 3.8 }), 6: fr({ peak: 5.9, offPeak: 4.0 }),
+  }),
+  notVia1: fr({
+    1: fr({ peak: 2.3, offPeak: 2.2 }), 2: fr({ peak: 2.5, offPeak: 2.3 }), 3: fr({ peak: 3.2, offPeak: 2.4 }),
+    4: fr({ peak: 3.4, offPeak: 2.5 }), 5: fr({ peak: 3.8, offPeak: 2.6 }),
+  }),
+});
+// Frozen MD3464 Table A3 daily caps (railcardOffPeak verified tfl.gov.uk), weekly caps (= 7-Day Travelcards), & Day Travelcards
+export const TFL_DAILY_CAPS_BY_ZONE = fr({
+  1: fr({ peak: 8.9, offPeak: 8.9, railcardOffPeak: 5.9 }), 2: fr({ peak: 8.9, offPeak: 8.9, railcardOffPeak: 5.9 }),
+  3: fr({ peak: 10.5, offPeak: 10.5, railcardOffPeak: 6.95 }), 4: fr({ peak: 12.8, offPeak: 12.8, railcardOffPeak: 8.5 }),
+  5: fr({ peak: 15.3, offPeak: 15.3, railcardOffPeak: 10.15 }), 6: fr({ peak: 16.3, offPeak: 16.3, railcardOffPeak: 10.85 }),
+});
+export const TFL_WEEKLY_CAPS_BY_ZONE = fr({ 1: 44.7, 2: 44.7, 3: 52.5, 4: 64.2, 5: 76.4, 6: 81.6 });
+export const TFL_WEEKLY_CAPS_EXCL_ZONE1 = fr({ 2: 33.5, 3: 33.5, 4: 37.1, 5: 44.5, 6: 55.9 });
+export const TFL_DAY_TRAVELCARDS = fr({
+  4: fr({ anytime: 16.6, offPeak: 16.6 }), 5: fr({ anytime: 23.6, offPeak: 16.6 }), 6: fr({ anytime: 23.6, offPeak: 16.6 }),
+});
+
+const nrTariff = (peakSingle, offPeakSingle, z, offPeakProvenance = FARE_PROVENANCE.ZONE_ESTIMATE) => {
+  const d = TFL_DAILY_CAPS_BY_ZONE[z];
+  return fr({ peakSingle, offPeakSingle, youthOffPeakSingle: offPeakSingle != null ? oysterDiscountSingle(offPeakSingle) : null, dailyPeakCap: d.peak, dailyOffPeakCap: d.offPeak, youthOffPeakDailyCap: d.railcardOffPeak, weeklyCap: TFL_WEEKLY_CAPS_BY_ZONE[z], offPeakProvenance });
 };
+// MD3464 Table A1/A3 NR+TfL Through Fares. Z4-6 offPeakSingle are null (unverified verbatim — check contactless). '6/7' = Z6 cap ceiling (Moor Park).
+const NR_T1 = nrTariff(5.5, 4.8, 1);
+const NR_T2 = nrTariff(5.9, 5.1, 2);
+const NR_T3 = nrTariff(6.6, 5.4, 3);
+const NR_T4 = nrTariff(7.3, null, 4, FARE_PROVENANCE.CHECK_CONTACTLESS);
+const NR_T5 = nrTariff(8.8, null, 5, FARE_PROVENANCE.CHECK_CONTACTLESS);
+const NR_T6 = nrTariff(10.4, null, 6, FARE_PROVENANCE.CHECK_CONTACTLESS);
+export const NR_MIXED_TARIFFS = fr({ '1': NR_T1, '1/2': NR_T1, '2': NR_T2, '2/3': NR_T2, '3': NR_T3, '3/4': NR_T3, '4': NR_T4, '4/5': NR_T4, '5': NR_T5, '5/6': NR_T5, '6': NR_T6, '6/7': NR_T6 });
+
+const validZ = (lo, hi) => Number.isInteger(lo) && Number.isInteger(hi) && lo >= 1 && lo <= hi && hi <= 6;
+export function lookupTflZonalFare({ minZone, maxZone, enteredZone1 = false, usedNR = false, usedTfL = true } = {}) {
+  if (!validZ(minZone, maxZone)) return null;
+  const zLow = enteredZone1 ? 1 : Math.max(2, minZone);
+  const zHigh = Math.max(zLow, maxZone);
+  if (!(usedNR && usedTfL)) {
+    const t = zLow === 1 ? TFL_PAYG_ZONAL_FARES.via1 : TFL_PAYG_ZONAL_FARES.notVia1;
+    const k = zLow === 1 ? zHigh : zHigh - zLow + 1;
+    return Object.hasOwn(t, k) ? { peak: t[k].peak, offPeak: t[k].offPeak, zLow, zHigh, viaZone1: zLow === 1, isMixed: false, provenance: FARE_PROVENANCE.ZONE_ESTIMATE } : null;
+  }
+  if (zLow !== 1 || !Object.hasOwn(NR_MIXED_TARIFFS, String(zHigh))) return null;
+  const r = NR_MIXED_TARIFFS[String(zHigh)];
+  return { peak: r.peakSingle, offPeak: r.offPeakSingle, zLow, zHigh, viaZone1: true, isMixed: true, provenance: r.offPeakSingle == null ? FARE_PROVENANCE.CHECK_CONTACTLESS : FARE_PROVENANCE.ZONE_ESTIMATE };
+}
+export function lookupTflZoneCaps({ minZone, maxZone, enteredZone1 = false } = {}) {
+  if (!validZ(minZone, maxZone)) return null;
+  const zLow = enteredZone1 ? 1 : Math.max(2, minZone);
+  const zHigh = Math.max(zLow, maxZone);
+  const d = TFL_DAILY_CAPS_BY_ZONE[zHigh];
+  const wIncl = TFL_WEEKLY_CAPS_BY_ZONE[zHigh];
+  if (!d || wIncl == null) return null;
+  const weeklyCap = zLow === 1 ? wIncl : Math.min(wIncl, Object.hasOwn(TFL_WEEKLY_CAPS_EXCL_ZONE1, zHigh) ? TFL_WEEKLY_CAPS_EXCL_ZONE1[zHigh] : wIncl);
+  return { dailyPeakCap: d.peak, dailyOffPeakCap: d.offPeak, railcardOffPeakDailyCap: d.railcardOffPeak, weeklyCap, viaZone1: zLow === 1 };
+}
 
 // Verified TfL Unified FareTo Contactless PAYG fares for major London NR hubs -> HML / WGC
 // (Wimbledon -> WGC omitted due to TfL FareTo API anomaly so it falls back to terminus PAYG + Tube leg;

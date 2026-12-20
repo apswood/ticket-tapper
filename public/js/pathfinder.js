@@ -6,77 +6,91 @@
  *   2. Cheapest Path (state-space Dijkstra exploring Zone-1-avoiding Overground
  *      orbital routes, Pure TfL vs NR+Tube mixed-mode tariffs, and walking ends)
  *
- * Uses exact 5p railcard rounding (ADR-0002) and March 2026 TfL PAYG single fares.
+ * Uses canonical March 2026 TfL Zones 1–6 tariffs and exact 5p railcard rounding from data.js (ADR-0002).
  */
+import {
+  FARE_PROVENANCE,
+  isOysterDiscountRailcard,
+  lookupTflZonalFare,
+  lookupTflZoneCaps,
+  normalizeRailcardId,
+  oysterDiscountSingle,
+  round2,
+} from './data.js';
 import { LONDON_NODES, buildAdjacency } from './london-graph.js';
 import { NODE_TO_OSI_NAMES, findOsiBetween } from './osi-data.js';
 
 const INTERCHANGE_PENALTY_MINS = 4;
 
-// March 2026 TfL Single PAYG Fares (GBP)
-// Pure TfL (LU / LO / EL / DLR) vs NR+TfL Mixed Mode
-const TFL_ONLY_FARES = {
-  // Including Zone 1
-  '1-1': { peak: 2.90, offpeak: 2.80 },
-  '1-2': { peak: 3.50, offpeak: 2.90 },
-  '1-3': { peak: 3.80, offpeak: 3.10 },
-  '1-4': { peak: 4.60, offpeak: 3.40 },
-  // Avoiding Zone 1 (Orbital Overground / District / Jubilee)
-  '2-2': { peak: 2.10, offpeak: 2.00 },
-  '2-3': { peak: 2.20, offpeak: 2.00 },
-  '2-4': { peak: 2.90, offpeak: 2.10 },
-  '3-4': { peak: 2.20, offpeak: 2.00 },
-};
-
-const NR_MIXED_FARES = {
-  // NR + Tube/TfL through Zone 1
-  '1-1': { peak: 4.20, offpeak: 3.60 },
-  '1-2': { peak: 5.20, offpeak: 4.10 },
-  '1-3': { peak: 6.10, offpeak: 4.90 },
-  '1-4': { peak: 7.20, offpeak: 5.50 },
-  // NR + Overground avoiding Zone 1 (with Pink Card Reader validation)
-  '2-2': { peak: 2.80, offpeak: 2.30 },
-  '2-3': { peak: 3.10, offpeak: 2.50 },
-  '2-4': { peak: 3.90, offpeak: 2.90 },
-  '3-4': { peak: 3.10, offpeak: 2.50 },
-};
-
-function floorTo5p(val) {
-  return Math.floor(Math.round(val * 1e6) / 5e4) * 0.05;
+function normalizeWindow(raw) {
+  if (raw === 'peak' || raw === 'Weekday Peak' || raw === 'Peak Out, Evening Back' || raw === 'Off-Peak Out, Peak Back') {
+    return 'peak';
+  }
+  return 'offpeak';
 }
 
-function isOysterDiscountRailcard(rc) {
-  return ['16-25', '26-30', 'Senior', 'Disabled Persons', 'HM Forces', 'Veterans'].includes(rc);
+/**
+ * Price a cross-London PAYG journey using canonical Zone 1–6 tables in data.js.
+ * Returns explicit provenance and cap context; never clamps Z5–6 or falls back to '1-3'.
+ */
+export function priceCrossLondonPathDetailed({ minZone, maxZone, enteredZone1, usedNR, usedTfL, window = 'offpeak', railcard = 'None' } = {}) {
+  const win = normalizeWindow(window);
+  const rc = normalizeRailcardId(railcard);
+  const isPeak = win === 'peak';
+  const entry = lookupTflZonalFare({ minZone, maxZone, enteredZone1, usedNR, usedTfL });
+  const caps = lookupTflZoneCaps({ minZone, maxZone, enteredZone1 });
+  if (!entry) {
+    return {
+      fareGbp: null,
+      provenance: FARE_PROVENANCE.CHECK_CONTACTLESS,
+      zoneKey: null,
+      viaZone1: caps ? caps.viaZone1 : null,
+      isMixed: Boolean(usedNR && usedTfL),
+      window: win,
+      railcard: rc,
+      caps,
+    };
+  }
+  const baseFare = isPeak ? entry.peak : entry.offPeak;
+  const zoneKey = `${entry.zLow}-${entry.zHigh}`;
+  if (baseFare == null) {
+    return {
+      fareGbp: null,
+      provenance: FARE_PROVENANCE.CHECK_CONTACTLESS,
+      zoneKey,
+      viaZone1: entry.viaZone1,
+      isMixed: entry.isMixed,
+      window: win,
+      railcard: rc,
+      caps,
+    };
+  }
+  const fare = !isPeak && isOysterDiscountRailcard(rc) ? oysterDiscountSingle(baseFare) : baseFare;
+  return {
+    fareGbp: round2(fare),
+    provenance: entry.provenance,
+    zoneKey,
+    viaZone1: entry.viaZone1,
+    isMixed: entry.isMixed,
+    window: win,
+    railcard: rc,
+    caps,
+  };
 }
 
 /**
  * Price a cross-London PAYG journey based on zones traversed and mode mix.
+ * Returns null when the zone pair / tariff cell is not verified in data.js.
  */
-export function priceCrossLondonPath({ minZone, maxZone, enteredZone1, usedNR, usedTfL, window = 'offpeak', railcard = 'None' }) {
-  const zLow = enteredZone1 ? 1 : Math.max(2, minZone);
-  const zHigh = Math.max(zLow, Math.min(4, maxZone));
-  const key = `${zLow}-${zHigh}`;
-  const isMixed = usedNR && usedTfL;
-  const table = isMixed ? NR_MIXED_FARES : TFL_ONLY_FARES;
-  const row = table[key] || table['1-3'];
-  const isPeak = window === 'peak';
-  let fare = isPeak ? row.peak : row.offpeak;
-
-  // Linked Oyster railcards receive 34% off off-peak TfL PAYG fares (floored to 5p)
-  if (!isPeak && isOysterDiscountRailcard(railcard)) {
-    fare = floorTo5p(fare * (2 / 3));
-  }
-  return Math.round(fare * 100) / 100;
+export function priceCrossLondonPath(params) {
+  return priceCrossLondonPathDetailed(params).fareGbp;
 }
 
 // Effective single zone of a node for boundary-optimistic TfL fare calculation
 function bestZoneForNode(nodeId, targetPreferHigher = true) {
-  const z = LONDON_NODES[nodeId]?.zones || [2];
+  const node = Object.hasOwn(LONDON_NODES, nodeId) ? LONDON_NODES[nodeId] : null;
+  const z = node?.zones || [2];
   return targetPreferHigher ? Math.max(...z) : Math.min(...z);
-}
-
-function round2(val) {
-  return Math.round(val * 100) / 100;
 }
 
 function summarizeZoneUsage(edges) {
@@ -96,7 +110,7 @@ function summarizeZoneUsage(edges) {
   }
 
   for (const nid of paidNodes) {
-    const node = LONDON_NODES[nid];
+    const node = Object.hasOwn(LONDON_NODES, nid) ? LONDON_NODES[nid] : null;
     if (!node) continue;
     // Boundary stations like VXH (1/2), ECT (1/2), or PUT (2/3) get passenger-friendly zone treatment:
     // only mark Zone 1 entered if a paid node is strictly Zone 1 (not Zone 1/2 boundary when staying out of Z1)
@@ -118,6 +132,12 @@ function priceSegmentEdges(edges, window, railcard) {
   const { paidNodes, usedNR, usedTfL, enteredZone1, minZone, maxZone } = summarizeZoneUsage(edges);
   if (paidNodes.size === 0) return 0;
   return priceCrossLondonPath({ minZone, maxZone, enteredZone1, usedNR, usedTfL, window, railcard });
+}
+
+function sumSegmentFares(segments, window, railcard) {
+  const prices = segments.map((segEdges) => priceSegmentEdges(segEdges, window, railcard));
+  if (prices.some((p) => p == null)) return null;
+  return round2(prices.reduce((sum, p) => sum + p, 0));
 }
 
 function findModeTransferOsi(nodeId, prevMode, nextMode) {
@@ -173,7 +193,7 @@ function extractRouteSummary(pathEdges, fromId, toId, { window, railcard }) {
     }
   }
 
-  const { paidNodes, usedNR, usedTfL, enteredZone1 } = summarizeZoneUsage(pathEdges);
+  const { paidNodes, usedNR, usedTfL, enteredZone1, minZone, maxZone } = summarizeZoneUsage(pathEdges);
 
   // Identify Pink Card Reader taps: only at stations where the passenger actually
   // changes trains on a Zone 1-avoiding route. A train that merely runs through a
@@ -232,29 +252,29 @@ function extractRouteSummary(pathEdges, fromId, toId, { window, railcard }) {
 
   const fareGbp = paidNodes.size === 0
     ? 0
-    : round2(mergedJourneys.reduce((sum, segEdges) => sum + priceSegmentEdges(segEdges, window, railcard), 0));
+    : sumSegmentFares(mergedJourneys, window, railcard);
+  const provenance = fareGbp == null ? FARE_PROVENANCE.CHECK_CONTACTLESS : FARE_PROVENANCE.ZONE_ESTIMATE;
+  const caps = paidNodes.size === 0 ? null : lookupTflZoneCaps({ minZone, maxZone, enteredZone1 });
 
   let totalOsiSaving = 0;
-  if (validOsiBridges.length > 0 && !nonOsiSplit) {
-    const splitCost = round2(
-      paidSegments.reduce((sum, segEdges) => sum + priceSegmentEdges(segEdges, window, railcard), 0)
-    );
-    totalOsiSaving = Math.max(0, round2(splitCost - fareGbp));
+  if (validOsiBridges.length > 0 && !nonOsiSplit && fareGbp != null) {
+    const splitCost = sumSegmentFares(paidSegments, window, railcard);
+    if (splitCost != null) totalOsiSaving = Math.max(0, round2(splitCost - fareGbp));
   }
 
   for (let i = 0; i < validOsiBridges.length; i++) {
     const { bridge, osi, segBefore, segAfter } = validOsiBridges[i];
-    const pairSplitSaving =
-      validOsiBridges.length === 1 && !nonOsiSplit
-        ? totalOsiSaving
-        : Math.max(
-            0,
-            round2(
-              priceSegmentEdges(segBefore, window, railcard) +
-                priceSegmentEdges(segAfter, window, railcard) -
-                priceSegmentEdges([...segBefore, ...segAfter], window, railcard)
-            )
-          );
+    let pairSplitSaving = 0;
+    if (validOsiBridges.length === 1 && !nonOsiSplit) {
+      pairSplitSaving = totalOsiSaving;
+    } else {
+      const pBefore = priceSegmentEdges(segBefore, window, railcard);
+      const pAfter = priceSegmentEdges(segAfter, window, railcard);
+      const pMerged = priceSegmentEdges([...segBefore, ...segAfter], window, railcard);
+      if (pBefore != null && pAfter != null && pMerged != null) {
+        pairSplitSaving = Math.max(0, round2(pBefore + pAfter - pMerged));
+      }
+    }
     osiInterchanges.push({
       kind: 'walk-osi',
       from: bridge.from,
@@ -331,6 +351,8 @@ function extractRouteSummary(pathEdges, fromId, toId, { window, railcard }) {
     to: toId,
     totalMins,
     fareGbp,
+    provenance,
+    caps,
     avoidsZone1: !enteredZone1,
     modeMix: usedNR && usedTfL ? 'NR+TfL Mixed' : usedNR ? 'National Rail' : 'TfL Only',
     pinkCardReaderStations: pinkReaders,
@@ -410,11 +432,11 @@ function runFastestDijkstra(adj, fromId, toId, { avoidZone1Only = false, forbidN
 export function findCrossLondonRoutes(fromId, toId, opts = {}) {
   const from = String(fromId || '').toUpperCase();
   const to = String(toId || '').toUpperCase();
-  if (!LONDON_NODES[from] || !LONDON_NODES[to]) {
+  if (!Object.hasOwn(LONDON_NODES, from) || !Object.hasOwn(LONDON_NODES, to)) {
     return { ok: false, error: `Unknown London graph node(s): ${from} -> ${to}` };
   }
-  const window = opts.window || 'offpeak';
-  const railcard = opts.railcard || 'None';
+  const window = normalizeWindow(opts.window);
+  const railcard = normalizeRailcardId(opts.railcard);
   const adj = buildAdjacency();
 
   // 1. Fastest overall path (unconstrained Dijkstra)
@@ -438,18 +460,26 @@ export function findCrossLondonRoutes(fromId, toId, opts = {}) {
 
   // Deduplicate and pick cheapest (breaking ties by fastest time)
   const allOptions = [fastest, ...candidatePasses];
-  allOptions.sort((a, b) => a.fareGbp - b.fareGbp || a.totalMins - b.totalMins);
+  allOptions.sort((a, b) => (a.fareGbp ?? Infinity) - (b.fareGbp ?? Infinity) || a.totalMins - b.totalMins);
   const cheapest = allOptions[0];
 
-  const costSavingGbp = Math.round((fastest.fareGbp - cheapest.fareGbp) * 100) / 100;
+  const comparable = fastest.fareGbp != null && cheapest.fareGbp != null;
+  const costSavingGbp = comparable ? round2(fastest.fareGbp - cheapest.fareGbp) : 0;
   const timeDiffMins = cheapest.totalMins - fastest.totalMins;
   const valuePerHourGbp = timeDiffMins > 0 && costSavingGbp > 0
-    ? Math.round((costSavingGbp / (timeDiffMins / 60)) * 100) / 100
+    ? round2(costSavingGbp / (timeDiffMins / 60))
     : null;
 
   const osiBannerSaving = Math.max(fastest.osiSavingGbp || 0, cheapest.osiSavingGbp || 0);
   const tradeoff =
-    costSavingGbp > 0
+    !comparable
+      ? {
+          costSavingGbp: 0,
+          timeDiffMins,
+          valuePerHourGbp: null,
+          summary: 'Check contactless / TfL Single Fare Finder — exact mixed-mode fare is not modelled for this route.',
+        }
+      : costSavingGbp > 0
       ? {
           costSavingGbp,
           timeDiffMins,
