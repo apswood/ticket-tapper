@@ -77,6 +77,30 @@ for (const file of files) {
     }
     if (thirdPartyCss.test(text) || thirdPartyCssAlt.test(text)) fail(`Third-party stylesheet in ${rel}`);
 
+    // Ban inline <script> in ALL HTML pages (CSP allows script-src 'self' only)
+    if (/<script\b(?![^>]*\bsrc=)[^>]*>/i.test(text)) {
+      fail(`Inline <script> detected in ${rel} (CSP allows script-src 'self' only)`);
+    }
+
+    // Ban inline event-handler attributes (on*=) in HTML markup
+    for (const m of text.matchAll(/<[a-z][^>]*?\s+(on[a-z]{2,})\s*=\s*/gi)) {
+      fail(`Inline event handler "${m[1]}=" detected in ${rel}`);
+    }
+
+    // Ban javascript: and data: hrefs in HTML markup
+    if (/\bhref\s*=\s*["']?\s*(?:javascript|data)\s*:/i.test(text)) {
+      fail(`Disallowed javascript: or data: href detected in ${rel}`);
+    }
+
+    // Require rel="noopener noreferrer" on every target="_blank" link
+    for (const m of text.matchAll(/<a\b[^>]*\btarget\s*=\s*["']?_blank["']?[^>]*>/gi)) {
+      const relMatch = m[0].match(/\brel\s*=\s*["']([^"']+)["']/i);
+      const tokens = new Set((relMatch ? relMatch[1] : '').toLowerCase().split(/\s+/).filter(Boolean));
+      if (!tokens.has('noopener') || !tokens.has('noreferrer')) {
+        fail(`target="_blank" link missing rel="noopener noreferrer" in ${rel}`);
+      }
+    }
+
     // Validate local <script src> and <link href> resolve to existing files on disk
     for (const match of text.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi)) {
       const target = resolveLocalRef(file, match[1]);
@@ -99,6 +123,25 @@ for (const file of files) {
   }
 
   if (ext === '.js') {
+    // Ban inline event-handler attributes (on*=) inside HTML template strings
+    for (const m of text.matchAll(/<[a-z][a-z0-9-]*\b[^>]*?\s(on[a-z]{2,})\s*=\s*["'`]/gi)) {
+      fail(`Inline event handler "${m[1]}=" detected in JS template in ${rel}`);
+    }
+
+    // Ban javascript: and data: hrefs inside JS templates
+    if (/\bhref\s*=\s*["']?\s*(?:javascript|data)\s*:/i.test(text)) {
+      fail(`Disallowed javascript: or data: href detected in JS template in ${rel}`);
+    }
+
+    // Require rel="noopener noreferrer" on every target="_blank" link inside JS templates
+    for (const m of text.matchAll(/<a\b[^>]*\btarget\s*=\s*["']?_blank["']?[^>]*>/gi)) {
+      const relMatch = m[0].match(/\brel\s*=\s*["']([^"']+)["']/i);
+      const tokens = new Set((relMatch ? relMatch[1] : '').toLowerCase().split(/\s+/).filter(Boolean));
+      if (!tokens.has('noopener') || !tokens.has('noreferrer')) {
+        fail(`target="_blank" link missing rel="noopener noreferrer" in JS template in ${rel}`);
+      }
+    }
+
     // Validate relative ES module static & dynamic imports resolve to existing files on disk
     const importPatterns = [
       /\bfrom\s+["'](\.\.?\/[^"']+)["']/g,
@@ -160,10 +203,13 @@ for (const id of ['btn-favourite', 'btn-copy-link', 'theme-toggle']) {
   }
 }
 
-// 5. _headers has valid CSP without 'unsafe-inline' in script-src (and immutable hashed rules in dist/)
+// 5. _headers has valid strict CSP & privacy headers (and immutable hashed rules in dist/)
 const headersPath = path.join(targetDir, '_headers');
 if (fs.existsSync(headersPath)) {
   const headersText = fs.readFileSync(headersPath, 'utf8');
+  if (!/Permissions-Policy:[^\n]*\bgeolocation=\(\)/i.test(headersText)) {
+    fail(`Missing geolocation=() in Permissions-Policy header in ${targetName}/_headers`);
+  }
   const cspMatch = headersText.match(/^\s*Content-Security-Policy:\s*(.+)$/m);
   if (!cspMatch) {
     fail(`Missing Content-Security-Policy header in ${targetName}/_headers`);
@@ -173,10 +219,35 @@ if (fs.existsSync(headersPath)) {
       .map((d) => d.trim())
       .filter(Boolean);
     const scriptSrc = directives.find((d) => d.startsWith('script-src '));
+    const connectSrc = directives.find((d) => d.startsWith('connect-src '));
+    const frameAncestors = directives.find((d) => d.startsWith('frame-ancestors '));
+    const objectSrc = directives.find((d) => d.startsWith('object-src '));
     if (!scriptSrc) {
       fail(`Missing script-src directive in Content-Security-Policy in ${targetName}/_headers`);
     } else if (/'unsafe-inline'/i.test(scriptSrc)) {
       fail(`Disallowed 'unsafe-inline' in script-src CSP directive in ${targetName}/_headers`);
+    }
+    if (!frameAncestors || frameAncestors !== "frame-ancestors 'none'") {
+      fail(`Expected frame-ancestors 'none' in CSP in ${targetName}/_headers`);
+    }
+    if (!objectSrc || objectSrc !== "object-src 'none'") {
+      fail(`Expected object-src 'none' in CSP in ${targetName}/_headers`);
+    }
+    if (scriptSrc) {
+      const allowedScriptTokens = new Set(["'self'", 'https://static.cloudflareinsights.com']);
+      for (const tok of scriptSrc.split(/\s+/).slice(1)) {
+        if (!allowedScriptTokens.has(tok)) {
+          fail(`Unexpected widened script-src token "${tok}" in ${targetName}/_headers`);
+        }
+      }
+    }
+    if (connectSrc) {
+      const allowedConnectTokens = new Set(["'self'", 'https://cloudflareinsights.com']);
+      for (const tok of connectSrc.split(/\s+/).slice(1)) {
+        if (!allowedConnectTokens.has(tok)) {
+          fail(`Unexpected widened connect-src token "${tok}" in ${targetName}/_headers`);
+        }
+      }
     }
   }
 
@@ -305,14 +376,14 @@ if (fs.existsSync(explainPagePath)) {
 }
 
 const gitignorePath = path.join(root, '.gitignore');
-if (!fs.existsSync(gitignorePath) || !/^\.dev\.vars$/m.test(fs.readFileSync(gitignorePath, 'utf8'))) {
+if (!fs.existsSync(gitignorePath) || !/^\.dev\.vars\r?$/m.test(fs.readFileSync(gitignorePath, 'utf8'))) {
   fail('.gitignore must ignore .dev.vars to protect RDM API keys (RDM Clause 3.1)');
 }
 
 const scanDirs = [targetDir];
 const srcDir = path.join(root, 'src');
 if (fs.existsSync(srcDir)) scanDirs.push(srcDir);
-const secretLiteralRe = /['"]x-apikey['"]\s*:\s*['"][A-Za-z0-9_-]{16,}['"]/;
+const secretLiteralRe = /(?:['"]?x-apikey['"]?\s*[:=]|(?:TFL_APP_KEY|RDM_LDBWS_API_KEY|RDM_KB_API_KEY)\s*[:=])\s*['"]?[A-Za-z0-9_-]{16,}['"]?/i;
 for (const dir of scanDirs) {
   for (const file of walk(dir)) {
     const ext = path.extname(file).toLowerCase();
@@ -352,6 +423,10 @@ if (fs.existsSync(swPath)) {
     const precacheSet = new Set(precacheEntries.map((e) => e.split(/[?#]/)[0]));
 
     for (const entry of precacheEntries) {
+      if (/^(?:https?:)?\/\//i.test(entry)) {
+        fail(`External URL not allowed in ${targetName}/sw.js PRECACHE_ASSETS: ${entry}`);
+        continue;
+      }
       if (entry === '/') continue;
       const clean = entry.split(/[?#]/)[0];
       if (!clean.startsWith('/')) {
@@ -362,6 +437,13 @@ if (fs.existsSync(swPath)) {
       if (!fs.existsSync(diskPath) || !fs.statSync(diskPath).isFile()) {
         fail(`PRECACHE_ASSETS entry in ${targetName}/sw.js does not exist on disk under ${targetName}/: ${entry}`);
       }
+    }
+
+    if (!precacheSet.has('/manifest.webmanifest')) {
+      fail(`Missing /manifest.webmanifest in ${targetName}/sw.js PRECACHE_ASSETS`);
+    }
+    if (![...precacheSet].some((p) => p.startsWith('/fonts/'))) {
+      fail(`Missing /fonts/ asset in ${targetName}/sw.js PRECACHE_ASSETS`);
     }
 
     const assetDirs = [

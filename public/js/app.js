@@ -31,22 +31,43 @@ import {
   renderCalculator,
   bindCalculatorInteractions,
 } from './view-calculator.js';
-import {
-  populateSecondaryControls,
-  renderBenchmark,
-  renderFaresDb,
-  renderStations,
-  renderZonesLookup,
-  loadAndRenderZonesView,
-  renderAnomalies,
-  bindSecondaryEvents,
-} from './view-secondary.js';
-// Next train (planner + departure board) and Cross-London load the first time they are opened,
-// and are fetched in the background once the page is idle (TICK-P11-02).
+// Next train (planner + departure board), Cross-London, and secondary views load on demand
+// and are fetched in the background once the page is idle (TICK-P11-02 / TICK-P13-12).
 const LAZY_VIEWS = {
   planner: () => import('./view-planner.js'),
   'cross-london': () => import('./view-cross-london.js'),
+  benchmark: () => loadSecondaryModule(),
+  fares: () => loadSecondaryModule(),
+  stations: () => loadSecondaryModule(),
+  anomalies: () => loadSecondaryModule(),
+  zones: () => loadSecondaryModule(),
 };
+let secondaryModulePromise = null;
+let secondaryModule = null;
+let secondaryInitialized = false;
+function loadSecondaryModule() {
+  if (!secondaryModulePromise) {
+    secondaryModulePromise = import('./view-secondary.js')
+      .then((mod) => {
+        secondaryModule = mod;
+        return mod;
+      })
+      .catch((err) => {
+        secondaryModulePromise = null;
+        throw err;
+      });
+  }
+  return secondaryModulePromise;
+}
+function ensureSecondaryInitialized(mod) {
+  if (secondaryInitialized) return;
+  secondaryInitialized = true;
+  mod.populateSecondaryControls();
+  mod.bindSecondaryEvents({
+    state,
+    onOpenInCalculator: (nextInput) => openCalculatorWithSearch(nextInput),
+  });
+}
 const lazyViewModules = new Map();
 const lazyViewsReady = new Set();
 function loadLazyView(name) {
@@ -441,7 +462,7 @@ function updateSidebarStamp() {
 
 function populateChrome() {
   populateCalculatorControls();
-  populateSecondaryControls();
+  if (secondaryModule) ensureSecondaryInitialized(secondaryModule);
 
   const mobileStamp = $('mobile-stamp');
   if (mobileStamp) mobileStamp.textContent = FARES_META.lastVerified;
@@ -500,6 +521,11 @@ function lazyViewHandler(name, render) {
 }
 registerViewHandler('planner', lazyViewHandler('planner', (m) => m.renderPlannerView()));
 registerViewHandler('cross-london', lazyViewHandler('cross-london', (m) => m.renderCrossLondonView()));
+registerViewHandler('benchmark', lazyViewHandler('benchmark', (m) => { ensureSecondaryInitialized(m); return m.renderBenchmark(state); }));
+registerViewHandler('fares', lazyViewHandler('fares', (m) => { ensureSecondaryInitialized(m); return m.renderFaresDb(state); }));
+registerViewHandler('stations', lazyViewHandler('stations', (m) => { ensureSecondaryInitialized(m); return m.renderStations(state); }));
+registerViewHandler('anomalies', lazyViewHandler('anomalies', (m) => { ensureSecondaryInitialized(m); return m.renderAnomalies(state); }));
+registerViewHandler('zones', lazyViewHandler('zones', (m) => { ensureSecondaryInitialized(m); return m.loadAndRenderZonesView(state); }));
 
 // D6: every Retry button reloads the app, which also picks up a newer deploy
 document.addEventListener('click', (e) => {
@@ -543,11 +569,6 @@ export function switchView(viewName, closeDrawer = true, { preserveQuery = false
   const customHandler = viewHandlers.get(viewName);
   if (customHandler) return customHandler(state);
   if (viewName === 'calculator') renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
-  else if (viewName === 'benchmark') renderBenchmark(state);
-  else if (viewName === 'fares') renderFaresDb(state);
-  else if (viewName === 'stations') renderStations(state);
-  else if (viewName === 'anomalies') return renderAnomalies(state);
-  else if (viewName === 'zones') return loadAndRenderZonesView(state);
   if (viewName === 'disclaimer') window.scrollTo(0, 0);
   // Hook point for additional views (e.g. 'planner' via registerViewHandler('planner', renderPlannerView))
 }
@@ -998,11 +1019,6 @@ function bindEvents() {
     onOpenBenchmark: () => switchView('benchmark', true, { push: true }),
   });
 
-  bindSecondaryEvents({
-    state,
-    onOpenInCalculator: (nextInput) => openCalculatorWithSearch(nextInput),
-  });
-
   // Browser history & hash navigation
   const syncFromUrl = async () => {
     const current = window.location.hash;
@@ -1043,8 +1059,8 @@ function initThemeToggle() {
 
   const refreshActiveCharts = () => {
     if (state.view === 'calculator') renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
-    else if (state.view === 'stations') renderStations(state);
-    else if (state.view === 'zones') renderZonesLookup(state);
+    else if (state.view === 'stations' && secondaryModule) secondaryModule.renderStations(state);
+    else if (state.view === 'zones' && secondaryModule) secondaryModule.renderZonesLookup(state);
   };
 
   document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
@@ -1087,7 +1103,9 @@ bindEvents();
   // Warm lazy views and refresh the live TfL station count once idle
   const warm = () => {
     ensureTflZonesLoaded().then(updateSidebarStamp).catch(() => {});
-    Object.keys(LAZY_VIEWS).forEach((name) => loadLazyView(name).catch(() => {}));
+    loadLazyView('planner').catch(() => {});
+    loadLazyView('cross-london').catch(() => {});
+    loadSecondaryModule().catch(() => {});
   };
   const idle = () => (window.requestIdleCallback ? window.requestIdleCallback(warm, { timeout: 4000 }) : setTimeout(warm, 1500));
   if (document.readyState === 'complete') idle();

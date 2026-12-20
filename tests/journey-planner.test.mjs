@@ -430,6 +430,7 @@ test('Next fastest board picks the earliest arrival per destination across sever
 // ---- Contextual links + arbitrary 3-letter NR CRS planner support (TICK-P03-05) ----
 import { evaluateJourney } from '../public/js/engine.js';
 import { ensureTflZonesLoaded } from '../public/js/tfl-lookup.js';
+import { ensureContextDataLoaded } from '../public/js/calc-context-links.js';
 import { buildContextualLinksData } from '../public/js/view-calculator.js';
 
 test('Scheduled and ranked planning supports non-RDM 3-letter NR CRS stations such as BSH (Bushey)', () => {
@@ -453,7 +454,7 @@ test('Scheduled and ranked planning supports non-RDM 3-letter NR CRS stations su
 });
 
 test('buildContextualLinksData renders truthful cross-London links and Next trains for non-RDM NR CRS stations', async () => {
-  await ensureTflZonesLoaded();
+  await Promise.all([ensureTflZonesLoaded(), ensureContextDataLoaded()]);
 
   // 1. TfL Zone 5 -> Bushey (BSH): no fake "Putney to Euston", shows Next trains to Bushey (BSH) with ?origins=EUS
   const bshEval = evaluateJourney({
