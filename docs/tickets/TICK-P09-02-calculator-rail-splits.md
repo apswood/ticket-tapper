@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M9 (Super-Split)
 - **Stream Classification:** Stream A (Core/Engine)
 - **Target Branch:** `feat/m9-phase9-calculator-rail-splits`
-- **Status:** Done (8 Dec 2026), committed locally on `main`, not pushed. Started before `TICK-P09-01`, at Andrew's request.
+- **Status:** Done (merged to `main` in `5c239bc` / v2.3.0; started before `TICK-P09-01` at Andrew's request)
 
 ---
 

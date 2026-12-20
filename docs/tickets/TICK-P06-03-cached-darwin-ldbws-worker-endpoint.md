@@ -47,11 +47,11 @@ Add a single, edge-cached Cloudflare Worker API endpoint (`GET /api/departures`)
 ---
 
 ## 5. Acceptance Criteria
-- [ ] `src/worker.js` serves `/api/departures` for single (`from=MKC&to=EUS`) and multi-origin (`origins=STP,KGX,MOG&to=WGC`) queries with strict input validation (`400` on invalid CRS).
-- [ ] Responses are cached for 30s in Cloudflare edge cache (`caches.default`) and include `X-Cache: HIT|MISS`, `generatedAt`, and full RDM licence metadata (`attribution`, `nonEndorsement`, `disclaimer`).
-- [ ] When `RDM_LDBWS_API_KEY` is unset, `/api/departures` returns a structured `503` JSON payload with `mode: "unconfigured"` so the UI degrades gracefully.
-- [ ] Non-`/api/` requests pass through to `env.ASSETS.fetch(request)`.
-- [ ] `node --test tests/worker.test.mjs`, `npm test`, and `npm run check` exit `0`.
+- [x] `src/worker.js` serves `/api/departures` for single (`from=MKC&to=EUS`) and multi-origin (`origins=STP,KGX,MOG&to=WGC`) queries with strict input validation (`400` on invalid CRS).
+- [x] Responses are cached for 30s in Cloudflare edge cache (`caches.default`) and include `X-Cache: HIT|MISS`, `generatedAt`, and full RDM licence metadata (`attribution`, `nonEndorsement`, `disclaimer`).
+- [x] When `RDM_LDBWS_API_KEY` is unset, `/api/departures` returns a structured `503` JSON payload with `mode: "unconfigured"` so the UI degrades gracefully.
+- [x] Non-`/api/` requests pass through to `env.ASSETS.fetch(request)`.
+- [x] `node --test tests/worker.test.mjs`, `npm test`, and `npm run check` exit `0`.
 
 ---
 
