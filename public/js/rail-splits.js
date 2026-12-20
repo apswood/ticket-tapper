@@ -129,7 +129,7 @@ export async function renderRailSplit(el, res) {
     // Keep the headline honest: it only knows the calculator's own options
     if (!found.split.checkContactless) {
       const text = railSplitHeadline(found, res);
-      $('kpi-win-sub').innerHTML = `<span class="pos">${text}</span>`;
+      $('kpi-win-sub').innerHTML = `<span class="pos">${escapeHtml(text)}</span>`;
       $('mv-sub').textContent = text;
     }
   } catch (err) {

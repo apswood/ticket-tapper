@@ -3,7 +3,7 @@ import { MULTI_TERMINUS_GROUPS } from './journey-planner.js';
 import { LONDON_NODES } from './london-graph.js';
 import { RDM_STATIONS } from './rdm-stations.js';
 import { findSameNlcOsis, findOsiBetween } from './osi-data.js';
-import { resolveStation } from './tfl-lookup.js?v=5';
+import { resolveStation } from './tfl-lookup.js';
 
 function normStationKey(str) {
   return String(str || '')

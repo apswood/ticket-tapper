@@ -95,7 +95,12 @@ import fs from 'node:fs';
 
 test('sw.js serves page shells cache-first and only keeps shells whose files are cached', async () => {
   const src = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  const pick = (name) => src.slice(src.indexOf(`function ${name}(`), src.indexOf('\n}\n', src.indexOf(`function ${name}(`)) + 2);
+  const pick = (name) => {
+    const start = src.indexOf(`function ${name}(`);
+    const endMatch = /\r?\n\}\r?\n/.exec(src.slice(start));
+    assert.ok(start >= 0 && endMatch, `could not find function ${name}`);
+    return src.slice(start, start + endMatch.index + endMatch[0].length);
+  };
   const shellKey = new Function(`${pick('shellKey')}; return shellKey;`)();
   assert.equal(shellKey('/'), '/');
   assert.equal(shellKey('/index.html'), '/');

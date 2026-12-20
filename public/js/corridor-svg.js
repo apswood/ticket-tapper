@@ -123,9 +123,9 @@ export function renderCorridor(result) {
     parts.push(
       `<g class="cor-stop cor-stop-btn${stopClass}" style="--i:${i}" tabindex="0" role="button" data-cor-station="${escapeHtml(
         key
-      )}" aria-label="${escapeHtml(`${s.name} (${s.crs}), ${paygStatus}`)}"><title>${escapeHtml(s.name)} (${
+      )}" aria-label="${escapeHtml(`${s.name} (${s.crs}), ${paygStatus}`)}"><title>${escapeHtml(s.name)} (${escapeHtml(
         s.crs
-      }) · ${paygStatus}</title>`
+      )}) · ${escapeHtml(paygStatus)}</title>`
     );
     parts.push(`<circle cx="${cx}" cy="${trackY}" r="${r}"/>`);
     parts.push(
