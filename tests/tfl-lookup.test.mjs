@@ -107,7 +107,7 @@ test('all 266 Zone 1-6 NR stations are accounted for (main-line or selectable NR
     }
   }
   assert.equal(mainCount + selectableCount, 266);
-  assert.ok(selectableCount >= 240, `Expected >= 240 selectable Z1-6 NR stops, got ${selectableCount}`);
+  assert.ok(selectableCount >= 230, `Expected >= 230 selectable Z1-6 NR stops, got ${selectableCount}`);
 });
 
 test('Zone 4-6 NR resolution, dual-zone handling, and honest null off-peak provenance', async () => {

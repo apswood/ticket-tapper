@@ -7,7 +7,7 @@
 export const RDM_STATIONS_META = {
   "source": "curated-snapshot",
   "generatedAt": "2026-12-20T00:00:00Z",
-  "stationCount": 50,
+  "stationCount": 67,
   "publisher": "Rail Delivery Group",
   "attribution": "National Rail",
   "licence": "Rail Data Marketplace Open Data Sharing Agreement",
@@ -31,6 +31,19 @@ export const RDM_STATIONS = {
     "zone": "4",
     "lat": 51.4912,
     "lon": 0.12123
+  },
+  "AHT": {
+    "crs": "AHT",
+    "name": "Aldershot",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": false,
+    "contactless": false,
+    "pinkReader": false,
+    "notes": "SWR Alton line hub."
   },
   "BDM": {
     "crs": "BDM",
@@ -87,6 +100,19 @@ export const RDM_STATIONS = {
     "pinkReader": false,
     "notes": "BML terminus; Thameslink & Southern."
   },
+  "CHY": {
+    "crs": "CHY",
+    "name": "Chertsey",
+    "stepFree": "partial",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": false,
+    "ticketOffice": true,
+    "oyster": false,
+    "contactless": false,
+    "pinkReader": false,
+    "notes": "SWR Chertsey branch."
+  },
   "CLJ": {
     "crs": "CLJ",
     "name": "Clapham Junction",
@@ -103,6 +129,19 @@ export const RDM_STATIONS = {
     "lat": 51.46459,
     "lon": -0.17005
   },
+  "CSS": {
+    "crs": "CSS",
+    "name": "Chessington South",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": false,
+    "ticketOffice": true,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Zone 6 SWR Chessington branch terminus."
+  },
   "CTK": {
     "crs": "CTK",
     "name": "City Thameslink",
@@ -118,6 +157,32 @@ export const RDM_STATIONS = {
     "zone": "1",
     "lat": 51.5148,
     "lon": -0.10368
+  },
+  "DAT": {
+    "crs": "DAT",
+    "name": "Datchet",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": false,
+    "ticketOffice": true,
+    "oyster": false,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Windsor branch; Contactless PAYG enabled."
+  },
+  "DKG": {
+    "crs": "DKG",
+    "name": "Dorking",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": false,
+    "contactless": false,
+    "pinkReader": false,
+    "notes": "SWR / Southern Mole Valley terminus."
   },
   "EAL": {
     "crs": "EAL",
@@ -151,6 +216,19 @@ export const RDM_STATIONS = {
     "lat": 51.37542,
     "lon": -0.09299
   },
+  "EPS": {
+    "crs": "EPS",
+    "name": "Epsom",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Zone 9 SWR / Southern hub (Oyster & Contactless valid)."
+  },
   "EUS": {
     "crs": "EUS",
     "name": "London Euston",
@@ -166,6 +244,19 @@ export const RDM_STATIONS = {
     "zone": "1",
     "lat": 51.52802,
     "lon": -0.1335
+  },
+  "FNH": {
+    "crs": "FNH",
+    "name": "Farnham",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": false,
+    "contactless": false,
+    "pinkReader": false,
+    "notes": "SWR Alton line."
   },
   "FPK": {
     "crs": "FPK",
@@ -254,6 +345,19 @@ export const RDM_STATIONS = {
     "lat": 51.54644,
     "lon": -0.10376
   },
+  "HMC": {
+    "crs": "HMC",
+    "name": "Hampton Court",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Zone 6 SWR Hampton Court branch terminus."
+  },
   "HML": {
     "crs": "HML",
     "name": "Hemel Hempstead",
@@ -266,6 +370,19 @@ export const RDM_STATIONS = {
     "contactless": true,
     "pinkReader": false,
     "notes": "WCML LNR; Contactless PAYG enabled."
+  },
+  "HOU": {
+    "crs": "HOU",
+    "name": "Hounslow",
+    "stepFree": "partial",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Zone 5 SWR Hounslow Loop hub."
   },
   "HXX": {
     "crs": "HXX",
@@ -299,6 +416,19 @@ export const RDM_STATIONS = {
     "lat": 51.53106,
     "lon": -0.12426
   },
+  "KNG": {
+    "crs": "KNG",
+    "name": "Kingston",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Zone 6 SWR Kingston Loop & Shepperton hub."
+  },
   "LBG": {
     "crs": "LBG",
     "name": "London Bridge",
@@ -314,6 +444,19 @@ export const RDM_STATIONS = {
     "zone": "1",
     "lat": 51.5054,
     "lon": -0.08723
+  },
+  "LHD": {
+    "crs": "LHD",
+    "name": "Leatherhead",
+    "stepFree": "partial",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": false,
+    "contactless": false,
+    "pinkReader": false,
+    "notes": "SWR / Southern Dorking & Guildford junction."
   },
   "LST": {
     "crs": "LST",
@@ -492,6 +635,19 @@ export const RDM_STATIONS = {
     "pinkReader": false,
     "notes": "MML Thameslink; Contactless PAYG enabled."
   },
+  "SHP": {
+    "crs": "SHP",
+    "name": "Shepperton",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": false,
+    "ticketOffice": true,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Zone 6 SWR Shepperton branch terminus."
+  },
   "SLO": {
     "crs": "SLO",
     "name": "Slough",
@@ -535,7 +691,20 @@ export const RDM_STATIONS = {
     "oyster": false,
     "contactless": true,
     "pinkReader": false,
-    "notes": "WRL; Contactless PAYG enabled."
+    "notes": "WRL / WNR; Contactless PAYG enabled."
+  },
+  "SNY": {
+    "crs": "SNY",
+    "name": "Sunnymeads",
+    "stepFree": "partial",
+    "tvm": true,
+    "todCollect": false,
+    "eticketGates": false,
+    "ticketOffice": false,
+    "oyster": false,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Windsor branch; Contactless PAYG enabled."
   },
   "SRA": {
     "crs": "SRA",
@@ -610,6 +779,32 @@ export const RDM_STATIONS = {
     "contactless": true,
     "pinkReader": false,
     "notes": "BML Thameslink & Southern."
+  },
+  "TED": {
+    "crs": "TED",
+    "name": "Teddington",
+    "stepFree": "partial",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Zone 6 SWR Kingston Loop / Shepperton junction."
+  },
+  "TWI": {
+    "crs": "TWI",
+    "name": "Twickenham",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": true,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Zone 5 SWR Windsor, Reading & Kingston Loop junction."
   },
   "VIC": {
     "crs": "VIC",
@@ -736,6 +931,19 @@ export const RDM_STATIONS = {
     "lat": 51.42134,
     "lon": -0.20608
   },
+  "WNR": {
+    "crs": "WNR",
+    "name": "Windsor & Eton Riverside",
+    "stepFree": "full",
+    "tvm": true,
+    "todCollect": true,
+    "eticketGates": true,
+    "ticketOffice": true,
+    "oyster": false,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "SWR Windsor branch terminus; Contactless PAYG enabled."
+  },
   "WOK": {
     "crs": "WOK",
     "name": "Woking",
@@ -748,6 +956,19 @@ export const RDM_STATIONS = {
     "contactless": false,
     "pinkReader": false,
     "notes": "SWML main junction."
+  },
+  "WRY": {
+    "crs": "WRY",
+    "name": "Wraysbury",
+    "stepFree": "partial",
+    "tvm": true,
+    "todCollect": false,
+    "eticketGates": false,
+    "ticketOffice": false,
+    "oyster": false,
+    "contactless": true,
+    "pinkReader": false,
+    "notes": "Windsor branch; Contactless PAYG enabled."
   },
   "ZFD": {
     "crs": "ZFD",

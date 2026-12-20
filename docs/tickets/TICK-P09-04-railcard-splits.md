@@ -25,6 +25,7 @@ With a Network Railcard, off-peak returns with a worthwhile split fell from 141 
   - `TICK-P09-02`
 - **Blocks (Downstream tickets waiting on this):**
   - `TICK-P09-06`
+  - `TICK-P09-08`
 
 ---
 
@@ -47,9 +48,9 @@ With a Network Railcard, off-peak returns with a worthwhile split fell from 141 
 ---
 
 ## 5. Acceptance Criteria
-- [ ] A split is never shown if the through ticket with the same Railcard is as cheap.
-- [ ] Tests cover the Network £13 and 16-25 £12 minimums on a two-ticket split.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] A split is never shown if the through ticket with the same Railcard is as cheap.
+- [x] Tests cover the Network £13 and 16-25 £12 minimums on a two-ticket split.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 

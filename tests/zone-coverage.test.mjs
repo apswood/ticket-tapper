@@ -187,7 +187,7 @@ test('sync-rdm-knowledgebase endpoint validator and enriched RDM snapshot', () =
   assert.equal(RDM_STATIONS_META.attribution, 'National Rail');
   assert.match(RDM_STATIONS_META.nonEndorsement, /endorses/i);
   assert.match(RDM_STATIONS_META.disclaimer, /as is/i);
-  assert.equal(Object.keys(RDM_STATIONS).length, 50);
+  assert.equal(Object.keys(RDM_STATIONS).length, 67);
   assert.equal(getRdmStationInfo('EAL').pinkReader, true);
   assert.ok(getRdmStationInfo('EAL').lat != null && getRdmStationInfo('EAL').zone === '3');
   assert.ok(getRdmStationInfo('PUT').lat != null && getRdmStationInfo('PUT').zone === '2/3');

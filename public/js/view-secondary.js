@@ -316,7 +316,7 @@ export function renderStations(state) {
   $('stations-count').textContent = `${rows.length} stations`;
   $('stations-chart-title').textContent =
     filter === 'ALL'
-      ? 'Mon–Sun Contactless weekly cap across WCML, ECML, MML, BML, SWML, PDL, WRL and TfL Zones 1–6'
+      ? 'Mon–Sun Contactless weekly cap across WCML, ECML, MML, BML, SWML, PDL, WRL, WNR and TfL Zones 1–6'
       : filter === 'CROSS'
         ? 'Mon–Sun Contactless weekly cap for TfL Zones 1–6'
         : `Mon–Sun Contactless weekly cap along ${filter}`;
@@ -455,7 +455,7 @@ export function renderZonesLookup(state) {
             <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}"${tflNameAttr}${idAttr} data-use-target="from" aria-label="Calculate fare from ${escapeHtml(s.name + qualNote)}">From</button>
             <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}"${tflNameAttr}${idAttr} data-use-target="to" aria-label="Calculate fare to ${escapeHtml(s.name + qualNote)}">To</button>
           </div>`
-        : `<span class="strategy-na" title="Outside calculator London Zones 1–6 coverage">Zone ${escapeHtml(s.zone)}</span>`;
+        : `<span class="strategy-na" title="Outside calculator London Zones 1–6 and corridor coverage">Zone ${escapeHtml(s.zone)}</span>`;
       const badges = `${stepFreeBadgeHtml(s.stepFree)}${s.pinkReader ? '<span class="sp-pink-badge">Pink reader</span>' : ''}`;
       const nt = s.nearestTube && Number.isFinite(Number(s.nearestTube.distM)) && Number(s.nearestTube.distM) > 0
         ? `<div class="strategy-route">Nearest ${escapeHtml(s.nearestTube.mode || 'stop')}: ${escapeHtml(s.nearestTube.name)} (${escapeHtml(String(Math.round(Number(s.nearestTube.distM))))} m)</div>`

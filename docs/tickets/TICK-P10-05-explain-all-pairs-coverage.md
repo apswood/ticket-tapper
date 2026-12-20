@@ -50,9 +50,9 @@ Scope confirmed by Andrew on 11 Dec 2026: the 95 core stations on the shipped co
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Every in-scope pair returns a result or a clear out-of-scope message.
-- [ ] Budget enforced in `npm run check`; the precache list stays valid.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] Every in-scope pair returns a result or a clear out-of-scope message.
+- [x] Budget enforced in `npm run check`; the precache list stays valid.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 

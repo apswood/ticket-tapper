@@ -53,10 +53,10 @@ Two small issues Andrew reported on 8 Dec 2026:
 ---
 
 ## 5. Acceptance Criteria
-- [ ] Calculator From `WFJ`, To `PBR` shows "Next trains to Potters Bar (PBR)" and opens the planner with Potters Bar selected (or a clearly labelled nearest alternative if Potters Bar can't be planned).
-- [ ] Swapping From/To updates the chip to the new To station.
-- [ ] The Cheapest crossover hint reads "Take HH:MM from West Brompton (WBP) (…)" for any origin, with the name taken from station data.
-- [ ] `npm test` and `npm run check` exit `0`.
+- [x] Calculator From `WFJ`, To `PBR` shows "Next trains to Potters Bar (PBR)" and opens the planner with Potters Bar selected (or a clearly labelled nearest alternative if Potters Bar can't be planned).
+- [x] Swapping From/To updates the chip to the new To station.
+- [x] The Cheapest crossover hint reads "Take HH:MM from West Brompton (WBP) (…)" for any origin, with the name taken from station data.
+- [x] `npm test` and `npm run check` exit `0`.
 
 ---
 

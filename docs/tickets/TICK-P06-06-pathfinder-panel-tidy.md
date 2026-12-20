@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M6 (Live Rail Data, Multi-Terminus Planner & Cross-London Pathfinding)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `feat/m6-phase6-pathfinder-panel-tidy`
-- **Status:** Done locally (8 Dec 2026), committed as `7bf3ff1`, not pushed
+- **Status:** Done (merged to `main`; manual tablet visual spot-check remains)
 
 ---
 

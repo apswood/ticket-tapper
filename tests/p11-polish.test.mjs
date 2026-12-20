@@ -94,10 +94,10 @@ test('errorStateHtml is an alert with a Retry button', () => {
 import fs from 'node:fs';
 
 test('sw.js serves page shells cache-first and only keeps shells whose files are cached', async () => {
-  const src = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const pick = (name) => {
     const start = src.indexOf(`function ${name}(`);
-    const endMatch = /\r?\n\}\r?\n/.exec(src.slice(start));
+    const endMatch = /\n\}\n/.exec(src.slice(start));
     assert.ok(start >= 0 && endMatch, `could not find function ${name}`);
     return src.slice(start, start + endMatch.index + endMatch[0].length);
   };

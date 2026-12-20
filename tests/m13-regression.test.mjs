@@ -34,6 +34,8 @@ test('M13 TfL station dataset meets minimum Z1-6 count', () => {
 });
 
 test('M13 intra-London Z1-6 golden journeys match fares, provenance and latency budget', () => {
+  // Warm up lazy index once before timing steady-state per-journey latency.
+  evaluateJourney(fixture.intraLondon[0].input);
   for (const tc of fixture.intraLondon) {
     const t0 = performance.now();
     const res = evaluateJourney(tc.input);

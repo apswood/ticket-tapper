@@ -40,8 +40,27 @@ import {
 import { renderCorridor } from './corridor-svg.js';
 import { renderSeasonCallout } from './season-callout.js';
 import { renderRailSplit } from './rail-splits.js';
-import { buildContextualLinksData, renderContextualLinks } from './calc-context-links.js';
-export { renderCorridor, buildContextualLinksData };
+export { renderCorridor };
+
+let contextLinksModPromise = null;
+let contextLinksGen = 0;
+
+function scheduleContextualLinks(res) {
+  const gen = ++contextLinksGen;
+  if (!res || res.sameStation || res.walkingEgg) {
+    const slot = $('calc-context-links');
+    if (slot) {
+      slot.hidden = true;
+      slot.innerHTML = '';
+    }
+    return;
+  }
+  (contextLinksModPromise ||= import('./calc-context-links.js'))
+    .then((m) => {
+      if (gen === contextLinksGen) m.renderContextualLinks(res);
+    })
+    .catch(() => {});
+}
 
 const CTRL_RE = /[\u0000-\u001f\u007f]/;
 const TONE_ALLOW = new Set(['pos', 'warn', 'accent', 'neutral']);

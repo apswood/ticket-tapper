@@ -51,10 +51,10 @@ Build repeatable, zero-dependency Node.js build-time scripts to ingest Rail Data
 ---
 
 ## 5. Acceptance Criteria
-- [ ] `npm run sync:rdm:stations` and `npm run sync:rdm:fares` run cleanly offline (snapshot mode) and support live `x-apikey` env vars when present.
-- [ ] Generated `public/js/rdm-stations.js` covers all core CRS stations (including `STP`, `KGX`, `MOG`, `WGC`, `EUS`, `MKC`, `PUT`, `WAT`, `VIC`, `BTN`, `SAC`, `LTN`) with step-free, TVM, and e-ticket flags.
-- [ ] Generated `public/js/rdm-restrictions.js` models time-window rules for key corridor restriction codes (`KM`, `MK`, `B1`, `C4`, `US`, `W1`, `9I`, `8A`) with `isRestrictionValidAt(code, timeHHMM, dayType)`.
-- [ ] `node --test tests/rdm-etl.test.mjs`, `npm test`, and `npm run check` exit `0`.
+- [x] `npm run sync:rdm:stations` and `npm run sync:rdm:fares` run cleanly offline (snapshot mode) and support live `x-apikey` env vars when present.
+- [x] Generated `public/js/rdm-stations.js` covers all core CRS stations (including `STP`, `KGX`, `MOG`, `WGC`, `EUS`, `MKC`, `PUT`, `WAT`, `VIC`, `BTN`, `SAC`, `LTN`) with step-free, TVM, and e-ticket flags.
+- [x] Generated `public/js/rdm-restrictions.js` models time-window rules for key corridor restriction codes (`KM`, `MK`, `B1`, `C4`, `US`, `W1`, `9I`, `8A`) with `isRestrictionValidAt(code, timeHHMM, dayType)`.
+- [x] `node --test tests/rdm-etl.test.mjs`, `npm test`, and `npm run check` exit `0`.
 
 ---
 

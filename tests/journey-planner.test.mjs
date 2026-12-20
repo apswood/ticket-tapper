@@ -6,6 +6,7 @@ import {
   rankMultiTerminusDepartures,
   fetchLiveMultiTerminus,
 } from '../public/js/journey-planner.js';
+import { PATTERN_STATION_NAMES } from '../public/js/line-patterns.js';
 
 test('Multi-terminus live (STP | KGX | MOG) -> WGC selects quickest non-cancelled train and cheapest valid off-peak crossover', () => {
   const liveBoards = [
@@ -430,8 +431,7 @@ test('Next fastest board picks the earliest arrival per destination across sever
 // ---- Contextual links + arbitrary 3-letter NR CRS planner support (TICK-P03-05) ----
 import { evaluateJourney } from '../public/js/engine.js';
 import { ensureTflZonesLoaded } from '../public/js/tfl-lookup.js';
-import { ensureContextDataLoaded } from '../public/js/calc-context-links.js';
-import { buildContextualLinksData } from '../public/js/view-calculator.js';
+import { ensureContextDataLoaded, buildContextualLinksData } from '../public/js/calc-context-links.js';
 
 test('Scheduled and ranked planning supports non-RDM 3-letter NR CRS stations such as BSH (Bushey)', () => {
   const boards = buildScheduledBoards('BSH', { origins: ['EUS'], departTime: '09:00', horizonMinutes: 60 });
@@ -552,4 +552,33 @@ test('Calculator "Next trains to" link follows the selected To station (TICK-P08
   // The engine swaps London terminals for a Zone 1 stand-in; the link must still use the picked To
   assert.match(planner('London Euston', 'London Paddington')?.href, /^#planner\?to=PAD/);
   assert.match(planner('Harrow & Wealdstone', 'London Victoria')?.href, /^#planner\?to=VIC/);
+});
+
+test('TICK-P12-01: All 10 SWR commuter LINE_PATTERNS, AFS CRS fix, RDM_STATIONS.WNR, and WAT multi-terminus resolve', () => {
+  assert.equal(PATTERN_STATION_NAMES.AFS, 'Ashford (Surrey)');
+  assert.equal(PATTERN_STATION_NAMES.ASF, undefined);
+  assert.equal(RDM_STATIONS.WNR?.name, 'Windsor & Eton Riverside');
+  assert.equal(RDM_STATIONS.WNR?.contactless, true);
+  assert.equal(RDM_STATIONS.WNR?.stepFree, 'full');
+  assert.ok(MULTI_TERMINUS_GROUPS.WAT.origins.includes('WNR'));
+
+  const expectedPatterns = [
+    ['WAT', 'WNR', 'swr-wnr'],
+    ['WAT', 'HOU', 'swr-hou'],
+    ['WAT', 'KNG', 'swr-kng'],
+    ['WAT', 'SHP', 'swr-shp'],
+    ['WAT', 'HMC', 'swr-hmc'],
+    ['WAT', 'CSS', 'swr-css'],
+    ['WAT', 'DKG', 'swr-dkg'],
+    ['WAT', 'CSD', 'swr-cob'],
+    ['WAT', 'CHY', 'swr-chy'],
+    ['WAT', 'AON', 'swr-aon'],
+  ];
+  for (const [from, to, patternId] of expectedPatterns) {
+    const matches = findPatternsBetween(from, to);
+    assert.ok(
+      matches.some((m) => m.pattern.id === patternId),
+      `Expected pattern ${patternId} between ${from} and ${to}`
+    );
+  }
 });
