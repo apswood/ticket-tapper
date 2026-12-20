@@ -18,6 +18,7 @@ Ensure Node.js 22+ is available and check which source feeds are being updated i
 | TfL / London NR station directory | `data/tfl-station-data/` (`Platforms.csv`, `PlatformServices.csv`, `StationPoints.csv`, `Stations.csv`, `FeedInfo.csv`, `London stations.csv`) | `npm run build:zones` | `public/js/tfl-zones.js` |
 | TfL Out-of-Station Interchanges (OSI) | `data/tfl-osi-2026-03-01.csv` (or updated TfL OSI CSV) | `npm run build:osi` | `public/js/osi-data.js` |
 | Core fares, caps & seasons | BR Fares / National Rail PAYG cap tables / TfL GLA tariff annex / RSPS5045 (`data/fares_full/`) | Manual curation in `public/js/data.js` | `public/js/data.js` |
+| London bus and tram fares (single, Hopper, caps, passes) | Mayor's Decision (MD) bus and tram table; TfL bus and tram fares page | Manual curation in `public/js/bus-fares.js` (`BUS_TARIFF`) | `public/js/bus-fares.js` |
 | Fare anomalies & route gaps | `public/js/data.js` + `public/js/engine.js` | `npm run build:anomalies` | `public/js/anomalies-data.js` |
 | Planner ticket validity *(optional RDM round)* | `data/fares_full/`, `data/timetable_full/`, `data/routeing_guide/` | `npm run build:planner-fares` | `public/js/planner-fares.js` |
 | Mined anomalies *(optional RDM round)* | `data/fares_full/`, `data/timetable_full/`, `data/routeing_guide/` | `npm run build:mined-anomalies` | `public/js/mined-anomalies-data.js` |
