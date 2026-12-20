@@ -460,13 +460,16 @@ function localIsoDate(d = new Date()) {
 
 function trainPriceHtml(svc, price) {
   const names = price.splitAt.map((crs) => stationNameFor(crs));
-  const lines = [];
-  if (price.savingPence > 0) lines.push(`<span class="pill pos">Saves ${escapeHtml(priceLabel(price.savingPence))}</span>`);
+  const saves = price.savingPence > 0 ? `<span class="pill pos">Saves ${escapeHtml(priceLabel(price.savingPence))} on the through ticket</span>` : '';
   const detail = names.length
     ? `Tickets change at ${names.map(escapeHtml).join(', ')}`
     : price.tickets.length > 1
       ? `${price.tickets.length} tickets`
       : 'One ticket';
+  const instead =
+    price.tickets.length > 1 && price.throughPence != null
+      ? `<div class="planner-sub-cell">One through ticket: ${escapeHtml(priceLabel(price.throughPence))} one way</div>`
+      : '';
   const effort = !price.effortKnown
     ? '<div class="planner-sub-cell">Walking or waiting time not known</div>'
     : price.effortMinutes > 0
@@ -480,9 +483,10 @@ function trainPriceHtml(svc, price) {
     : '';
   return `
     <div class="train-price">
-      <strong class="num train-price-total">${escapeHtml(priceLabel(price.totalPence))}</strong>
-      ${lines.join(' ')}
+      <div><strong class="num train-price-total">${escapeHtml(priceLabel(price.totalPence))}</strong> <span class="train-price-way">one way</span></div>
+      ${saves}
       <div class="planner-sub-cell">${detail}</div>
+      ${instead}
       ${effort}
       ${access}
       <div class="planner-sub-cell train-price-meta">
@@ -492,13 +496,48 @@ function trainPriceHtml(svc, price) {
     </div>`;
 }
 
+/** After pricing, the two top cards quote the solver's one-way price, so they agree with the rows below. */
+function renderSolverCards(trains, prices, ranked) {
+  const priced = trains.filter((t) => prices[t.serviceId]);
+  if (!priced.length) return;
+  const cheapest = priced.reduce((a, b) => (prices[b.serviceId].totalPence < prices[a.serviceId].totalPence ? b : a));
+  const cheapEl = byId('planner-card-cheapest');
+  if (cheapEl) {
+    const p = prices[cheapest.serviceId];
+    const svc = cheapest.svc;
+    const names = p.splitAt.map((crs) => stationNameFor(crs));
+    const how = names.length ? `Tickets change at ${names.map(escapeHtml).join(', ')}` : p.tickets.length > 1 ? `${p.tickets.length} tickets` : 'One ticket';
+    const retTier = ranked?.cheapestValid?.cheapestValidTier;
+    const returnNote =
+      plannerState.journey?.isReturn
+        ? `<div class="planner-sub-cell">Return: buy each way separately${retTier && /return/i.test(retTier.label || '') ? `, or a return at ${escapeHtml(formatGbp(retTier.price))} if cheaper` : ''}.</div>`
+        : '';
+    const quickestSame = ranked?.quickest && ranked.quickest.serviceId === cheapest.serviceId;
+    cheapEl.innerHTML = `
+      <div class="planner-card-head"><span class="pill pos">Cheapest Valid Ticket</span></div>
+      <div class="planner-card-main num">${escapeHtml(priceLabel(p.totalPence))} <small>one way</small></div>
+      <div class="planner-card-sub">
+        <strong>${escapeHtml(svc.std)}</strong> from <span class="crs-tag">${escapeHtml(svc.originCrs)}</span> ${escapeHtml(svc.originName)} (arr ${escapeHtml(svc.estimatedArrival)}) · ${how}
+      </div>
+      <div class="planner-card-fare">
+        ${p.savingPence > 0 ? `<span class="pos">Saves ${escapeHtml(priceLabel(p.savingPence))} on the through ticket</span>` : `<span class="pos">${quickestSame ? 'Also the quickest train' : 'The through ticket is cheapest'}</span>`}
+      </div>
+      ${returnNote}`;
+  }
+  const q = ranked?.quickest && trains.find((t) => t.serviceId === ranked.quickest.serviceId);
+  const qEl = byId('planner-card-quickest')?.querySelector('.planner-card-fare');
+  if (q && qEl && prices[q.serviceId]) {
+    const p = prices[q.serviceId];
+    qEl.innerHTML = `<strong class="num">${escapeHtml(priceLabel(p.totalPence))}</strong> · one way${p.tickets.length > 1 ? `, ${p.tickets.length} tickets` : ''}`;
+  }
+}
+
 function clearTrainPrices() {
   plannerState.priceSeq += 1;
-  byId('planner-departures-tbody')?.closest('table')?.classList.remove('has-train-prices');
 }
 
 /** Ask the solver to price each train row, then fill the price slots. Rows stay as they are when it has nothing. */
-async function fillTrainPrices(groups) {
+async function fillTrainPrices(groups, ranked) {
   const journey = plannerState.journey;
   const table = byId('planner-departures-tbody')?.closest('table');
   if (!journey || !table) return;
@@ -523,13 +562,13 @@ async function fillTrainPrices(groups) {
   }
   if (seq !== plannerState.priceSeq) return;
   const ids = Object.keys(result.prices);
-  table.classList.toggle('has-train-prices', ids.length > 0);
   for (const t of trains) {
     const price = result.prices[t.serviceId];
     if (!price) continue;
     const cell = table.querySelector(`td[data-price-for="${CSS.escape(t.serviceId)}"]`);
     if (cell) cell.innerHTML = trainPriceHtml(t.svc, price);
   }
+  renderSolverCards(trains, result.prices, ranked);
 }
 
 function renderStatusBadge(kind, text) {
@@ -543,7 +582,7 @@ function renderMultiTerminusLoading() {
   renderStatusBadge('neutral', 'Checking live boards...');
   const tbody = byId('planner-departures-tbody');
   if (tbody) {
-    tbody.innerHTML = `<tr><td colspan="7">${skeletonHtml(5, 'Fetching departures')}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6">${skeletonHtml(5, 'Fetching departures')}</td></tr>`;
   }
 }
 
@@ -595,7 +634,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
         </div>
         <div class="planner-card-fare">
           ${tier
-            ? `<strong class="num">${escapeHtml(formatGbp(tier.price))}</strong> · ${escapeHtml(tier.label)} <span class="pill pos">${escapeHtml(tier.restrictionCode)}</span>`
+            ? `<strong class="num">${escapeHtml(formatGbp(tier.price))}</strong> · ${escapeHtml(tier.label)}`
             : '<span class="pill neg">No valid walk-up tier</span>'}
         </div>
       `;
@@ -621,7 +660,6 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
       cheapestEl.innerHTML = `
         <div class="planner-card-head">
           <span class="pill pos">Cheapest Valid Ticket</span>
-          <span class="pill neutral">${escapeHtml(tier.restrictionCode)}</span>
         </div>
         <div class="planner-card-main num">${escapeHtml(formatGbp(tier.price))} <small>${escapeHtml(tier.label)}</small></div>
         <div class="planner-card-sub">
@@ -643,7 +681,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
   if (tbody) {
     if (!ranked.candidates || ranked.candidates.length === 0) {
       const note = 'No departures match this journey. Try another station or a different time.';
-      tbody.innerHTML = `<tr><td colspan="7">${emptyStateHtml(note)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6">${emptyStateHtml(note)}</td></tr>`;
       clearTrainPrices();
     } else {
       const groups = groupSameTrain(ranked.candidates);
@@ -700,7 +738,6 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
             fareCellHtml = `
               <div class="planner-fare-line">
                 <strong class="num">${escapeHtml(formatGbp(t.price))}</strong>
-                <span class="pill pos">${escapeHtml(t.restrictionCode)}</span>
               </div>
               <div class="planner-sub-cell">${escapeHtml(t.label)}</div>
               ${barNote}
@@ -735,14 +772,13 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
                 <div>${escapeHtml(svc.operator)}</div>
                 <div class="planner-sub-cell">${platText}</div>
               </td>
-              <td data-label="Cheapest valid fare">${fareCellHtml}</td>
-              <td class="planner-price-cell" data-label="Best price" data-price-for="${escapeHtml(svc.serviceId)}"></td>
+              <td class="planner-price-cell" data-label="Price" data-price-for="${escapeHtml(svc.serviceId)}">${fareCellHtml}</td>
             </tr>
             ${renderRouteRow(svc, { isLive, alsoBoard: others.map((o) => o.originCrs), expanded: plannerState.expandedRoutes.has(svc.serviceId) })}
           `;
         })
         .join('');
-      fillTrainPrices(groups);
+      fillTrainPrices(groups, ranked);
     }
   }
 
@@ -802,7 +838,7 @@ async function renderMultiTerminusPanel({ quiet = false } = {}) {
     renderStatusBadge('neutral', 'No train times');
     const tbody = byId('planner-departures-tbody');
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="7">${emptyStateHtml(`We have no train times for ${String(which || 'that station').replace(/^NR:/, '')}. Try a nearby station.`)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6">${emptyStateHtml(`We have no train times for ${String(which || 'that station').replace(/^NR:/, '')}. Try a nearby station.`)}</td></tr>`;
     }
     for (const id of ['planner-card-quickest', 'planner-card-cheapest', 'planner-tradeoff-banner']) {
       const el = byId(id);

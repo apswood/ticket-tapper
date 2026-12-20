@@ -2424,8 +2424,6 @@ th[aria-sort="descending"] .sort-btn::after {
 }
 
 /* Trains view: price per train from the ticket solver */
-.planner-table:not(.has-train-prices) .planner-price-col,
-.planner-table:not(.has-train-prices) .planner-price-cell { display: none; }
 
 .train-price { display: grid; gap: 4px; justify-items: start; }
 .train-price-total { font-size: 1.05rem; color: var(--ink); }
@@ -2643,3 +2641,9 @@ span.planner-origin-label {
   .planner-table tr.planner-route-row > td { padding-left: 0; }
   .planner-table .planner-price-cell:empty { display: none; }
 }
+
+.train-price-way { font-size: var(--fs-small); color: var(--muted); }
+.planner-refresh-wrap { flex-wrap: wrap; gap: 8px 12px; }
+/* Column headers and phone labels in sentence case */
+.planner-table thead th,
+.planner-table td[data-label]::before { text-transform: none; letter-spacing: normal; }

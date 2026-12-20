@@ -103,7 +103,8 @@ async function registerBus(mod, busImporter, busLinks) {
 export async function priceTrains(journey, trains, { importer, now, extraProviders, busLinks = [], busImporter = () => import('./bus-fares.js') } = {}) {
   const mod = await loadSolver(importer);
   if (!mod) return { prices: {}, capabilities: { ...NO_SOLVER } };
-  const options = toSolverOptions(journey);
+  // Every train is one leg, so each is priced one way, whatever the calculator's ticket type says.
+  const options = { ...toSolverOptions(journey), journeyType: 'single' };
   const priceable = (trains || []).filter((t) => t?.serviceId && Array.isArray(t.callingPoints) && t.callingPoints.length >= 2);
   // The solver is synchronous: its ticket tables are loaded first, once for every stop on every train.
   if (typeof mod.preload === 'function') {
