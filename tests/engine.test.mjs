@@ -22,7 +22,10 @@ import {
   round2,
   calcEffectiveFare,
   calcLondonAddon,
+  calcZonePayg,
   evaluateJourney,
+  evaluateWithNearbyAsync,
+  composeCrossCorridorAsync,
   calcWeeklyCurve,
   resolveSeasonData,
   cheapestTflZonePair,
@@ -49,7 +52,7 @@ import {
   tflPickZoneLabel,
 } from '../public/js/tfl-lookup.js';
 
-test('Lazy TfL lookup: safe before ensureTflZonesLoaded() and loads 659 stations once on demand', async () => {
+test('Lazy TfL lookup: safe before ensureTflZonesLoaded() and loads 663 stations once on demand', async () => {
   assert.equal(isTflZonesLoaded(), false);
   assert.deepEqual(getTflStations(), []);
   assert.equal(getTflFeedDate(), '');
@@ -62,9 +65,9 @@ test('Lazy TfL lookup: safe before ensureTflZonesLoaded() and loads 659 stations
 
   const first = await ensureTflZonesLoaded();
   assert.equal(isTflZonesLoaded(), true);
-  assert.equal(first.stations.length, 659);
+  assert.equal(first.stations.length, 663);
   assert.equal(first.feedDate, '2026-10-20');
-  assert.equal(getTflStations().length, 659);
+  assert.equal(getTflStations().length, 663);
   assert.equal(getTflFeedDate(), '2026-10-20');
   assert.ok(getAllTflLines().length > 10);
 
@@ -81,7 +84,7 @@ test('Dataset integrity: FARES_META, exact counts, and valid station references'
   assert.equal(FARES_META.tariffPeriod, '2026');
   assert.equal(FARES_META.fareCount, FARES_DB.length);
   assert.equal(FARES_META.stationCount, STATIONS.length);
-  assert.equal(Object.keys(NR_MIXED_TARIFFS).length, 4);
+  assert.equal(Object.keys(NR_MIXED_TARIFFS).length, 12);
   assert.equal(HUB_PAYG_FARES.length, 9);
   assert.equal(MKC_BASELINES.length, 5);
   assert.equal(MKC_COMPARISONS.length, 10);
@@ -469,7 +472,7 @@ test("Walking Easter eggs trigger for St Pancras / King's Cross / Euston", () =>
 test('TfL Zone Lookup: search by station name, postcode, line, and calculator zone mapping', async () => {
   await ensureTflZonesLoaded();
   const tflStations = getTflStations();
-  assert.equal(tflStations.length, 659);
+  assert.equal(tflStations.length, 663);
 
   // East Putney -> TfL Zone 2/3 -> District -> Use TfL Zone 2/3
   const ep = searchTflStations({ query: 'East Putney' })[0];
@@ -570,7 +573,7 @@ test('resolveStation handles NR:<Name> pure TOC vs TfL-served NR tariffs and CRS
   assert.equal(wim.nearestTube.distM, 0);
 
   const wand = resolveStation('NR:Wandsworth Town');
-  assert.equal(wand.crs, 'U2');
+  assert.equal(wand.crs, 'WNT');
   assert.equal(wand.isTflRail, false);
   assert.equal(wand.tubePeakSingle, 5.9);
 });
@@ -2971,4 +2974,164 @@ test('TICK-P09-11: Northampton to Birmingham are in the calculator, priced from 
   assert.equal(rugNet.options[0].daily, 43.9);
   const nmpNet = evaluateJourney({ ...base, from: 'Northampton', to: 'London Euston', railcard: 'Network Railcard' });
   assert.ok(nmpNet.options[0].daily < 42.0);
+});
+
+test('TICK-P13-08: EAL -> LST resolves as XR with zone-estimate PAYG; RDG -> LST stays priced; STP -> NR:Farringdon stays Z1', async () => {
+  await ensureTflZonesLoaded();
+
+  const ealLstPeak = evaluateJourney({ ...base, from: 'Ealing Broadway', to: 'London Liverpool Street', travelWindow: 'Weekday Peak' });
+  assert.equal(ealLstPeak.route, 'XR');
+  assert.equal(ealLstPeak.winner?.id, 'contactless');
+  assert.equal(ealLstPeak.options[3].daily, 7.8);
+  assert.equal(ealLstPeak.provenance, 'zone-estimate');
+
+  const ealLstOff = evaluateJourney({ ...base, from: 'Ealing Broadway', to: 'London Liverpool Street', travelWindow: 'Weekday Off-Peak' });
+  assert.equal(ealLstOff.route, 'XR');
+  assert.equal(ealLstOff.options[3].daily, 6.6);
+  assert.equal(ealLstOff.provenance, 'zone-estimate');
+
+  const rdgLst = evaluateJourney({ ...base, from: 'Reading', to: 'London Liverpool Street', travelWindow: 'Weekday Peak' });
+  assert.ok(rdgLst.winner && rdgLst.winner.daily > 0);
+
+  const stpZfd = evaluateJourney({ ...base, from: 'London St Pancras', to: 'NR:Farringdon', travelWindow: 'Weekday Peak' });
+  assert.equal(stpZfd.winner?.daily, 6.2);
+  assert.ok(stpZfd.intraLondonComparison);
+  assert.equal(stpZfd.intraLondonComparison.single, 3.1);
+
+  const lbgBfr = evaluateJourney({ ...base, from: 'London Bridge', to: 'NR:Blackfriars', travelWindow: 'Weekday Peak' });
+  assert.equal(lbgBfr.winner?.daily, 6.2);
+
+  // Victoria is not a Thameslink core station so VIC -> Luton must not resolve as TL
+  const vicLut = evaluateJourney({ ...base, from: 'London Victoria', to: 'Luton', travelWindow: 'Weekday Peak' });
+  assert.notEqual(vicLut.route, 'TL');
+});
+
+test('TICK-P13-08: Z4-6 pure NR null off-peak never coerces to 0/2.05 or crashes .toFixed()', async () => {
+  await ensureTflZonesLoaded();
+
+  const bmsZ1 = evaluateJourney({ ...base, from: 'NR:Bromley South', to: 'TfL Zone 1', travelWindow: 'Weekday Off-Peak' });
+  assert.equal(bmsZ1.zonePayg, null);
+  assert.equal(bmsZ1.options[3].daily, null);
+  assert.equal(bmsZ1.provenance, 'check-contactless');
+  assert.equal(bmsZ1.intraLondonComparison.single, null);
+  assert.equal(bmsZ1.intraLondonComparison.provenance, 'check-contactless');
+  assert.match(bmsZ1.verdict, /check contactless/i);
+
+  const bmsWfj = evaluateJourney({ ...base, from: 'NR:Bromley South', to: 'Watford Junction', travelWindow: 'Weekday Off-Peak' });
+  assert.equal(bmsWfj.zonePayg, null);
+  assert.equal(bmsWfj.options[1].daily, null);
+  assert.equal(bmsWfj.options[3].provenance, 'check-contactless');
+  assert.doesNotMatch(bmsWfj.practicalNote, /£0\.00|£2\.05|NaN/);
+
+  const bkgZ1 = evaluateJourney({ ...base, from: 'NR:Barking', to: 'TfL Zone 1', travelWindow: 'Weekday Off-Peak' });
+  assert.equal(bkgZ1.zonePayg, 7.2);
+  assert.equal(bkgZ1.provenance, 'zone-estimate');
+
+  const rmdZ1 = evaluateJourney({ ...base, from: 'NR:Richmond', to: 'TfL Zone 1', travelWindow: 'Weekday Off-Peak' });
+  assert.equal(rmdZ1.zonePayg, 7.2);
+  assert.equal(rmdZ1.provenance, 'zone-estimate');
+
+  assert.equal(calcZonePayg({ tubePeakSingle: 8.8, tubeOffPeakSingle: null, tubeYouthOffPeakSingle: null }, { railcard: '16-25 Railcard', travelWindow: 'Weekday Off-Peak', journeyType: 'Return (Same Day)' }), null);
+  assert.equal(calcZonePayg({ tubePeakSingle: 8.8, tubeOffPeakSingle: null, tubeYouthOffPeakSingle: null }, { railcard: 'None', travelWindow: 'Weekday Peak', journeyType: 'Return (Same Day)' }), 17.6);
+});
+
+test('TICK-P13-08: Putney parity, includesLondonZones, brfares URL encoding, weekly cap copy, and nearbyTubeTip', async () => {
+  await ensureTflZonesLoaded();
+
+  // Non-Putney Z2/3 pure NR matches TfL Zone 2/3 +VIA LONDON symmetrically
+  const putHml = evaluateJourney({ ...base, from: 'NR:Putney', to: 'Hemel Hempstead', travelWindow: 'Weekday Peak' });
+  const ndlHml = evaluateJourney({ ...base, from: 'NR:North Dulwich', to: 'Hemel Hempstead', travelWindow: 'Weekday Peak' });
+  assert.equal(putHml.options[0].daily, 36.0);
+  assert.equal(ndlHml.options[0].daily, 36.0);
+  assert.doesNotMatch(putHml.practicalNote, /\bNLC\b/);
+
+  // includesLondonZones must be false for rail-only point-to-point seasons even when londonZones === None
+  const mkcSeason = evaluateJourney({ ...base, from: 'Milton Keynes Central', to: 'London Euston', daysLabel: '5+ days', londonZones: 'None (Terminus only)' });
+  assert.ok(mkcSeason.seasonComparison);
+  assert.equal(mkcSeason.seasonComparison.includesLondonZones, false);
+
+  // brfares.com encodes Z2/3 safely (no slash injection) and passes allowlist
+  const z23 = evaluateJourney({ ...base, from: 'TfL Zone 2/3', to: 'Hemel Hempstead' });
+  const brLink = z23.links.find((l) => l.url.includes('brfares.com/!fares'));
+  assert.ok(brLink);
+  assert.match(brLink.url, /^https:\/\/www\.brfares\.com\/!fares\?orig=0786&dest=HML/);
+  for (const link of z23.links) {
+    assert.match(link.url, /^https:\/\/www\.(brfares\.com|nationalrail\.co\.uk)\//);
+  }
+  const encodedSlash = evaluateJourney({ ...base, from: 'TfL Zone 2/3', to: 'TfL Zone 1' });
+  assert.ok(encodedSlash.links.every((l) => l.url.startsWith('https://www.brfares.com/') || l.url.startsWith('https://www.nationalrail.co.uk/')));
+
+  // Linked-Oyster weekly cap hit copy must not falsely claim "no Railcard discount" unqualified
+  const z6YouthWeek = evaluateJourney({
+    ...base,
+    from: 'TfL Zone 6',
+    to: 'TfL Zone 1',
+    railcard: '16-25 Railcard',
+    travelWindow: 'Weekday Off-Peak',
+    daysLabel: '5+ days',
+    londonZones: 'Heavy (3+ trips / Daily Cap)',
+  });
+  const z2YouthWeek = evaluateJourney({
+    ...base,
+    from: 'TfL Zone 2',
+    to: 'TfL Zone 1',
+    railcard: '16-25 Railcard',
+    travelWindow: 'Weekday Off-Peak',
+    daysLabel: '5+ days',
+    londonZones: 'Heavy (3+ trips / Daily Cap)',
+  });
+  const wfjOffWeek = evaluateJourney({
+    ...base,
+    from: 'TfL Zone 2/3',
+    to: 'TfL Zone 1',
+    fromTflName: 'East Putney',
+    toTflName: "Earl's Court",
+    railcard: '16-25 Railcard',
+    travelWindow: 'Weekday Off-Peak',
+    daysLabel: '6 days',
+    londonZones: 'Heavy (3+ trips / Daily Cap)',
+  });
+  assert.equal(wfjOffWeek.options[3].hitsWeeklyCap, true);
+  assert.match(wfjOffWeek.options[3].notes, /linked 16-25 Railcard Oyster/);
+  assert.match(wfjOffWeek.options[3].notes, /weekly cap has no extra Railcard discount/);
+  assert.ok(z6YouthWeek.intraLondonComparison.dayTravelcardZ16 > 0);
+  assert.equal(z2YouthWeek.intraLondonComparison.weeklyCapExclZone1, 33.5);
+
+  // nearbyTubeTip preserves dual-zone fromTflName/toTflName, honours explicit maxWalkMin, and sets provenance
+  const putEpEc = evaluateJourney({ ...base, from: 'NR:Putney', to: 'TfL Zone 1', toTflName: "Earl's Court", travelWindow: 'Weekday Peak' });
+  if (putEpEc.nearbyTubeTip) {
+    assert.equal(putEpEc.nearbyTubeTip.fromTflName, 'East Putney');
+    assert.equal(putEpEc.nearbyTubeTip.toTflName, "Earl's Court");
+    assert.equal(putEpEc.nearbyTubeTip.provenance, 'zone-estimate');
+  }
+  const putZeroWalk = evaluateJourney({ ...base, from: 'NR:Putney', to: 'Stevenage', travelWindow: 'Weekday Peak' }, { maxWalkMin: 0 });
+  assert.equal(putZeroWalk.nearbyTubeTip, null);
+  const nshW10 = evaluateJourney({ ...base, from: 'NR:North Sheen', to: 'Stevenage', travelWindow: 'Weekday Peak' }, { maxWalkMin: 10 });
+  assert.equal(nshW10.nearbyTubeTip, null); // Richmond is 16 min walk
+
+  // Lazy async seams work cleanly without static boot imports
+  const withNearby = await evaluateWithNearbyAsync({ ...base, from: 'NR:Putney', to: 'Stevenage', travelWindow: 'Weekday Peak', maxWalkMin: 10 });
+  assert.ok(withNearby.nearbyAlternatives);
+  const cc = await composeCrossCorridorAsync({ ...base, from: 'Reading', to: 'Chelmsford', travelWindow: 'Weekday Off-Peak', maxWalkMin: 10 });
+  assert.equal(cc.ok, true);
+  assert.equal(cc.provenance, 'zone-estimate');
+
+  // Pre-indexed FARES_DB speed check: 10-case batch well under 50 ms
+  const batch = [
+    { ...base, from: 'Milton Keynes Central', to: 'London Euston', railcard: 'Network Railcard', daysLabel: '3 days' },
+    { ...base, from: 'Hemel Hempstead', to: 'London Euston', railcard: '16-25 Railcard', travelWindow: 'Weekday Peak', londonZones: 'Zone 1-2 only', daysLabel: '5+ days' },
+    { ...base, from: 'NR:Putney', to: 'Stevenage', travelWindow: 'Weekday Peak' },
+    { ...base, from: 'Brighton', to: 'St Albans City', railcard: 'Network Railcard' },
+    { ...base, from: 'Reading', to: 'Shenfield' },
+    { ...base, from: 'TfL Zone 2/3', to: 'TfL Zone 1', fromTflName: 'East Putney', toTflName: "Earl's Court", railcard: '16-25 Railcard', daysLabel: '5+ days' },
+    { ...base, from: 'NR:Putney', to: 'Hemel Hempstead', travelWindow: 'Weekday Peak' },
+    { ...base, from: 'Ashford International', to: 'London St Pancras', travelWindow: 'Weekday Peak', londonZones: 'Light (1-2 Tube/Bus trips)', daysLabel: '2 days' },
+    { ...base, from: 'Colchester', to: 'London Liverpool Street', railcard: 'Two Together Railcard', travelWindow: 'Weekend', journeyType: 'Open Return (1 Month)' },
+    { ...base, from: 'Guildford', to: 'London Waterloo', travelWindow: 'Weekday Peak', londonZones: 'Heavy (3+ trips / Daily Cap)', daysLabel: '5+ days' },
+  ];
+  for (const c of batch) evaluateJourney(c);
+  const t0 = performance.now();
+  for (let i = 0; i < 5; i++) for (const c of batch) evaluateJourney(c);
+  const avgBatchMs = (performance.now() - t0) / 5;
+  assert.ok(avgBatchMs < 50, `Expected 10-case batch < 50 ms, got ${avgBatchMs.toFixed(2)} ms`);
 });

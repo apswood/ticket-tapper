@@ -2022,3 +2022,149 @@ td > .empty-state {
     transition: none;
   }
 }
+
+/* ---------- Unified station picker rows (TICK-P13-09) ---------- */
+.sp-option {
+  align-items: flex-start;
+  padding: 8px 10px;
+}
+
+.sp-option-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sp-option-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sp-qual {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.sp-crs {
+  flex: none;
+}
+
+.sp-option-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+.sp-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+
+.sp-meta-text,
+.sp-stepfree {
+  color: var(--muted);
+}
+
+.sp-option-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+}
+
+.sp-zone-pill {
+  flex: none;
+  white-space: nowrap;
+}
+
+.sp-pink-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--pink-callout-border);
+  border-radius: var(--radius-pill);
+  background: var(--pink-callout-bg);
+  color: var(--pink-callout-ink);
+  font-family: var(--font-head);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.sp-group-label {
+  padding: 6px 10px 4px;
+  font-family: var(--font-head);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sp-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--rule);
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+.sp-more {
+  flex: none;
+  white-space: nowrap;
+}
+
+.sp-loading {
+  padding: 4px 8px;
+}
+
+.sp-loading-more {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--rule);
+}
+
+@media (pointer: coarse) {
+  .sp-option {
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+
+  .sp-more,
+  .station-picker-row .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .station-picker .quick-zone-box,
+  .station-picker .quick-zone-item {
+    animation: none;
+    transition: none;
+  }
+}
