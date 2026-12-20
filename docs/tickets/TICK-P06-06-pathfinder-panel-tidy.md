@@ -8,7 +8,7 @@
 - **Milestone:** Milestone M6 (Live Rail Data, Multi-Terminus Planner & Cross-London Pathfinding)
 - **Stream Classification:** Stream D (UI/Routing)
 - **Target Branch:** `feat/m6-phase6-pathfinder-panel-tidy`
-- **Status:** Done (merged to `main`; manual tablet visual spot-check remains)
+- **Status:** Done (merged to `main`; desktop/tablet/phone visual check confirmed 20 Dec 2026)
 
 ---
 
@@ -48,7 +48,7 @@
 - [x] Quick-pick chips come from recent searches then saved routes, and hide when empty.
 - [x] The Dijkstra subtitle is removed.
 - [x] A route that is both fastest and cheapest spans the full panel width.
-- [ ] Visual check at desktop, tablet and mobile widths (the build VM had no browser): confirm on the tablet.
+- [x] Visual check at desktop, tablet and mobile widths confirmed OK (20 Dec 2026).
 
 ---
 

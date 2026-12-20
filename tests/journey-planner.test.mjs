@@ -471,10 +471,10 @@ test('buildContextualLinksData renders truthful cross-London links and Next trai
   const bshCross = bshCtx.links.find((l) => l.kind === 'cross-london');
   assert.ok(bshPlanner, 'Expected Next trains link for Bushey (BSH)');
   assert.equal(bshPlanner.label, 'Next trains to Bushey (BSH)');
-  assert.equal(bshPlanner.href, '#planner?to=BSH&origins=EUS');
+  assert.equal(bshPlanner.href, '/planner?to=BSH&origins=EUS');
   assert.ok(bshCross, 'Expected neutral cross-London link');
   assert.equal(bshCross.label, 'Explore cross-London routes');
-  assert.equal(bshCross.href, '#cross-london?window=peak&rc=None');
+  assert.equal(bshCross.href, '/cross-london?window=peak&rc=None');
   assert.ok(!bshCtx.links.some((l) => /putney/i.test(l.label) || /from=PUT/i.test(l.href)));
 
   // 2. TfL Zone 2/3 -> Hemel Hempstead (HML): no fake "Putney to Euston", HML preset link without origins override
@@ -491,9 +491,9 @@ test('buildContextualLinksData renders truthful cross-London links and Next trai
   const hmlPlanner = hmlCtx.links.find((l) => l.kind === 'planner');
   const hmlCross = hmlCtx.links.find((l) => l.kind === 'cross-london');
   assert.equal(hmlPlanner?.label, 'Next trains to Hemel Hempstead (HML)');
-  assert.equal(hmlPlanner?.href, '#planner?to=HML');
+  assert.equal(hmlPlanner?.href, '/planner?to=HML');
   assert.equal(hmlCross?.label, 'Explore cross-London routes');
-  assert.equal(hmlCross?.href, '#cross-london?window=offpeak&rc=None');
+  assert.equal(hmlCross?.href, '/cross-london?window=offpeak&rc=None');
   assert.ok(!hmlCtx.links.some((l) => /putney/i.test(l.label) || /from=PUT/i.test(l.href)));
 
   // 3. Genuine LONDON_NODES pair (NR:Putney -> London Euston) renders Cross-London routes (Putney to Euston)
@@ -546,12 +546,12 @@ test('Calculator "Next trains to" link follows the selected To station (TICK-P08
 
   // Different lines: To Potters Bar, then swapped
   assert.equal(planner('Watford Junction', 'Potters Bar')?.label, 'Next trains to Potters Bar (PBR)');
-  assert.match(planner('Watford Junction', 'Potters Bar')?.href, /^#planner\?to=PBR/);
+  assert.match(planner('Watford Junction', 'Potters Bar')?.href, /^\/planner\?to=PBR/);
   assert.equal(planner('Potters Bar', 'Watford Junction')?.label, 'Next trains to Watford Junction (WFJ)');
 
   // The engine swaps London terminals for a Zone 1 stand-in; the link must still use the picked To
-  assert.match(planner('London Euston', 'London Paddington')?.href, /^#planner\?to=PAD/);
-  assert.match(planner('Harrow & Wealdstone', 'London Victoria')?.href, /^#planner\?to=VIC/);
+  assert.match(planner('London Euston', 'London Paddington')?.href, /^\/planner\?to=PAD/);
+  assert.match(planner('Harrow & Wealdstone', 'London Victoria')?.href, /^\/planner\?to=VIC/);
 });
 
 test('TICK-P12-01: All 10 SWR commuter LINE_PATTERNS, AFS CRS fix, RDM_STATIONS.WNR, and WAT multi-terminus resolve', () => {

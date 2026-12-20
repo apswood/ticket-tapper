@@ -136,6 +136,51 @@ test('Worker falls through to env.ASSETS.fetch for static routes', async () => {
   assert.equal(res.status, 200);
 });
 
+test('Worker serves / for allowlisted SPA paths, 301 redirects trailing slashes, and preserves 404 for unknown paths', async () => {
+  const spaPaths = ['/calculator', '/planner', '/cross-london', '/anomalies', '/benchmark', '/fares', '/stations', '/zones', '/disclaimer'];
+  for (const p of spaPaths) {
+    let fetchedPath = null;
+    const res = await worker.fetch(
+      new Request(`https://fares.apswood.uk${p}?from=MKC&to=EUS`),
+      {
+        ASSETS: {
+          async fetch(req) {
+            fetchedPath = new URL(req.url).pathname;
+            return new Response('<html>spa</html>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+          },
+        },
+      },
+      {}
+    );
+    assert.equal(res.status, 200, `expected 200 for ${p}`);
+    assert.equal(fetchedPath, '/', `expected ASSETS.fetch('/') for ${p}`);
+
+    const redir = await worker.fetch(
+      new Request(`https://fares.apswood.uk${p}/?from=MKC`),
+      { ASSETS: { async fetch() { throw new Error('should redirect before ASSETS'); } } },
+      {}
+    );
+    assert.equal(redir.status, 301, `expected 301 for ${p}/`);
+    assert.equal(redir.headers.get('location'), `https://fares.apswood.uk${p}?from=MKC`);
+  }
+
+  let unknownPath = null;
+  const miss = await worker.fetch(
+    new Request('https://fares.apswood.uk/does-not-exist'),
+    {
+      ASSETS: {
+        async fetch(req) {
+          unknownPath = new URL(req.url).pathname;
+          return new Response('Not found', { status: 404 });
+        },
+      },
+    },
+    {}
+  );
+  assert.equal(miss.status, 404);
+  assert.equal(unknownPath, '/does-not-exist');
+});
+
 test('/api/departures rejects unknown/random CRS codes before hitting cache or upstream', async () => {
   let fetchCalls = 0;
   let cacheCalls = 0;

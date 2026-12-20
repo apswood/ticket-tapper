@@ -49,7 +49,7 @@ Release and announce. Merging to `main` deploys, so the merge needs Andrew's exp
 ---
 
 ## 5. Acceptance Criteria
-- [x] Page live at `/why-this-price` (PR #9, `v2.7.0`) with no console errors, expected controls, and ADR-0007 attribution.
+- [x] Page live at `/why-this-price` (PR #9, `v2.7.0`) with no console errors, expected controls, and ADR-0007 attribution. Cloudflare `TRAFFIC` metrics verified as expected (20 Dec 2026).
 - [x] External `apswood.uk` navigation/repo links explicitly recorded as living in the separate `apswood.uk` repository (tracked out-of-repo).
 - [x] `v2.11.0` release closeout complete; `npm test`, `npm run check`, `npm run test:ui`, and `python scripts/verify-ticket-queue.py --by-wave --strict --check-bidirectional` exit `0`.
 

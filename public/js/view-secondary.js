@@ -214,7 +214,14 @@ export function renderBenchmark(state) {
 }
 
 // ---------- Render Fares Database View ----------
-export function renderFaresDb(state) {
+const DEFAULT_FARES_PAGE_SIZE = 50;
+let faresPriceCache = { key: '', pricedFares: null };
+
+function getCachedPricedFares(state) {
+  const key = `${state.input.railcard}|${state.input.travelWindow}|${state.input.journeyType}|${state.input.travelDate || ''}`;
+  if (faresPriceCache.key === key && faresPriceCache.pricedFares) {
+    return faresPriceCache.pricedFares;
+  }
   const fallbackFrom = state.input.from || (state.input.to === 'Hemel Hempstead' ? 'London Euston' : 'Hemel Hempstead');
   const fallbackTo = state.input.to || (fallbackFrom === 'London Euston' ? 'Hemel Hempstead' : 'London Euston');
   const evalInput =
@@ -225,8 +232,14 @@ export function renderFaresDb(state) {
           from: fallbackFrom,
           to: fallbackTo === fallbackFrom ? (fallbackFrom === 'London Euston' ? 'Hemel Hempstead' : 'London Euston') : fallbackTo,
         };
-  const res = evaluateJourney(evalInput);
-  $('fares-sub').textContent = `${res.pricedFares.length} verified fares · Effective prices calculated for ${state.input.railcard}, ${state.input.travelWindow}, ${state.input.journeyType}.`;
+  const pricedFares = evaluateJourney(evalInput).pricedFares;
+  faresPriceCache = { key, pricedFares };
+  return pricedFares;
+}
+
+export function renderFaresDb(state) {
+  const pricedFares = getCachedPricedFares(state);
+  $('fares-sub').textContent = `${pricedFares.length} verified fares · Effective prices calculated for ${state.input.railcard}, ${state.input.travelWindow}, ${state.input.journeyType}.`;
   $('fares-rc-sync').value = state.input.railcard;
   const faresTypeSync = $('fares-type-sync');
   if (faresTypeSync) {
@@ -236,7 +249,7 @@ export function renderFaresDb(state) {
   }
 
   const q = state.faresFilter.search.trim().toLowerCase();
-  let rows = res.pricedFares.filter((f) => {
+  let rows = pricedFares.filter((f) => {
     if (state.faresFilter.route !== 'ALL' && f.route !== state.faresFilter.route) return false;
     if (state.faresFilter.window !== 'ALL' && f.travelWindow !== state.faresFilter.window) return false;
     if (state.faresFilter.format !== 'ALL' && f.ticketFulfilment !== state.faresFilter.format) return false;
@@ -263,14 +276,34 @@ export function renderFaresDb(state) {
     }
   });
 
-  $('fares-count').textContent = `${rows.length} of ${res.pricedFares.length} fares`;
+  const requestedLimit = Number.isFinite(Number(state.faresFilter.limit))
+    ? Math.floor(Number(state.faresFilter.limit))
+    : DEFAULT_FARES_PAGE_SIZE;
+  const limit = Math.max(DEFAULT_FARES_PAGE_SIZE, requestedLimit);
+  const shown = rows.slice(0, limit);
+  const moreRow = $('fares-more-row');
+  const moreBtn = $('btn-fares-more');
+
+  $('fares-count').textContent =
+    rows.length === pricedFares.length
+      ? `Showing ${shown.length} of ${pricedFares.length} fares`
+      : `Showing ${shown.length} of ${rows.length} matching fares (${pricedFares.length} total)`;
+
+  if (moreRow && moreBtn) {
+    const remaining = rows.length - shown.length;
+    moreRow.hidden = remaining <= 0;
+    if (remaining > 0) {
+      const nextStep = Math.min(100, remaining);
+      moreBtn.textContent = `Show ${nextStep} more`;
+    }
+  }
 
   if (rows.length === 0) {
     $('fares-tbody').innerHTML = `<tr><td colspan="8">${emptyStateHtml('No fares match this search and these filters.', { action: { label: 'Reset filters', attr: 'data-fares-reset' } })}</td></tr>`;
     return;
   }
 
-  $('fares-tbody').innerHTML = rows
+  $('fares-tbody').innerHTML = shown
     .map((f) => {
       const safeUrl = f.validityCode
         ? buildSafeExternalUrl(`https://www.nationalrail.co.uk/ticket-types/validity/${encodeURIComponent(f.validityCode)}/`)
@@ -690,15 +723,19 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
   });
   initSegmentedKeyboard($('mkc-filter-boj'));
 
-  // Fares DB controls
+  // Fares DB controls (debounced search + paginated rows for snappy rendering)
+  let faresSearchTimer = null;
   $('fares-search').addEventListener('input', (e) => {
     state.faresFilter.search = e.target.value;
-    renderFaresDb(state);
+    state.faresFilter.limit = DEFAULT_FARES_PAGE_SIZE;
+    if (faresSearchTimer) clearTimeout(faresSearchTimer);
+    faresSearchTimer = setTimeout(() => renderFaresDb(state), 120);
   });
   $('fares-route-filter').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-route]');
     if (!btn) return;
     state.faresFilter.route = btn.dataset.route;
+    state.faresFilter.limit = DEFAULT_FARES_PAGE_SIZE;
     $('fares-route-filter')
       .querySelectorAll('button')
       .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.route === state.faresFilter.route)));
@@ -712,6 +749,7 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
       const btn = e.target.closest('button[data-type]');
       if (!btn || state.input.journeyType === btn.dataset.type) return;
       state.input.journeyType = btn.dataset.type;
+      state.faresFilter.limit = DEFAULT_FARES_PAGE_SIZE;
       renderFaresDb(state);
     });
     initSegmentedKeyboard(faresTypeSync);
@@ -719,24 +757,39 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
 
   $('fares-window-filter').addEventListener('change', (e) => {
     state.faresFilter.window = e.target.value;
+    state.faresFilter.limit = DEFAULT_FARES_PAGE_SIZE;
     renderFaresDb(state);
   });
   if ($('fares-format-filter')) {
     $('fares-format-filter').addEventListener('change', (e) => {
       state.faresFilter.format = e.target.value;
+      state.faresFilter.limit = DEFAULT_FARES_PAGE_SIZE;
       renderFaresDb(state);
     });
   }
   $('fares-rc-sync').addEventListener('change', (e) => {
     state.input.railcard = e.target.value;
+    state.faresFilter.limit = DEFAULT_FARES_PAGE_SIZE;
     renderFaresDb(state);
   });
+  const btnFaresMore = $('btn-fares-more');
+  if (btnFaresMore) {
+    btnFaresMore.addEventListener('click', () => {
+      const cur = Number.isFinite(Number(state.faresFilter.limit))
+        ? Math.floor(Number(state.faresFilter.limit))
+        : DEFAULT_FARES_PAGE_SIZE;
+      state.faresFilter.limit = cur + 100;
+      renderFaresDb(state);
+    });
+  }
   $('fares-tbody').addEventListener('click', (e) => {
     const resetBtn = e.target.closest('button[data-fares-reset]');
     if (!resetBtn) return;
+    if (faresSearchTimer) clearTimeout(faresSearchTimer);
     state.faresFilter.search = '';
     state.faresFilter.route = 'ALL';
     state.faresFilter.window = 'ALL';
+    state.faresFilter.limit = DEFAULT_FARES_PAGE_SIZE;
     $('fares-search').value = '';
     state.faresFilter.format = 'ALL';
     $('fares-window-filter').value = 'ALL';
@@ -756,6 +809,7 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
         state.faresFilter.sortKey = key;
         state.faresFilter.sortDir = 'asc';
       }
+      state.faresFilter.limit = DEFAULT_FARES_PAGE_SIZE;
       renderFaresDb(state);
     });
   });

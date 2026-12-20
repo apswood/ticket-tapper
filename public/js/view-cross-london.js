@@ -798,7 +798,7 @@ export function applyCrossLondonParams(rawParams) {
 
 export function initCrossLondonView() {
   if (crossState.initialized) return;
-  const root = byId('view-cross-london');
+  const root = byId('calc-cross-london-tools') || byId('planner-cross-london-panel');
   if (!root) return;
   crossState.maxWalkMin = readWalkPref();
   populateCrossSelects();

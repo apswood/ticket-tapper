@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ticket-tapper-v43';
+const CACHE_NAME = 'ticket-tapper-v44';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -96,9 +96,23 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+const SPA_SHELL_PATHS = new Set([
+  '/',
+  '/index.html',
+  '/calculator',
+  '/planner',
+  '/cross-london',
+  '/anomalies',
+  '/benchmark',
+  '/fares',
+  '/stations',
+  '/zones',
+  '/disclaimer',
+]);
+
 /** The cache key of a page shell, or null for any other page. */
 function shellKey(pathname) {
-  if (pathname === '/' || pathname === '/index.html') return '/';
+  if (SPA_SHELL_PATHS.has(pathname)) return '/';
   if (pathname === '/why-this-price' || pathname === '/why-this-price.html') return '/why-this-price.html';
   return null;
 }

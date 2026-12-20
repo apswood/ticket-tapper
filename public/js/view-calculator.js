@@ -859,7 +859,7 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
     })
     .join('');
 
-  renderContextualLinks(res);
+  scheduleContextualLinks(res);
   void runLazyEnhancements(state, res, token);
 
   requestAnimationFrame(() => {

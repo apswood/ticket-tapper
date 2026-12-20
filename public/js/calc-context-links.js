@@ -159,7 +159,7 @@ export function buildContextualLinksData(res) {
     const qs = new URLSearchParams(params).toString();
     links.push({
       kind: 'planner',
-      href: `#planner?${qs}`,
+      href: `/planner?${qs}`,
       label: `Next trains to ${destLabel} (${plannerDest})`,
     });
   }
@@ -187,14 +187,14 @@ export function buildContextualLinksData(res) {
       const toName = (nodes && Object.hasOwn(nodes, nTo) && nodes[nTo]?.name) || nTo;
       links.push({
         kind: 'cross-london',
-        href: `#cross-london?${qs}`,
+        href: `/cross-london?${qs}`,
         label: `Cross-London routes (${fromName} to ${toName})`,
       });
     } else {
       const qs = new URLSearchParams({ window: win, rc }).toString();
       links.push({
         kind: 'cross-london',
-        href: `#cross-london?${qs}`,
+        href: `/cross-london?${qs}`,
         label: 'Explore cross-London routes',
       });
     }

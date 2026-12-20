@@ -226,6 +226,7 @@ const state = {
     format: 'ALL',
     sortKey: 'effective',
     sortDir: 'asc',
+    limit: 50,
   },
   stationsRoute: 'WCML',
   anomaliesCorridor: 'ALL',
@@ -237,21 +238,69 @@ const state = {
   },
 };
 
-// ---------- URL Hash / Query Serialization ----------
-let lastHandledHash = window.location.hash;
+// ---------- URL Path / Query Serialization (with legacy #hash support) ----------
+const getUrlKey = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
+let lastHandledUrl = getUrlKey();
+let crossLondonUrlActive = false;
+let pendingCrossLondonOpen = false;
+let pendingCrossLondonParams = null;
+
+function parseRouteLocation() {
+  const hash = window.location.hash;
+  if (hash && hash !== '#') {
+    const raw = hash.replace(/^#/, '');
+    const qIdx = raw.indexOf('?');
+    return {
+      viewPart: (qIdx >= 0 ? raw.slice(0, qIdx) : raw).replace(/^\/+|\/+$/g, '') || 'calculator',
+      queryPart: qIdx >= 0 ? raw.slice(qIdx + 1) : '',
+      fromHash: true,
+    };
+  }
+  const pathPart = window.location.pathname.replace(/^\/+|\/+$/g, '');
+  return {
+    viewPart: pathPart || 'calculator',
+    queryPart: window.location.search.replace(/^\?/, ''),
+    fromHash: false,
+  };
+}
+
+async function openCrossLondonTools(params = null, { scroll = false } = {}) {
+  const details = $('calc-cross-london-tools');
+  if (details) details.open = true;
+  try {
+    const mod = await loadLazyView('cross-london');
+    if (params && params.toString()) mod.applyCrossLondonParams(params);
+    mod.renderCrossLondonView();
+    if (scroll && details) {
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      details.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    }
+  } catch (err) {
+    console.error('Could not load cross-London tools', err);
+  }
+}
 
 async function readUrlState() {
-  const raw = window.location.hash.replace(/^#/, '');
-  if (!raw) {
+  const { viewPart, queryPart } = parseRouteLocation();
+  crossLondonUrlActive = false;
+  pendingCrossLondonOpen = false;
+  pendingCrossLondonParams = null;
+
+  if (viewPart === 'cross-london') {
+    state.view = 'calculator';
+    crossLondonUrlActive = true;
+    pendingCrossLondonOpen = true;
+    pendingCrossLondonParams = queryPart ? new URLSearchParams(queryPart) : null;
+    if (!state.input.from || !state.input.to) setCalculatorSearched(state, false);
+    return;
+  }
+
+  if (Object.hasOwn(VIEW_TITLES, viewPart)) {
+    state.view = viewPart;
+  } else if (!queryPart) {
     state.view = 'calculator';
     setCalculatorSearched(state, false);
     return;
-  }
-  const qIdx = raw.indexOf('?');
-  const viewPart = qIdx >= 0 ? raw.slice(0, qIdx) : raw;
-  const queryPart = qIdx >= 0 ? raw.slice(qIdx + 1) : '';
-  if (Object.hasOwn(VIEW_TITLES, viewPart)) {
-    state.view = viewPart;
   }
   if (!queryPart) {
     if (viewPart === 'calculator') setCalculatorSearched(state, false);
@@ -260,10 +309,6 @@ async function readUrlState() {
   const params = new URLSearchParams(queryPart);
   if (viewPart === 'planner') {
     (await loadLazyView('planner')).applyPlannerParams(params);
-    return;
-  }
-  if (viewPart === 'cross-london') {
-    (await loadLazyView('cross-london')).applyCrossLondonParams(params);
     return;
   }
   if (viewPart !== 'calculator') return;
@@ -341,27 +386,39 @@ function buildCalculatorParams() {
   });
 }
 
-function buildCalculatorHash() {
-  if (!state.hasSearched) return '#calculator';
-  return `#calculator?${buildCalculatorParams().toString()}`;
+function buildCalculatorPath() {
+  if (!state.hasSearched) return '/';
+  return `/calculator?${buildCalculatorParams().toString()}`;
 }
 
 function buildShareUrl() {
-  const base = window.location.href.split('#')[0];
-  return `${base}#calculator?${buildCalculatorParams().toString()}`;
+  return `${window.location.origin}/calculator?${buildCalculatorParams().toString()}`;
 }
 
-function updateHash({ preserveQuery = false, push = false } = {}) {
-  const target = state.view === 'calculator' ? buildCalculatorHash() : `#${state.view}`;
-  const current = window.location.hash;
-  if (preserveQuery && current.startsWith(`#${state.view}?`)) {
-    lastHandledHash = current;
-    return;
+function updateUrl({ preserveQuery = false, push = false } = {}) {
+  const currentKey = getUrlKey();
+  const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (preserveQuery) {
+    const matchesCurrent =
+      (state.view === 'calculator' && (currentPath === '/' || currentPath === '/calculator' || currentPath === '/cross-london')) ||
+      currentPath === `/${state.view}` ||
+      (window.location.hash && window.location.hash.startsWith(`#${state.view}?`));
+    if (matchesCurrent && (window.location.search || window.location.hash.includes('?'))) {
+      lastHandledUrl = currentKey;
+      return;
+    }
+    if (crossLondonUrlActive && state.view === 'calculator' && currentPath === '/cross-london') {
+      lastHandledUrl = currentKey;
+      return;
+    }
   }
-  if (current !== target) {
+  const target = state.view === 'calculator'
+    ? (crossLondonUrlActive && preserveQuery ? `${currentPath}${window.location.search}` : buildCalculatorPath())
+    : `/${state.view}`;
+  if (currentKey !== target) {
     if (push) history.pushState(null, '', target);
     else history.replaceState(null, '', target);
-    lastHandledHash = window.location.hash;
+    lastHandledUrl = getUrlKey();
   }
 }
 
@@ -473,9 +530,8 @@ function populateChrome() {
 
 // ---------- View Switching ----------
 const VIEW_TITLES = {
-  calculator: 'Fare calculator',
+  calculator: 'Ticket calculator',
   planner: 'Next train & termini',
-  'cross-london': 'Cross-London routes',
   benchmark: 'MKC–EUS benchmark',
   fares: 'Fares database',
   stations: 'Stations and caps',
@@ -520,7 +576,6 @@ function lazyViewHandler(name, render) {
   };
 }
 registerViewHandler('planner', lazyViewHandler('planner', (m) => m.renderPlannerView()));
-registerViewHandler('cross-london', lazyViewHandler('cross-london', (m) => m.renderCrossLondonView()));
 registerViewHandler('benchmark', lazyViewHandler('benchmark', (m) => { ensureSecondaryInitialized(m); return m.renderBenchmark(state); }));
 registerViewHandler('fares', lazyViewHandler('fares', (m) => { ensureSecondaryInitialized(m); return m.renderFaresDb(state); }));
 registerViewHandler('stations', lazyViewHandler('stations', (m) => { ensureSecondaryInitialized(m); return m.renderStations(state); }));
@@ -549,8 +604,13 @@ function withViewTransition(update) {
 }
 
 export function switchView(viewName, closeDrawer = true, { preserveQuery = false, push = false } = {}) {
+  if (viewName === 'cross-london') {
+    viewName = 'calculator';
+    crossLondonUrlActive = true;
+    pendingCrossLondonOpen = true;
+  }
   state.view = viewName;
-  updateHash({ preserveQuery, push });
+  updateUrl({ preserveQuery, push });
 
   document.querySelectorAll('[data-view-panel]').forEach((panel) => {
     const name = panel.dataset.viewPanel;
@@ -568,20 +628,30 @@ export function switchView(viewName, closeDrawer = true, { preserveQuery = false
 
   const customHandler = viewHandlers.get(viewName);
   if (customHandler) return customHandler(state);
-  if (viewName === 'calculator') renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
+  if (viewName === 'calculator') {
+    renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
+    if (pendingCrossLondonOpen) {
+      const params = pendingCrossLondonParams;
+      pendingCrossLondonOpen = false;
+      pendingCrossLondonParams = null;
+      return openCrossLondonTools(params, { scroll: true });
+    }
+  }
   if (viewName === 'disclaimer') window.scrollTo(0, 0);
   // Hook point for additional views (e.g. 'planner' via registerViewHandler('planner', renderPlannerView))
 }
 
 function openCalculatorWithSearch(nextInput = null) {
   const crossView = state.view !== 'calculator';
+  crossLondonUrlActive = false;
   if (nextInput) state.input = nextInput;
   setCalculatorSearched(state, true);
   return switchView('calculator', true, { push: crossView });
 }
 
 function onCalculatorInputChange() {
-  updateHash();
+  crossLondonUrlActive = false;
+  updateUrl();
   renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
   rememberSearch();
 }
@@ -657,11 +727,40 @@ function bindEvents() {
   // Primary nav and any view-switching links (e.g. sidebar disclaimer, back-to-calculator)
   document.querySelectorAll('a[data-view], .nav-item[data-view]').forEach((el) => {
     el.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       e.preventDefault();
+      crossLondonUrlActive = false;
       if (el.dataset.view === state.view) return switchView(el.dataset.view, true, { push: false });
       return withViewTransition(() => switchView(el.dataset.view, true, { push: true }));
     });
   });
+
+  // Intercept same-origin contextual links (/planner?..., /cross-london?...) for instant SPA navigation
+  document.addEventListener('click', async (e) => {
+    const a = e.target.closest?.('a.calc-context-link');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    const href = a.getAttribute('href') || '';
+    if (!href.startsWith('/planner') && !href.startsWith('/cross-london') && !href.startsWith('#planner') && !href.startsWith('#cross-london')) return;
+    e.preventDefault();
+    const target = href.startsWith('#') ? `/${href.slice(1)}` : href;
+    if (getUrlKey() !== target) {
+      history.pushState(null, '', target);
+      lastHandledUrl = getUrlKey();
+    }
+    await readUrlState();
+    return withViewTransition(() => switchView(state.view, true, { preserveQuery: true, push: false }));
+  });
+
+  // Lazy-load the merged Cross-London route checker when expanded inside the calculator
+  const crossTools = $('calc-cross-london-tools');
+  if (crossTools) {
+    crossTools.addEventListener('toggle', () => {
+      if (!crossTools.open) return;
+      loadLazyView('cross-london').then((mod) => mod.renderCrossLondonView()).catch((err) => {
+        console.error('Could not load cross-London tools', err);
+      });
+    });
+  }
 
   // Mobile nav drawer
   bindMobileNav();
@@ -809,15 +908,17 @@ function bindEvents() {
     }
     state.input = { ...DEFAULT_INPUT };
     persistMaxWalkMin(DEFAULT_MAX_WALK_MIN);
+    crossLondonUrlActive = false;
     setCalculatorSearched(state, false);
-    updateHash();
+    updateUrl();
     renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
   });
 
   const submitCalculatorSearch = () => {
     if (!state.input.from || !state.input.to) return;
+    crossLondonUrlActive = false;
     setCalculatorSearched(state, true);
-    updateHash();
+    updateUrl();
     renderCalculator(state, { onSyncSidebar: syncSavedRouteUi });
     rememberSearch();
     announceStatus('Fare comparison updated.');
@@ -968,7 +1069,9 @@ function bindEvents() {
     try {
       await navigator.clipboard.writeText(url);
     } catch {
-      window.location.hash = url.split('#')[1];
+      const targetPath = url.startsWith(window.location.origin) ? url.slice(window.location.origin.length) : url;
+      history.replaceState(null, '', targetPath);
+      lastHandledUrl = getUrlKey();
       feedbackLabel = 'URL updated';
     }
     if (icoCopy) icoCopy.hidden = true;
@@ -1019,11 +1122,11 @@ function bindEvents() {
     onOpenBenchmark: () => switchView('benchmark', true, { push: true }),
   });
 
-  // Browser history & hash navigation
+  // Browser history & legacy hash navigation
   const syncFromUrl = async () => {
-    const current = window.location.hash;
-    if (current === lastHandledHash) return;
-    lastHandledHash = current;
+    const current = getUrlKey();
+    if (current === lastHandledUrl) return;
+    lastHandledUrl = current;
     await readUrlState();
     switchView(state.view, true, { preserveQuery: true, push: false });
   };

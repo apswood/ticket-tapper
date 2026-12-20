@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { canonicalSpaPath, isSpaPagePath } from '../src/spa-routes.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -44,7 +45,15 @@ function startStaticServer(rootDir) {
         return;
       }
 
-      let relPath = reqUrl.pathname === '/' ? 'index.html' : reqUrl.pathname.replace(/^\/+/, '');
+      const canonical = canonicalSpaPath(reqUrl.pathname);
+      if (canonical) {
+        res.writeHead(301, { Location: `${canonical}${reqUrl.search}` });
+        res.end();
+        return;
+      }
+      let relPath = (reqUrl.pathname === '/' || isSpaPagePath(reqUrl.pathname))
+        ? 'index.html'
+        : reqUrl.pathname.replace(/^\/+/, '');
       // Like Cloudflare Static Assets: /why-this-price serves why-this-price.html
       if (relPath && !path.extname(relPath) && fs.existsSync(path.join(rootDir, `${relPath}.html`))) relPath += '.html';
       const fullPath = path.resolve(rootDir, decodeURIComponent(relPath));
@@ -516,14 +525,15 @@ async function run() {
       assert.match(restored.winVal, /£/);
       assert.match(restored.meta, /Network Railcard/);
 
-      const syncedHash = await cdp.evaluate(`() => {
+      const syncedLoc = await cdp.evaluate(`() => {
         const winEl = document.getElementById('in-window');
         winEl.value = 'Weekday Off-Peak';
         winEl.dispatchEvent(new Event('change', { bubbles: true }));
-        return window.location.hash;
+        return { pathname: window.location.pathname, search: window.location.search, hash: window.location.hash };
       }`);
-      assert.match(syncedHash, /^#calculator\?/);
-      const params = new URLSearchParams(syncedHash.split('?')[1]);
+      assert.equal(syncedLoc.pathname, '/calculator');
+      assert.equal(syncedLoc.hash, '');
+      const params = new URLSearchParams(syncedLoc.search);
       assert.equal(params.get('from'), 'MKC');
       assert.equal(params.get('to'), 'EUS');
       assert.equal(params.get('rc'), 'Network Railcard');
@@ -606,12 +616,16 @@ async function run() {
       }`, { label: 'planner departures table' });
       assert.ok(plannerStats.rows > 0);
 
-      await clickNav('cross-london');
+      await clickNav('calculator');
+      await cdp.evaluate(`() => {
+        const details = document.getElementById('calc-cross-london-tools');
+        if (details) details.open = true;
+      }`);
       const crossStats = await cdp.waitFor(`() => {
         const fast = document.getElementById('pathfinder-card-fastest')?.textContent?.trim() || '';
         const cheap = document.getElementById('pathfinder-card-cheapest')?.textContent?.trim() || '';
         return fast.length > 0 && cheap.length > 0 ? { fastLen: fast.length, cheapLen: cheap.length } : null;
-      }`, { label: 'cross-london pathfinder cards' });
+      }`, { label: 'merged cross-london pathfinder cards inside calculator' });
       assert.ok(crossStats.fastLen > 0 && crossStats.cheapLen > 0);
 
       await clickNav('anomalies');
@@ -636,7 +650,16 @@ async function run() {
         `() => document.querySelectorAll('#fares-tbody tr').length`,
         { label: 'fares table rows' }
       );
-      assert.ok(faresCount > 0);
+      assert.ok(faresCount > 0 && faresCount <= 50, `expected <= 50 initial fares rows, got ${faresCount}`);
+      const afterMore = await cdp.evaluate(`() => {
+        const btn = document.getElementById('btn-fares-more');
+        if (!btn || btn.closest('#fares-more-row')?.hidden) return { hadMore: false, count: document.querySelectorAll('#fares-tbody tr').length };
+        btn.click();
+        return { hadMore: true, count: document.querySelectorAll('#fares-tbody tr').length };
+      }`);
+      if (afterMore.hadMore) {
+        assert.ok(afterMore.count > faresCount, `expected more rows after clicking Show more (${afterMore.count} vs ${faresCount})`);
+      }
 
       await clickNav('stations');
       const stationsStats = await cdp.waitFor(`() => {
@@ -661,17 +684,18 @@ async function run() {
       // Back / Forward history check (stations <-> zones)
       await cdp.evaluate(`() => history.back()`);
       await cdp.waitFor(
-        `() => window.location.hash === '#stations' && document.getElementById('view-stations').hidden === false`,
+        `() => window.location.pathname === '/stations' && document.getElementById('view-stations').hidden === false`,
         { label: 'history.back() to stations' }
       );
       await cdp.evaluate(`() => history.forward()`);
       await cdp.waitFor(
-        `() => window.location.hash === '#zones' && document.getElementById('view-zones').hidden === false`,
+        `() => window.location.pathname === '/zones' && document.getElementById('view-zones').hidden === false`,
         { label: 'history.forward() to zones' }
       );
 
-      // Navigate to benchmark view (via hash/link)
-      await cdp.evaluate(`() => { window.location.hash = '#benchmark'; }`);
+      // Navigate to benchmark view (via clean path URL)
+      await cdp.navigate(`${origin}/benchmark`);
+      await waitForAppBoot(cdp);
       const benchmarkStats = await cdp.waitFor(`() => {
         const panel = document.getElementById('view-benchmark');
         if (!panel || panel.hidden) return null;
@@ -837,7 +861,7 @@ async function run() {
 
     await runScenario('6. Live dashboard Era picker, CRT backlit sign click, Sound & Close buttons', async () => {
       await cdp.setViewport(1280, 900, false);
-      await cdp.navigate(`${origin}/#planner?tab=nf`);
+      await cdp.navigate(`${origin}/planner?tab=nf`);
       await waitForAppBoot(cdp);
       await cdp.waitFor(`() => !document.getElementById('view-planner')?.hidden`, { label: 'planner view visible' });
 
@@ -1049,23 +1073,25 @@ async function run() {
       const walkZero = await cdp.evaluate(`() => {
         document.querySelector('#in-walk button[data-walk="0"]').click();
         return {
-          hash: window.location.hash,
+          pathname: window.location.pathname,
+          search: window.location.search,
           badge: document.getElementById('walk-value-badge')?.textContent?.trim() || '',
           nearbyHidden: document.getElementById('calc-nearby-card')?.hidden,
         };
       }`);
-      assert.equal(new URLSearchParams(walkZero.hash.split('?')[1] || '').get('w'), '0');
+      assert.equal(walkZero.pathname, '/calculator');
+      assert.equal(new URLSearchParams(walkZero.search).get('w'), '0');
       assert.equal(walkZero.nearbyHidden, true, '0 min walk must hide nearby walk suggestion card');
 
       const walkDefault = await cdp.evaluate(`() => {
         document.querySelector('#in-walk button[data-walk="20"]').click();
-        const w20 = new URLSearchParams((window.location.hash.split('?')[1] || '')).get('w');
+        const w20 = new URLSearchParams(window.location.search).get('w');
         document.querySelector('#in-walk button[data-walk="10"]').click();
-        const w10 = new URLSearchParams((window.location.hash.split('?')[1] || '')).get('w');
+        const w10 = new URLSearchParams(window.location.search).get('w');
         return { w20, w10 };
       }`);
       assert.equal(walkDefault.w20, '20');
-      assert.equal(walkDefault.w10, null, 'Default 10 min walk should be omitted from URL hash');
+      assert.equal(walkDefault.w10, null, 'Default 10 min walk should be omitted from URL query');
 
       // Cross-corridor journey (Reading -> Chelmsford) renders route cards without MISMATCH dead-end
       await cdp.evaluate(`() => {

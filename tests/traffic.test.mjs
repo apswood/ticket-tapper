@@ -124,6 +124,30 @@ test('/why-this-price is labelled by path only: the journey in the query string 
   }
 });
 
+test('clean-path SPA routes log exact pathname to TRAFFIC without leaking query params', async () => {
+  for (const spaPath of ['/calculator', '/planner', '/cross-london', '/fares', '/stations', '/zones', '/anomalies', '/benchmark', '/disclaimer']) {
+    const { e, points } = env();
+    let served = null;
+    e.ASSETS.fetch = async (request) => {
+      served = new URL(request.url).pathname;
+      return new Response('<html>app</html>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    };
+    const res = await worker.fetch(
+      req(HUMANS.chrome, { country: 'GB' }, `https://fares.apswood.uk${spaPath}?from=MKC&to=EUS&rc=Network+Railcard`),
+      e,
+      {}
+    );
+    assert.equal(res.status, 200, spaPath);
+    assert.equal(served, '/', spaPath);
+    assert.equal(points.length, 1, spaPath);
+    assert.equal(points[0].blobs[3], spaPath, spaPath);
+    const serialized = JSON.stringify(points[0]);
+    for (const secret of ['MKC', 'EUS', 'Railcard', 'from=']) {
+      assert.ok(!serialized.includes(secret), `${spaPath} data point leaks ${secret}`);
+    }
+  }
+});
+
 test('user agent blob is cut to 256 characters', async () => {
   const { e, points } = env();
   await worker.fetch(req('Mozilla/5.0 ' + 'x'.repeat(500)), e, {});

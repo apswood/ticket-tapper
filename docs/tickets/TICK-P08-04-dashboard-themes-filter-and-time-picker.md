@@ -70,7 +70,7 @@
 - [x] `Live dashboard` button sits to the left of `Refresh`; `Choose time` picker sits to the left of the source toggle without wrapping.
 - [x] Next to go shows the train's final destination and full calling-at list.
 - [x] RDM Open Licence attribution visible in all eras.
-- [ ] Visual check in a browser at desktop, tablet and phone sizes.
+- [x] Visual check in a browser at desktop, tablet and phone sizes confirmed OK (20 Dec 2026).
 
 ---
 

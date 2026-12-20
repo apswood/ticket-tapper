@@ -101,9 +101,15 @@ test('sw.js serves page shells cache-first and only keeps shells whose files are
     assert.ok(start >= 0 && endMatch, `could not find function ${name}`);
     return src.slice(start, start + endMatch.index + endMatch[0].length);
   };
-  const shellKey = new Function(`${pick('shellKey')}; return shellKey;`)();
+  const setMatch = /const SPA_SHELL_PATHS = new Set\(\[[\s\S]*?\]\);/.exec(src);
+  assert.ok(setMatch, 'could not find SPA_SHELL_PATHS');
+  const shellKey = new Function(`${setMatch[0]}\n${pick('shellKey')}; return shellKey;`)();
   assert.equal(shellKey('/'), '/');
   assert.equal(shellKey('/index.html'), '/');
+  assert.equal(shellKey('/calculator'), '/');
+  assert.equal(shellKey('/planner'), '/');
+  assert.equal(shellKey('/cross-london'), '/');
+  assert.equal(shellKey('/fares'), '/');
   assert.equal(shellKey('/why-this-price'), '/why-this-price.html');
   assert.equal(shellKey('/404.html'), null);
   const shellAssetsCached = new Function(`return async ${pick('shellAssetsCached')};`)();
