@@ -28,6 +28,7 @@ Tube and rail fares are unchanged until March 2027.
 ## Sources
 
 - Mayor of London decision MD3517 (bus and tram fares, effective 04:30 on 1 November 2026).
+- Mayor of London decision MD3563 (corrections, November 2026). It corrects only the concession 7 Day pass (16-17, Jobcentre Plus, Bus & Tram Discount) from £13.10 to £13.00. It does not change any adult figure used here.
 - TfL bus and tram fares page, for the Hopper and cap rules.
 
 ## Assumptions to re-verify at each tariff round
