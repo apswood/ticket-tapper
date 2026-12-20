@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as uiUtils from '../public/js/ui-utils.js';
 import {
   escapeHtml,
-  safeExternalUrl,
-  clampWalkMinutes,
   emptyStateHtml,
   scrollFadeState,
   initScrollFades,
   SCROLLER_SELECTOR,
 } from '../public/js/ui-utils.js';
+import { buildSafeExternalUrl, clampWalkMinutes } from '../public/js/data.js';
 import {
   RECENT_KEY,
   RECENT_MAX,
@@ -43,22 +43,25 @@ test('escapeHtml escapes all five HTML special characters', () => {
   assert.equal(escapeHtml(undefined), '');
 });
 
-test('safeExternalUrl enforces https, exact hostname allowlist, no credentials, port, or control chars', () => {
+test('ui-utils.js does not duplicate data.js URL/walk helpers; canonical buildSafeExternalUrl enforces strict rules', () => {
+  assert.equal('safeExternalUrl' in uiUtils, false);
+  assert.equal('clampWalkMinutes' in uiUtils, false);
   const hosts = ['www.brfares.com', 'www.nationalrail.co.uk'];
   assert.equal(
-    safeExternalUrl('https://www.brfares.com/!fares?orig=HML&dest=EUS', hosts),
+    buildSafeExternalUrl('https://www.brfares.com/!fares?orig=HML&dest=EUS', hosts),
     'https://www.brfares.com/!fares?orig=HML&dest=EUS'
   );
-  assert.equal(safeExternalUrl('https://WWW.NATIONALRAIL.CO.UK/journey', hosts), 'https://www.nationalrail.co.uk/journey');
-  assert.equal(safeExternalUrl('http://www.brfares.com/', hosts), null);
-  assert.equal(safeExternalUrl('javascript:alert(1)', hosts), null);
-  assert.equal(safeExternalUrl('https://user:pass@www.brfares.com/', hosts), null);
-  assert.equal(safeExternalUrl('https://www.brfares.com:8443/', hosts), null);
-  assert.equal(safeExternalUrl('https://www.brfares.com.evil.example/', hosts), null);
-  assert.equal(safeExternalUrl('https://sub.www.brfares.com/', hosts), null);
-  assert.equal(safeExternalUrl('https://evil.example\\@www.brfares.com/', hosts), null);
-  assert.equal(safeExternalUrl('https://www.brfares.com/\nfoo', hosts), null);
-  assert.equal(safeExternalUrl('https://www.brfares.com/'), null);
+  assert.equal(buildSafeExternalUrl('https://WWW.NATIONALRAIL.CO.UK/journey', hosts), 'https://www.nationalrail.co.uk/journey');
+  assert.equal(buildSafeExternalUrl('http://www.brfares.com/', hosts), null);
+  assert.equal(buildSafeExternalUrl('javascript:alert(1)', hosts), null);
+  assert.equal(buildSafeExternalUrl('https://user:pass@www.brfares.com/', hosts), null);
+  assert.equal(buildSafeExternalUrl('https://www.brfares.com:8443/', hosts), null);
+  assert.equal(buildSafeExternalUrl('https://www.brfares.com.evil.example/', hosts), null);
+  assert.equal(buildSafeExternalUrl('https://sub.www.brfares.com/', hosts), null);
+  assert.equal(buildSafeExternalUrl('https://evil.example\\@www.brfares.com/', hosts), null);
+  assert.equal(buildSafeExternalUrl('https://www.brfares.com/\nfoo', hosts), null);
+  assert.equal(buildSafeExternalUrl('https://www.brfares.com/', []), null);
+  assert.equal(buildSafeExternalUrl('https://www.brfares.com/', null), null);
 });
 
 test('clampWalkMinutes clamps integers to 0..30 and rejects bad inputs to fallback', () => {
@@ -135,6 +138,11 @@ test('recent-searches preserves fromTflName/toTflName and validates stored entri
   const loaded = loadRecent(store);
   assert.deepEqual(loaded, [tflTrip]);
   assert.equal(recentLabel(loaded[0]), 'West Hampstead → Canary Wharf');
+  assert.equal(recentLabel({ from: 'NR:Euston', to: 'NR:Paddington', fromLabel: 'EUS · London Euston', toLabel: 'PAD · London Paddington' }), 'Euston → Paddington');
+  assert.equal(recentLabel({ from: 'TfL Zone 1', to: 'TfL Zone 2', fromTflName: 'Paddington (Circle & H&C)', fromLabel: 'PAD · Paddington', toLabel: 'GHR · Goldhawk Road' }), 'Paddington (Circle & H&C) → Goldhawk Road');
+  const enumStore = memStore();
+  saveRecent(enumStore, [{ from: 'A', to: 'B', win: 'bogus', rc: 'bad-rc' }]);
+  assert.deepEqual(JSON.parse(enumStore.getItem(RECENT_KEY)), [{ from: 'A', to: 'B' }]);
 
   // Distinct TfL pairs in the same zone stay separate
   const second = { ...tflTrip, fromTflName: 'Stratford', fromLabel: 'Stratford' };
@@ -185,4 +193,10 @@ test('routeStripHtml and lineDotHtml escape all interpolated values and stay log
   assert.equal(routeStripHtml([]), '');
   assert.equal(routeStripHtml(null), '');
   assert.ok(lineDotHtml('Victoria line', 'LU', { label: "Tom's <tip>" }).includes('title="Tom&#39;s &lt;tip&gt;"'));
+  const partialStrip = routeStripHtml([{ fromName: 'Euston' }, { line: 'Jubilee line', mode: 'LU' }, {}]);
+  assert.ok(!partialStrip.includes(' to :'));
+  assert.ok(!partialStrip.includes('to :'));
+  assert.ok(partialStrip.includes('title="Euston"'));
+  assert.ok(partialStrip.includes('title="Jubilee line"'));
+  assert.ok(!partialStrip.includes('title=""'));
 });

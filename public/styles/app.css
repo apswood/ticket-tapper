@@ -97,7 +97,7 @@
   --notice-btn-bg: light-dark(var(--surface), rgba(16, 185, 129, 0.20));
   --notice-btn-border: light-dark(#6ee7b7, rgba(52, 211, 153, 0.45));
   --osi-pill-bg: light-dark(rgba(13, 148, 136, 0.14), rgba(45, 212, 191, 0.18));
-  --osi-pill-ink: light-dark(#0f766e, #99f6e4);
+  --osi-pill-ink: light-dark(#0b5f59, #99f6e4);
   --osi-callout-border: light-dark(#14b8a6, rgba(45, 212, 191, 0.45));
   --osi-callout-bg: light-dark(#f0fdfa, rgba(20, 184, 166, 0.14));
   --osi-callout-ink: light-dark(#115e59, #ccfbf1);
@@ -1572,9 +1572,16 @@ select.input {
   align-items: center;
   gap: 8px;
   max-width: 100%;
+  padding: 4px 2px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+}
+
+.chip-scroller :focus-visible,
+.calc-quick-picks :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 
 .chip-scroller::-webkit-scrollbar,

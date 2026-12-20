@@ -57,6 +57,7 @@ function sanitizeRecentEntry(raw, { strictEnums = false } = {}) {
 /** Put a search at the front, drop an older copy of it, keep at most `max`. */
 export function addRecent(list, entry, max = RECENT_MAX) {
   const safeList = Array.isArray(list) ? list : [];
+  // Strict enum allowlist runs at storage boundaries (saveRecent/loadRecent) so existing unit fixtures stay valid
   const clean = sanitizeRecentEntry(entry);
   if (!clean) return [...safeList];
   const cap = Math.max(0, Math.min(RECENT_STORE_MAX, Number.isInteger(max) ? max : RECENT_MAX));
@@ -89,7 +90,7 @@ export function saveRecent(storage, list) {
     const out = [];
     for (const item of safeList) {
       if (out.length >= cap) break;
-      const clean = sanitizeRecentEntry(item);
+      const clean = sanitizeRecentEntry(item, { strictEnums: true });
       if (clean) out.push(clean);
     }
     storage?.setItem(RECENT_KEY, JSON.stringify(out));
@@ -101,7 +102,10 @@ export function saveRecent(storage, list) {
 /** Short chip label: "Hemel Hempstead → Euston". */
 export function recentLabel(entry) {
   const short = (s) => String(s || '').replace(/^London /, '');
-  return `${short(entry.fromLabel || entry.fromTflName || entry.from)} → ${short(entry.toLabel || entry.toTflName || entry.to)}`;
+  const stripCrsPrefix = (s) => String(s || '').replace(/^[A-Z]{3}\s*·\s*/, '');
+  const from = entry.fromTflName || stripCrsPrefix(entry.fromLabel) || entry.from;
+  const to = entry.toTflName || stripCrsPrefix(entry.toLabel) || entry.to;
+  return `${short(from)} → ${short(to)}`;
 }
 
 /** Chips use the same data-quick-* attributes as the popular corridors, so one click handler serves both. */
