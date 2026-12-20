@@ -547,7 +547,7 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
   if (isLive) {
     renderStatusBadge('pos', 'Live departures');
   } else if (fallbackReason) {
-    renderStatusBadge('warn', `Scheduled fallback (${fallbackReason})`);
+    renderStatusBadge('warn', 'Timetable (no live data)');
   } else {
     renderStatusBadge('neutral', 'Scheduled timetable');
   }

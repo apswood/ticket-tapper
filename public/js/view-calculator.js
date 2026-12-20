@@ -286,6 +286,8 @@ function syncOptionsSummary(input, savedRoutes = []) {
   const dateInput = $('in-travel-date');
   if (dateInput) dateInput.hidden = !input.travelDate;
   loadSolverCaps().then((caps) => {
+    const cap = caps.perTrain && Number.isFinite(caps.maxTickets) ? caps.maxTickets : 3;
+    $('in-max-tickets')?.querySelectorAll('button').forEach((b) => { b.hidden = Number(b.dataset.tickets) > cap; });
     const busHint = $('buses-hint');
     if (busHint) busHint.textContent = caps.buses ? 'Adds bus legs to the price.' : 'Off by default. Bus fares are not priced yet.';
   });
@@ -369,6 +371,11 @@ export function syncCalculatorInputs(state, { onSyncSidebar } = {}) {
 }
 
 /** The shared head above both views: landing or compact layout, the Tickets | Trains tabs, view-only controls. */
+// Plain wording for the ticket trick the engine calls "Start / Finish Short".
+function plainStrategyLabel(label) {
+  return /^Start \/ Finish Short$/i.test(label) ? 'Cheaper by buying a shorter ticket' : label;
+}
+
 export function syncJourneyHead(state) {
   const head = $('journey-head');
   if (!head) return;
@@ -391,6 +398,24 @@ export function syncJourneyHead(state) {
   if (verify) verify.hidden = isTrains;
   const actions = $('calc-title-actions');
   if (actions) actions.hidden = !state.hasSearched;
+  // After a search the form folds into one line; Edit opens it again.
+  const ready = Boolean(state.input.from && state.input.to) && (state.hasSearched || isTrains);
+  const collapsed = ready && !state.editingJourney;
+  head.dataset.collapsed = String(collapsed);
+  const summary = $('journey-summary');
+  if (summary) summary.hidden = !collapsed;
+  if (collapsed) {
+    const j = fromCalculatorInput(state.input);
+    const n = activeOptions(j).length;
+    const when = state.input.travelDate && parseInputValue(state.input.travelDate) ? formatTravelDate(parseInputValue(state.input.travelDate)) : 'Now';
+    const parts = [
+      `${stationDisplayLabel(state.input.from, state.input.fromTflName)} → ${stationDisplayLabel(state.input.to, state.input.toTflName)}`,
+      when,
+      n ? `${n} option${n === 1 ? '' : 's'}` : '',
+    ].filter(Boolean);
+    const text = $('journey-summary-text');
+    if (text) text.textContent = parts.join(' · ');
+  }
 }
 
 export function setCalculatorSearched(state, val) {
@@ -743,7 +768,7 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
       mvCost.textContent = '£0.00';
       mvSub.textContent = 'On foot · saves 100%';
     } else if (res.winner && Number.isFinite(res.winner.weekly)) {
-      mvStrategy.textContent = res.winner.shortLabel;
+      mvStrategy.textContent = plainStrategyLabel(res.winner.shortLabel);
       mvCost.textContent = formatGBP(res.winner.weekly);
       const period = res.days > 1 ? res.input.daysLabel : '1 trip';
       mvSub.textContent = res.savingsVsDirect > 0
@@ -810,7 +835,7 @@ export function renderCalculator(state, { onSyncSidebar } = {}) {
     $('kpi-cap-sub').textContent = `${res.outerStation.name} cap`;
   } else if (res.winner && Number.isFinite(res.winner.weekly)) {
     const daysEsc = escapeHtml(res.days > 1 ? `/ ${res.input.daysLabel}` : '/ trip');
-    $('kpi-win-label').textContent = res.winner.shortLabel;
+    $('kpi-win-label').textContent = plainStrategyLabel(res.winner.shortLabel);
     $('kpi-win-val').innerHTML = `${escapeHtml(formatGBP(res.winner.weekly))}<small>${daysEsc}</small>`;
     $('kpi-win-sub').innerHTML = res.savingsVsDirect > 0
       ? `<span class="pos">Saves ${escapeHtml(formatGBP(res.savingsVsDirect))} vs Direct</span>`

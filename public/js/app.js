@@ -257,6 +257,7 @@ function withRememberedOptions(input) {
 
 const state = {
   view: 'calculator',
+  editingJourney: false, // the form is open again after a search
   hasSearched: false,
   input: withRememberedOptions({ ...DEFAULT_INPUT, maxWalkMin: loadMaxWalkMin() }),
   savedRoutes: loadSavedRoutes(),
@@ -959,6 +960,11 @@ function bindEvents() {
     if (!saved) return;
     openCalculatorWithSearch({ ...saved.input, ...currentOptions(), maxWalkMin: saved.input.maxWalkMin ?? state.input.maxWalkMin, travelMode: 'commute', stepFree: false });
   });
+  $('btn-edit-journey')?.addEventListener('click', () => {
+    state.editingJourney = true;
+    syncJourneyHead(state);
+    $('picker-from')?.querySelector('input')?.focus();
+  });
   $('in-optimise')?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-optimise]');
     if (!btn || state.input.optimise === btn.dataset.optimise) return;
@@ -1014,6 +1020,7 @@ function bindEvents() {
   const goToJourneyView = (view) => {
     if (view === state.view) return;
     crossLondonUrlActive = false;
+    state.editingJourney = false;
     if (state.input.from && state.input.to) setCalculatorSearched(state, true);
     return withViewTransition(() => switchView(view, true, { push: true }));
   };
@@ -1089,7 +1096,7 @@ function bindEvents() {
     announceStatus('Swapped From and To stations.');
   });
 
-  $('btn-reset-inputs').addEventListener('click', () => {
+  $('btn-reset-inputs')?.addEventListener('click', () => {
     for (const id of ['strategies-panel', 'details-corridor-charts', 'details-rules-notes', 'calc-nearby-checked']) {
       const el = $(id);
       if (el) el.open = false;
@@ -1106,6 +1113,7 @@ function bindEvents() {
   const submitCalculatorSearch = () => {
     if (!state.input.from || !state.input.to) return;
     crossLondonUrlActive = false;
+    state.editingJourney = false;
     setCalculatorSearched(state, true);
     updateUrl();
     refreshActiveView();

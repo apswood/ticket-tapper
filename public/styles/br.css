@@ -254,22 +254,6 @@
   margin-left: auto;
 }
 
-.journey-head[data-searched="true"] .search-submit-btn {
-  min-height: 36px;
-  padding: 0 14px;
-  font-size: 0.85rem;
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--accent);
-  box-shadow: none;
-}
-
-.journey-head[data-searched="true"] .search-submit-btn:hover {
-  background: var(--accent-wash);
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-  box-shadow: none;
-}
-
 .calc-quick-row {
   display: flex;
   align-items: center;
@@ -2527,3 +2511,84 @@ th[aria-sort="descending"] .sort-btn::after {
 /* Long link labels wrap at large text sizes instead of widening the page */
 .calc-context-link { white-space: normal; text-align: left; height: auto; }
 #calc-context-links { flex-wrap: wrap; }
+
+
+/* ==================== Review fixes: summary line, stacked modes, square icon buttons ==================== */
+.journey-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.journey-summary[hidden] { display: none; }
+
+.journey-summary-text {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-head);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.journey-head[data-collapsed="true"] #calc-search-form { display: none; }
+.journey-head[data-collapsed="true"] .search-hero { padding-block: 0.75rem; }
+
+.calc-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: var(--gap);
+}
+
+.calc-result-actions .btn { min-height: 2.75rem; }
+
+/* Title icon buttons stay square at any text size */
+.journey-head .title-icon-btn {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  align-self: center;
+}
+
+.journey-head .title-actions { flex-wrap: nowrap; align-items: center; }
+
+/* Travel mode: when the three modes cannot sit in a row, stack them as a list (never hide one) */
+.travel-mode-field { container-type: inline-size; }
+
+@container (max-width: 20rem) {
+  .travel-mode-field .segmented {
+    display: grid;
+    width: 100%;
+    overflow: visible;
+    border-radius: var(--radius-control);
+  }
+  .travel-mode-field .segmented button {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+    border-radius: var(--radius-control);
+  }
+}
+.segmented button[hidden] { display: none; }
+
+/* Folded form: the page title is in the top bar, so the heading goes screen-reader-only and the icons sit on one slim row */
+.journey-head[data-collapsed="true"] .title-row {
+  justify-content: flex-end;
+  margin-bottom: 8px;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.journey-head[data-collapsed="true"] .title-row > div:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.calc-result-actions .btn { width: auto; flex: 0 1 auto; padding: 0 1.1rem; font-size: 0.95rem; }
+.calc-result-actions #btn-compare-journey { width: auto; }

@@ -45,7 +45,7 @@
         <path d="M4 19.5h13.6l5-7.5H28" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
         <path d="M4 23.5h15.7l5-7.5H28" stroke="#d4251f" stroke-width="3.4" stroke-linejoin="round"/>
       </svg>
-      <span class="mobile-bar-title" id="mobile-view-title">Fare calculator</span>
+      <span class="mobile-bar-title" id="mobile-view-title">Tickets</span>
     </div>
     <div class="mobile-bar-right">
       <button type="button" class="btn ghost icon-btn mobile-theme-btn" id="theme-toggle-mobile" data-theme-toggle aria-label="Switch colour mode" title="Switch colour mode">
@@ -88,14 +88,14 @@
             <rect x="2.5" y="2" width="11" height="12" rx="1.5"/>
             <path d="M5 5h6M5 8.5h2M9 8.5h2M5 11h2M9 11h2"/>
           </svg>
-          <span>Fare calculator</span>
+          <span>Tickets</span>
         </a>
         <a href="/planner" class="nav-item" data-view="planner">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="8" cy="8" r="5.5"/>
             <path d="M8 4.8V8l2.2 1.4"/>
           </svg>
-          <span>Next train &amp; termini</span>
+          <span>Trains</span>
         </a>
         <a href="/anomalies" class="nav-item" data-view="anomalies">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -180,8 +180,6 @@
                 <path d="M8 2.2l1.78 3.6 3.97.58-2.88 2.8.68 3.96L8 11.27l-3.55 1.87.68-3.96-2.88-2.8 3.97-.58L8 2.2z"/>
               </svg>
             </button>
-            <button type="button" class="btn compact search-journey-btn" id="btn-compare-journey" disabled>Compare journey</button>
-            <a class="btn" id="btn-verify-brfares" href="https://www.brfares.com/" target="_blank" rel="noopener noreferrer">Verify on BR Fares</a>
           </div>
         </div>
 
@@ -194,6 +192,10 @@
 
         <!-- Search-engine-first hero: From, To, When, and everything else under More options -->
         <section class="search-hero" aria-label="Journey search and options">
+          <div class="journey-summary" id="journey-summary" hidden>
+            <p class="journey-summary-text" id="journey-summary-text"></p>
+            <button type="button" class="btn compact" id="btn-edit-journey">Edit</button>
+          </div>
           <form id="calc-search-form" novalidate>
           <div class="field travel-mode-field">
             <label id="label-travel-mode">Travel mode</label>
@@ -296,10 +298,10 @@
                   </div>
                   <div class="segmented full-row is-draggable" id="in-walk" data-draggable-seg="walk" role="group" aria-labelledby="walk-label">
                     <button type="button" data-walk="0" aria-pressed="false" aria-label="0 minutes (hide walk tips)">0</button>
-                    <button type="button" data-walk="5" aria-pressed="false" aria-label="5 minutes">5m</button>
-                    <button type="button" data-walk="10" aria-pressed="true" aria-label="10 minutes">10m</button>
-                    <button type="button" data-walk="15" aria-pressed="false" aria-label="15 minutes">15m</button>
-                    <button type="button" data-walk="20" aria-pressed="false" aria-label="20 minutes">20m</button>
+                    <button type="button" data-walk="5" aria-pressed="false" aria-label="5 minutes">5 min</button>
+                    <button type="button" data-walk="10" aria-pressed="true" aria-label="10 minutes">10 min</button>
+                    <button type="button" data-walk="15" aria-pressed="false" aria-label="15 minutes">15 min</button>
+                    <button type="button" data-walk="20" aria-pressed="false" aria-label="20 minutes">20 min</button>
                   </div>
                   <span class="hint" id="walk-pace-hint">Standard pace (80 m/min)</span>
                 </div>
@@ -389,7 +391,6 @@
           <div class="journey-chips" id="journey-chips" role="group" aria-label="Active options" hidden></div>
 
           <div class="search-hero-actions">
-            <button type="button" class="btn ghost swap-inline" id="btn-reset-inputs">Reset</button>
             <div class="search-submit-group">
               <button type="submit" class="btn primary search-submit-btn" id="btn-search-fares" disabled>Search</button>
             </div>
@@ -419,6 +420,10 @@
         </div>
 
         <div class="search-results-region" id="search-results-region" hidden>
+          <div class="calc-result-actions">
+            <button type="button" class="btn compact search-journey-btn" id="btn-compare-journey" disabled>Compare journey</button>
+            <a class="btn" id="btn-verify-brfares" href="https://www.brfares.com/" target="_blank" rel="noopener noreferrer">Verify on BR Fares</a>
+          </div>
           <div class="mobile-verdict-bar" id="mobile-verdict-bar" role="region" aria-label="Cheapest fare summary">
             <div class="mv-main">
               <div class="mv-top">
@@ -698,7 +703,7 @@
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="1.8" y="2.8" width="12.4" height="8.4" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M5 14h6M8 11.4V14"/></svg>
                 Live dashboard
               </button>
-              <button type="button" class="btn primary" id="planner-refresh-btn">Refresh</button>
+              <button type="button" class="btn" id="planner-refresh-btn">Refresh</button>
             </div>
           </div>
         </div>
