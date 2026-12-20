@@ -6,6 +6,7 @@ import {
   MKC_PRACTICAL_NOTES,
   buildMkcBaselines,
   buildMkcComparisons,
+  buildSafeExternalUrl,
   stationRoutes,
 } from './data.js';
 import { evaluateJourney, calcEffectiveFare, formatGBP } from './engine.js';
@@ -23,6 +24,51 @@ import {
 } from './tfl-lookup.js';
 import { $, tok, escapeHtml, announceStatus, initSegmentedKeyboard, withCharts, emptyStateHtml, errorStateHtml, skeletonHtml } from './ui-utils.js';
 import { cleanTflName } from './view-calculator.js';
+
+const MAX_ZONES_LIMIT = 1000;
+const SF_BADGE = { full: ['pos', 'Step-free'], partial: ['neutral', 'Partial step-free'], none: ['neutral', 'Not step-free'] };
+const LO_NAMES = new Set(['Liberty', 'Lioness', 'Mildmay', 'Suffragette', 'Weaver', 'Windrush']);
+
+export function clampZonesLimit(raw, total = MAX_ZONES_LIMIT) {
+  const cap = Math.min(MAX_ZONES_LIMIT, Math.max(50, Number.isFinite(total) ? Math.trunc(total) : MAX_ZONES_LIMIT));
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.min(cap, Math.trunc(n)) : 50;
+}
+
+export function stepFreeBadgeHtml(sf) {
+  const [cls, label] = Object.hasOwn(SF_BADGE, sf) ? SF_BADGE[sf] : ['neutral', 'Step-free not confirmed'];
+  return `<span class="pill ${cls}">${label}</span>`;
+}
+
+export function computeZoneStats(stations) {
+  const c = { total: 0, tube: 0, overground: 0, elizabeth: 0, dlr: 0, tram: 0, nr: 0, stepFree: 0, pinkReader: 0 };
+  for (const s of Array.isArray(stations) ? stations : []) {
+    c.total++;
+    const lines = Array.isArray(s.lines) ? s.lines : [];
+    if (s.isTube) c.tube++;
+    if (lines.some((l) => LO_NAMES.has(l))) c.overground++;
+    if (lines.includes('Elizabeth line')) c.elizabeth++;
+    if (lines.includes('DLR')) c.dlr++;
+    if (lines.includes('Tram')) c.tram++;
+    if (s.isNr) c.nr++;
+    if (s.stepFree === 'full') c.stepFree++;
+    if (s.pinkReader) c.pinkReader++;
+  }
+  return c;
+}
+
+export function buildCalculatorHandoff(currentInput, dataset = {}) {
+  const target = dataset.useTarget === 'to' ? 'to' : 'from';
+  const calcVal = String(dataset.useCalc || '').trim();
+  const useName = typeof dataset.useName === 'string' ? dataset.useName.trim() : '';
+  const useId = typeof dataset.useId === 'string' ? dataset.useId.trim() : '';
+  const nextInput = { ...currentInput };
+  nextInput[target] = calcVal;
+  nextInput[target === 'from' ? 'fromTflName' : 'toTflName'] =
+    cleanTflName(calcVal, useName) || (calcVal.startsWith('NR:') && useName ? useName : null);
+  nextInput[target === 'from' ? 'fromTflId' : 'toTflId'] = useId || null;
+  return nextInput;
+}
 
 let zonesControlsPopulated = false;
 let anomaliesData = null;
@@ -71,6 +117,20 @@ function populateZonesControlsOnce() {
     const feedDate = getTflFeedDate();
     feedStamp.textContent = feedDate ? `TfL feed ${feedDate}` : 'TfL feed';
   }
+  const all = getTflStations();
+  const stats = computeZoneStats(all);
+  const sub = $('zones-lookup-sub');
+  if (sub && stats.total > 0) {
+    sub.textContent = `${stats.total} stations across Tube, Overground, Elizabeth line, DLR, Tram and National Rail. Search by name, line or postcode.`;
+  }
+  const chart = $('zones-dist-chart');
+  if (chart && !$('zones-stats')) {
+    const p = document.createElement('p');
+    p.id = 'zones-stats';
+    p.className = 'zones-stats num';
+    p.textContent = `Tube ${stats.tube} · Overground ${stats.overground} · Elizabeth ${stats.elizabeth} · DLR ${stats.dlr} · Tram ${stats.tram} · National Rail ${stats.nr} · Step-free ${stats.stepFree} · Pink reader ${stats.pinkReader}`;
+    chart.before?.(p);
+  }
 }
 
 // ---------- Render MKC-EUS Benchmark View ----------
@@ -87,13 +147,13 @@ export function renderBenchmark(state) {
     .map(
       (b) => `
       <tr>
-        <td style="font-weight:500;">${escapeHtml(b.flow)}</td>
+        <td class="cell-strong">${escapeHtml(b.flow)}</td>
         <td class="n money">${fmtCell(b.adult)}</td>
         <td class="n">${fmtCell(b.networkRc, b.networkRcNote)}</td>
         <td class="n">${fmtCell(b.y1625Rc, b.y1625RcNote, b.y1625RcPrefix || '')}</td>
         <td class="n">${fmtCell(b.contactless, b.contactlessNote)}</td>
         <td class="n">${fmtCell(b.oyster, b.oysterNote)}</td>
-        <td style="color:var(--muted); font-size:13px;">${escapeHtml(b.notes)}</td>
+        <td class="cell-note">${escapeHtml(b.notes)}</td>
       </tr>
     `
     )
@@ -117,26 +177,26 @@ export function renderBenchmark(state) {
       (c) => `
       <tr>
         <td>
-          <div style="font-weight:500;">${escapeHtml(c.ticket)}</div>
+          <div class="cell-strong">${escapeHtml(c.ticket)}</div>
           <div class="strategy-route">${escapeHtml(c.operator)} · ${escapeHtml(c.days)}</div>
         </td>
-        <td style="font-size:13px;">
-          <div><span style="color:var(--muted);">South:</span> ${escapeHtml(c.southbound)}</div>
-          <div style="margin-top:2px;"><span style="color:var(--muted);">North:</span> ${escapeHtml(c.northbound)}</div>
+        <td class="cell-meta">
+          <div><span class="cell-muted">South:</span> ${escapeHtml(c.southbound)}</div>
+          <div class="cell-sub"><span class="cell-muted">North:</span> ${escapeHtml(c.northbound)}</div>
         </td>
-        <td style="font-size:13px;">
-          <div style="margin-bottom:4px;">${bojPill(c.bojStatus)}</div>
-          <div style="color:var(--muted);">${escapeHtml(c.boj)}</div>
+        <td class="cell-meta">
+          <div class="cell-gap">${bojPill(c.bojStatus)}</div>
+          <div class="cell-muted">${escapeHtml(c.boj)}</div>
         </td>
-        <td style="font-size:13px;">
-          <div style="font-weight:500; color:${
-            c.sentiment === 'positive' ? 'var(--positive)' : c.sentiment === 'negative' ? 'var(--negative)' : 'var(--text)'
-          };">${escapeHtml(c.maxSaving)}</div>
+        <td class="cell-meta">
+          <div class="${
+            c.sentiment === 'positive' ? 'cell-pos' : c.sentiment === 'negative' ? 'cell-neg' : 'cell-strong'
+          }">${escapeHtml(c.maxSaving)}</div>
           <div class="strategy-route">${escapeHtml(c.savingNoRc)}</div>
         </td>
-        <td style="font-size:12px; color:var(--muted);">
-          <div><strong style="color:var(--text); font-weight:500;">Network:</strong> ${escapeHtml(c.savingNetwork)}</div>
-          <div style="margin-top:3px;"><strong style="color:var(--text); font-weight:500;">16–25:</strong> ${escapeHtml(c.saving1625)}</div>
+        <td class="cell-note">
+          <div><strong class="cell-key">Network:</strong> ${escapeHtml(c.savingNetwork)}</div>
+          <div class="cell-sub"><strong class="cell-key">16–25:</strong> ${escapeHtml(c.saving1625)}</div>
         </td>
       </tr>
     `
@@ -202,10 +262,13 @@ export function renderFaresDb(state) {
 
   $('fares-tbody').innerHTML = rows
     .map((f) => {
+      const safeUrl = f.validityCode
+        ? buildSafeExternalUrl(`https://www.nationalrail.co.uk/ticket-types/validity/${encodeURIComponent(f.validityCode)}/`)
+        : null;
       const codeHtml = f.validityCode
-        ? `<a class="validity-link" href="https://www.nationalrail.co.uk/ticket-types/validity/${encodeURIComponent(
-            f.validityCode
-          )}/" target="_blank" rel="noopener noreferrer">${escapeHtml(f.validityCode)}</a>`
+        ? (safeUrl
+          ? `<a class="validity-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(f.validityCode)}</a>`
+          : `<span class="crs-tag">${escapeHtml(f.validityCode)}</span>`)
         : '<span class="strategy-na">—</span>';
       const tcBadge = f.includesTravelcard ? ' <span class="pill">Z1–6</span>' : '';
       const fmtBadge =
@@ -289,12 +352,12 @@ export function renderStations(state) {
     .map(
       (s) => `
       <tr>
-        <td class="n num" style="color:var(--muted);">${s.order}</td>
-        <td style="font-weight:500;">${escapeHtml(s.name)}</td>
+        <td class="n num cell-muted">${s.order}</td>
+        <td class="cell-strong">${escapeHtml(s.name)}</td>
         <td><span class="crs-tag">${escapeHtml(s.crs)}</span></td>
         <td>${s.oysterValid ? '<span class="pill pos">Valid</span>' : '<span class="strategy-na">—</span>'}</td>
         <td>${s.contactlessValid ? '<span class="pill pos">Valid</span>' : '<span class="pill neg">Outside</span>'}</td>
-        <td style="color:var(--muted);">${s.fastTocStops ? 'Stops' : '—'}</td>
+        <td class="cell-muted">${s.fastTocStops ? 'Stops' : '—'}</td>
         <td class="n num">${formatGBP(s.paygDailyPeakCap)}</td>
         <td class="n num">${formatGBP(s.paygDailyOffPeakCap)}</td>
         <td class="n num money">${formatGBP(s.paygWeeklyCap)}</td>
@@ -319,7 +382,8 @@ export function renderZonesLookup(state) {
     const buckets = getZoneChartCounts();
     const labels = buckets.map((b) => b.label);
     const values = buckets.map((b) => b.count);
-    const hiIdx = { 1: 0, 2: 1, '2/3': 2, 3: 3, '4-6': [4, 5, 6], '7+': 7 }[zoneGroup] ?? [0, 1, 2, 3, 4, 5, 6];
+    const hiMap = { 1: 0, 2: 1, '2/3': 2, 3: 3, '4-6': [4, 5, 6], '7+': 7 };
+    const hiIdx = Object.hasOwn(hiMap, zoneGroup) ? hiMap[zoneGroup] : [0, 1, 2, 3, 4, 5, 6];
     const bucketToGroup = ['1', '2', '2/3', '3', '4-6', '4-6', '4-6', '7+'];
 
     withCharts((C) => C.bars($('zones-dist-chart'), {
@@ -349,11 +413,12 @@ export function renderZonesLookup(state) {
     }));
   }
 
-  const shown = matches.slice(0, limit);
+  const safeLimit = clampZonesLimit(limit, allTflStations.length);
+  const shown = matches.slice(0, safeLimit);
   const moreRow = $('zones-more-row');
-  if (matches.length > limit) {
+  if (matches.length > safeLimit) {
     moreRow.hidden = false;
-    $('btn-zones-more').textContent = `Show more (${matches.length - limit} remaining)`;
+    $('btn-zones-more').textContent = `Show more (${matches.length - safeLimit} remaining)`;
   } else {
     moreRow.hidden = true;
   }
@@ -371,15 +436,23 @@ export function renderZonesLookup(state) {
       const calcTarget = nrSelectable ? `NR:${s.name}` : mapped ? mapped.calcStation : null;
       const zoneLabel = /tram|outside/i.test(s.zone) ? s.zone : `TfL Zone ${s.zone}`;
       const pillClass = calcTarget ? 'pill pos' : 'pill';
-      const tflNameAttr = calcTarget && cleanTflName(calcTarget, s.name) ? ` data-use-name="${escapeHtml(s.name)}"` : '';
+      const keepName = calcTarget && (cleanTflName(calcTarget, s.name) || calcTarget.startsWith('NR:'));
+      const tflNameAttr = keepName ? ` data-use-name="${escapeHtml(s.name)}"` : '';
+      const idAttr = s.id ? ` data-use-id="${escapeHtml(s.id)}"` : '';
+      const qualNote = s.qualifier ? ` (${s.qualifier})` : '';
       const actionHtml = calcTarget
         ? `<div class="zone-use-group">
-            <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}"${tflNameAttr} data-use-target="from" aria-label="Set ${escapeHtml(s.name)} as From station">From</button>
-            <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}"${tflNameAttr} data-use-target="to" aria-label="Set ${escapeHtml(s.name)} as To station">To</button>
+            <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}"${tflNameAttr}${idAttr} data-use-target="from" aria-label="Calculate fare from ${escapeHtml(s.name + qualNote)}">From</button>
+            <button type="button" class="btn compact" data-use-calc="${escapeHtml(calcTarget)}"${tflNameAttr}${idAttr} data-use-target="to" aria-label="Calculate fare to ${escapeHtml(s.name + qualNote)}">To</button>
           </div>`
-        : `<span class="strategy-na" title="Calculator covers TfL Zones 1–6, WCML, ECML, MML, BML, SWML, PDL and WRL">Zone ${escapeHtml(s.zone)}</span>`;
+        : `<span class="strategy-na" title="Outside calculator London Zones 1–6 coverage">Zone ${escapeHtml(s.zone)}</span>`;
+      const badges = `${stepFreeBadgeHtml(s.stepFree)}${s.pinkReader ? '<span class="sp-pink-badge">Pink reader</span>' : ''}`;
+      const nt = s.nearestTube && Number.isFinite(Number(s.nearestTube.distM)) && Number(s.nearestTube.distM) > 0
+        ? `<div class="strategy-route">Nearest ${escapeHtml(s.nearestTube.mode || 'stop')}: ${escapeHtml(s.nearestTube.name)} (${escapeHtml(String(Math.round(Number(s.nearestTube.distM))))} m)</div>`
+        : '';
+      const tags = `${s.crs ? `<span class="crs-tag">${escapeHtml(s.crs)}</span> ` : ''}${s.postcode ? `<span class="crs-tag">${escapeHtml(s.postcode)}</span>` : ''}`;
 
-      return `<tr><td><div class="zone-name">${escapeHtml(s.name)}</div>${s.postcode ? `<div class="zone-postcode"><span class="crs-tag">${escapeHtml(s.postcode)}</span></div>` : ''}</td><td><span class="${pillClass}">${escapeHtml(zoneLabel)}</span></td><td class="zone-lines">${s.linesText ? escapeHtml(s.linesText) : '—'}</td><td class="zone-tariff"><div class="num">${escapeHtml(tariff.summary)}</div><div class="strategy-route num">${escapeHtml(tariff.cap)}</div></td><td class="n">${actionHtml}</td></tr>`;
+      return `<tr><td><div class="zone-name">${escapeHtml(s.name)}${s.qualifier ? ` <span class="cell-note">(${escapeHtml(s.qualifier)})</span>` : ''}</div>${tags ? `<div class="zone-postcode">${tags}</div>` : ''}<div class="zone-badges">${badges}</div>${nt}</td><td><span class="${pillClass}">${escapeHtml(zoneLabel)}</span></td><td class="zone-lines">${s.linesText ? escapeHtml(s.linesText) : '—'}</td><td class="zone-tariff"><div class="num">${escapeHtml(tariff.summary)}</div><div class="strategy-route num">${escapeHtml(tariff.cap)}</div></td><td class="n">${actionHtml}</td></tr>`;
     })
     .join('');
 }
@@ -556,7 +629,7 @@ export const ANOMALY_TAB_SUBTITLES = {
 
 function selectAnomalyTab(tab) {
   const sub = $('anomalies-sub');
-  if (sub && ANOMALY_TAB_SUBTITLES[tab.id]) sub.textContent = ANOMALY_TAB_SUBTITLES[tab.id];
+  if (sub && Object.hasOwn(ANOMALY_TAB_SUBTITLES, tab.id)) sub.textContent = ANOMALY_TAB_SUBTITLES[tab.id];
   const list = $('anomaly-tabs');
   list.querySelectorAll('[role="tab"]').forEach((t) => {
     const on = t === tab;
@@ -579,7 +652,8 @@ function bindAnomalyTabs() {
   list.addEventListener('keydown', (e) => {
     const tabs = [...list.querySelectorAll('[role="tab"]')];
     const i = tabs.indexOf(e.target);
-    const next = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+    const nav = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 };
+    const next = Object.hasOwn(nav, e.key) ? nav[e.key] : undefined;
     if (i < 0 || next === undefined) return;
     e.preventDefault();
     selectAnomalyTab(tabs[next]);
@@ -714,7 +788,7 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
   });
 
   $('btn-zones-more').addEventListener('click', () => {
-    state.zonesLookup.limit += 100;
+    state.zonesLookup.limit = clampZonesLimit(Number(state.zonesLookup.limit) + 100, getTflStations().length || MAX_ZONES_LIMIT);
     renderZonesLookup(state);
   });
 
@@ -766,7 +840,7 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
       from: g.station,
       to: g.cheap?.destination || g.dear?.destination || 'London Waterloo',
       railcard: 'None',
-      travelWindow: winMap[g.travelWindow] || 'Weekday Peak',
+      travelWindow: (Object.hasOwn(winMap, g.travelWindow) ? winMap[g.travelWindow] : null) || 'Weekday Peak',
       journeyType: String(g.ticketType || '').includes('Single') ? 'Single (One-Way)' : 'Return (Same Day)',
       londonZones: 'None (Terminus only)',
       daysLabel: '1 day',
@@ -792,11 +866,6 @@ export function bindSecondaryEvents({ state, onOpenInCalculator }) {
     if (e.target.closest('button[data-reload-app]')) return; // handled in app.js
     const btn = e.target.closest('button[data-use-calc]');
     if (!btn) return;
-    const target = btn.dataset.useTarget === 'to' ? 'to' : 'from';
-    const calcVal = btn.dataset.useCalc;
-    const nextInput = { ...state.input };
-    nextInput[target] = calcVal;
-    nextInput[target === 'from' ? 'fromTflName' : 'toTflName'] = cleanTflName(calcVal, btn.dataset.useName);
-    onOpenInCalculator(nextInput);
+    onOpenInCalculator(buildCalculatorHandoff(state.input, btn.dataset));
   });
 }
