@@ -2635,3 +2635,11 @@ span.planner-origin-label {
 .train-price-access { font-size: var(--fs-small); color: var(--muted); }
 .train-price-access summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
 .train-price-access ul { margin: 0; padding-left: 1.1rem; }
+
+/* Trains rows as cards on phones: origin first, the best price in reach without sideways scrolling */
+@media (max-width: 640px) {
+  .planner-table tbody tr:not(.planner-route-row) > td:first-child { min-width: 0; padding-left: 0; grid-column: 1 / -1; }
+  .planner-table td.planner-price-cell { grid-column: 1 / -1; }
+  .planner-table tr.planner-route-row > td { padding-left: 0; }
+  .planner-table .planner-price-cell:empty { display: none; }
+}

@@ -1,6 +1,6 @@
 {
   "name": "ticket-tapper",
-  "version": "2.13.0",
+  "version": "2.14.0",
   "private": true,
   "type": "module",
   "description": "Ticket Tapper Fares: standalone UK rail fare calculator, commuter ticket comparison desk (20 corridors across WCML, ECML, MML, Thameslink, BML, SWR Waterloo commuter branches, GWML, GEML, SEML, HS1, Elizabeth line, and London Zones 1-6), and /why-this-price Convenience Cost explainer for Cloudflare Workers Static Assets.",

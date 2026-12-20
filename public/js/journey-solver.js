@@ -83,11 +83,22 @@ export function shapePrice(best) {
 
 const crsOf = (calls) => [...new Set((calls || []).map((c) => String(c.crs || '').toUpperCase()).filter(Boolean))];
 
+const busRegistered = new WeakSet();
+
+/** Register the bus provider with the solver once. It is optional: a missing module leaves rail and contactless pricing as they are. */
+async function registerBus(mod, busImporter, busLinks) {
+  if (busRegistered.has(mod) || typeof mod.registerEdgeProvider !== 'function') return;
+  const bus = await Promise.resolve().then(busImporter).catch(() => null);
+  if (!bus?.createBusProvider) return;
+  mod.registerEdgeProvider('bus', bus.createBusProvider({ enabled: true, links: busLinks }));
+  busRegistered.add(mod);
+}
+
 /**
  * Price each train for a journey.
  * trains: [{ serviceId, std, operatorCode, callingPoints: [{ crs, arr, dep }] }]
  * Returns { prices: { [serviceId]: shapedPrice }, capabilities }. A train with no answer is left out.
- * Include buses adds the bus provider (`busLinks`: the station pairs a bus can cover). `extraProviders` replaces it, for tests.
+ * Include buses registers the bus provider with the solver once (`busLinks`: the station pairs a bus can cover). `extraProviders` is for tests.
  */
 export async function priceTrains(journey, trains, { importer, now, extraProviders, busLinks = [], busImporter = () => import('./bus-fares.js') } = {}) {
   const mod = await loadSolver(importer);
@@ -102,13 +113,9 @@ export async function priceTrains(journey, trains, { importer, now, extraProvide
       // Without the tables the solver finds no rail tickets and the rows stay unpriced.
     }
   }
-  let extra = extraProviders || [];
-  if (!extraProviders && options.buses) {
-    // Bus fares are an optional edge: when the module is missing, or the switch is off, rail and contactless still price.
-    const bus = await Promise.resolve().then(busImporter).catch(() => null);
-    if (bus?.createBusProvider) extra = [bus.createBusProvider({ enabled: true, links: busLinks })];
-  }
-  const edgeProviders = typeof mod.defaultEdgeProviders === 'function' ? mod.defaultEdgeProviders({ extra }) : undefined;
+  if (options.buses && !extraProviders) await registerBus(mod, busImporter, busLinks);
+  const edgeProviders =
+    typeof mod.defaultEdgeProviders === 'function' ? mod.defaultEdgeProviders({ buses: options.buses, extra: extraProviders || [] }) : undefined;
   const prices = {};
   for (const train of priceable) {
     try {

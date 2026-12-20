@@ -32,7 +32,7 @@ test('prices each train and passes journey options through', async () => {
   const calls = [];
   const preloaded = [];
   const solver = {
-    CAPABILITIES: { buses: true, maxTickets: 4 },
+    CAPABILITIES: { buses: true, maxTickets: 3 },
     preload: async (crs) => {
       preloaded.push(crs);
     },
@@ -120,22 +120,30 @@ test('with the real solver, a West Coast train gets a priced answer', async () =
     { serviceId: 'x', std: '09:10', operatorCode: 'LM', callingPoints: calls },
   ]);
   assert.equal(out.capabilities.perTrain, true);
-  assert.equal(out.capabilities.maxTickets, 4);
+  assert.equal(out.capabilities.maxTickets, 3);
   const p = out.prices.x;
   assert.ok(p, 'expected a price');
   assert.ok(p.totalPence > 0 && p.tickets.length >= 1);
 });
 
-test('Include buses adds the bus provider; without it the provider is left out', async () => {
+test('Include buses registers the bus provider once and asks for buses', async () => {
   resetSolverCache();
-  const seen = [];
-  const solver = { defaultEdgeProviders: ({ extra }) => (seen.push(extra), extra), solve: () => ({ best: null }) };
+  const registered = [];
+  const asked = [];
+  const solver = {
+    registerEdgeProvider: (id, p) => registered.push([id, p]),
+    defaultEdgeProviders: (o) => (asked.push(o.buses), []),
+    solve: () => ({ best: null }),
+  };
   const bus = { createBusProvider: (cfg) => ({ id: 'bus', cfg }) };
-  await priceTrains(createJourney({ buses: true }), [train('a')], { importer: async () => solver, busImporter: async () => bus, busLinks: [{ from: 'A', to: 'B' }] });
-  await priceTrains(createJourney(), [train('a')], { importer: async () => solver, busImporter: async () => bus });
-  assert.equal(seen[0][0].id, 'bus');
-  assert.equal(seen[0][0].cfg.enabled, true);
-  assert.deepEqual(seen[1], []);
+  const opts = { importer: async () => solver, busImporter: async () => bus, busLinks: [{ from: 'A', to: 'B' }] };
+  await priceTrains(createJourney({ buses: true }), [train('a')], opts);
+  await priceTrains(createJourney({ buses: true }), [train('a')], opts);
+  await priceTrains(createJourney(), [train('a')], opts);
+  assert.equal(registered.length, 1);
+  assert.equal(registered[0][0], 'bus');
+  assert.equal(registered[0][1].cfg.enabled, true);
+  assert.deepEqual(asked, [true, true, false]);
 });
 
 test('shapePrice keeps effort and step-free notes', () => {

@@ -722,21 +722,21 @@ function renderMultiTerminusResults(ranked, { isLive, fallbackReason, boards, ge
                 ${alsoHtml}
                 ${badges ? `<div class="planner-row-badges">${badges}</div>` : ''}
               </td>
-              <td>
+              <td data-label="Departs">
                 <strong class="num">${escapeHtml(svc.std)}</strong>
                 <div>${depStatusBadge}</div>
               </td>
-              <td class="num"><strong>${svc.isCancelled ? '-' : escapeHtml(svc.estimatedArrival)}</strong></td>
-              <td class="n num">
+              <td class="num" data-label="Arrives"><strong>${svc.isCancelled ? '-' : escapeHtml(svc.estimatedArrival)}</strong></td>
+              <td class="n num" data-label="Journey">
                 <strong>${svc.isCancelled || !Number.isFinite(Number(svc.journeyMinutes)) ? '-' : `${num(svc.journeyMinutes)} min`}</strong>
                 ${d2dText}
               </td>
-              <td>
+              <td data-label="Operator">
                 <div>${escapeHtml(svc.operator)}</div>
                 <div class="planner-sub-cell">${platText}</div>
               </td>
-              <td>${fareCellHtml}</td>
-              <td class="planner-price-cell" data-price-for="${escapeHtml(svc.serviceId)}"></td>
+              <td data-label="Cheapest valid fare">${fareCellHtml}</td>
+              <td class="planner-price-cell" data-label="Best price" data-price-for="${escapeHtml(svc.serviceId)}"></td>
             </tr>
             ${renderRouteRow(svc, { isLive, alsoBoard: others.map((o) => o.originCrs), expanded: plannerState.expandedRoutes.has(svc.serviceId) })}
           `;
