@@ -380,11 +380,24 @@
 }
 
 .pathfinder-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.pathfinder-route-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 12px 14px;
   align-items: end;
-  margin-bottom: 16px;
+}
+
+.pathfinder-meta-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  align-items: end;
 }
 
 .pathfinder-swap-wrap {
@@ -591,16 +604,13 @@
   .planner-field-corridor {
     grid-column: 1 / -1;
   }
-
-  .pathfinder-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 768px) {
   .planner-controls,
   .planner-summary-grid,
-  .pathfinder-controls,
+  .pathfinder-route-row,
+  .pathfinder-meta-row,
   .pathfinder-cards-grid {
     grid-template-columns: minmax(0, 1fr);
   }

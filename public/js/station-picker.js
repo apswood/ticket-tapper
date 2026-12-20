@@ -273,7 +273,13 @@ function bindController(els, opts = {}) {
     input.setAttribute('aria-expanded', String(open));
     const lbl = select?.id && doc?.querySelector?.(`label[for="${select.id}"], label[data-picker-for="${select.id}"]`);
     if (lbl) { lbl.dataset.pickerFor = select.id; lbl.htmlFor = open ? input.id : select.id; }
-    if (open) { if (clear) { input.value = ''; query = ''; } offset = 0; if (unified) void ensureReady(); render(true); if (clear) input.focus?.(); }
+    if (open) {
+      if (typeof window !== 'undefined' && wrap.getBoundingClientRect) {
+        const rect = wrap.getBoundingClientRect();
+        box.classList?.toggle?.('is-align-right', rect.left + 340 > window.innerWidth - 12);
+      }
+      if (clear) { input.value = ''; query = ''; } offset = 0; if (unified) void ensureReady(); render(true); if (clear) input.focus?.();
+    }
     else { input.removeAttribute('aria-activedescendant'); if (focusBack && retFocus?.focus && doc?.activeElement !== retFocus) { if (retFocus === input) skipFocus = true; retFocus.focus(); } }
   }
 
@@ -302,7 +308,12 @@ function bindController(els, opts = {}) {
   const onBtn = () => !select?.disabled && setOpen(!open, true);
   const onIn = () => (openOnFocus && !open ? setOpen(true, false, false) : render(true));
   const onWarm = () => unified && void ensureReady();
-  const onFocus = () => { onWarm(); if (skipFocus) { skipFocus = false; return; } if (openOnFocus && !open) setOpen(true, false, false); };
+  const onFocus = () => {
+    onWarm();
+    if (skipFocus) { skipFocus = false; return; }
+    if (openOnFocus && input.value) input.select?.();
+    if (openOnFocus && !open) setOpen(true, false, false);
+  };
   const onKey = (e) => {
     if (e.key === 'Escape') { if (open) { e.preventDefault(); setOpen(false, true); } }
     else if (/^(?:ArrowDown|ArrowUp|Home|End)$/.test(e.key)) {

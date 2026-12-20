@@ -209,7 +209,7 @@
             </div>
           </div>
 
-          <details class="calc-options-disclosure" id="calc-options-disclosure" open>
+          <details class="calc-options-disclosure" id="calc-options-disclosure">
             <summary class="calc-options-summary">
               <span class="calc-options-summary-head">
                 <span class="calc-options-title">Journey options</span>
@@ -250,6 +250,16 @@
                 <div class="segmented full-row is-draggable" id="in-type" data-draggable-seg="type" role="group" aria-labelledby="type-label"></div>
               </div>
 
+              <div class="field search-filter-item">
+                <label for="in-format">Ticket type</label>
+                <select id="in-format" class="input">
+                  <option value="all">All tickets</option>
+                  <option value="digital">Digital or contactless only</option>
+                  <option value="eticket">Phone e-ticket only</option>
+                  <option value="paper">Paper ticket only</option>
+                </select>
+              </div>
+
               <div class="field search-filter-item search-filter-walk">
                 <div class="field-head">
                   <label id="walk-label">Max walk time</label>
@@ -285,16 +295,6 @@
               </div>
 
               <div class="field search-filter-item">
-                <label for="in-format">Ticket format</label>
-                <select id="in-format" class="input">
-                  <option value="all">All tickets</option>
-                  <option value="digital">Digital or contactless only</option>
-                  <option value="eticket">Phone e-ticket only</option>
-                  <option value="paper">Paper ticket only</option>
-                </select>
-              </div>
-
-              <div class="field search-filter-item">
                 <label for="in-short-start">Start / finish short</label>
                 <select id="in-short-start" class="input">
                   <option value="allow">Allow starting or ending short</option>
@@ -315,7 +315,10 @@
           <div class="search-hero-actions">
             <button type="button" class="btn ghost swap-inline" id="btn-reset-inputs">Reset</button>
             <span class="calc-live-note">Updates automatically</span>
-            <button type="submit" class="btn primary search-submit-btn" id="btn-search-fares">Compare fares</button>
+            <div class="search-submit-group">
+              <button type="submit" class="btn primary search-submit-btn" id="btn-search-fares" disabled>Compare fares</button>
+              <button type="button" class="btn search-journey-btn" id="btn-compare-journey" disabled>Compare journey</button>
+            </div>
           </div>
           </form>
         </section>
@@ -528,27 +531,31 @@
               <div class="pathfinder-presets" id="pathfinder-presets" role="group" aria-label="Recent and saved cross-London routes" hidden></div>
 
               <div class="pathfinder-controls">
-                <div class="field">
-                  <label for="pathfinder-from">From station</label>
-                  <select id="pathfinder-from" data-station-picker class="input"></select>
+                <div class="pathfinder-route-row">
+                  <div class="field">
+                    <label for="pathfinder-from">From station</label>
+                    <select id="pathfinder-from" data-station-picker class="input"></select>
+                  </div>
+                  <div class="pathfinder-swap-wrap">
+                    <button type="button" class="btn" id="pathfinder-swap" aria-label="Swap origin and destination" title="Swap stations">Swap</button>
+                  </div>
+                  <div class="field">
+                    <label for="pathfinder-to">To station</label>
+                    <select id="pathfinder-to" data-station-picker class="input"></select>
+                  </div>
                 </div>
-                <div class="pathfinder-swap-wrap">
-                  <button type="button" class="btn" id="pathfinder-swap" aria-label="Swap origin and destination" title="Swap stations">Swap</button>
-                </div>
-                <div class="field">
-                  <label for="pathfinder-to">To station</label>
-                  <select id="pathfinder-to" data-station-picker class="input"></select>
-                </div>
-                <div class="field">
-                  <label for="pathfinder-window">Travel window</label>
-                  <select id="pathfinder-window" class="input">
-                    <option value="offpeak">Off-Peak</option>
-                    <option value="peak">Peak</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="pathfinder-railcard">Railcard</label>
-                  <select id="pathfinder-railcard" class="input"></select>
+                <div class="pathfinder-meta-row">
+                  <div class="field">
+                    <label for="pathfinder-window">Travel window</label>
+                    <select id="pathfinder-window" class="input">
+                      <option value="offpeak">Off-Peak</option>
+                      <option value="peak">Peak</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pathfinder-railcard">Railcard</label>
+                    <select id="pathfinder-railcard" class="input"></select>
+                  </div>
                 </div>
               </div>
 

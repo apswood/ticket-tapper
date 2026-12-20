@@ -9,6 +9,7 @@ import {
   DEFAULT_MAX_WALK_MIN,
   FARE_PROVENANCE,
   RAILCARDS,
+  STATION_BY_NAME,
   WALK_TIME_PRESETS,
   clampWalkMinutes,
 } from './data.js';
@@ -807,6 +808,61 @@ export function initCrossLondonView() {
   bindCrossEvents();
   crossState.initialized = true;
   renderCrossRoutes();
+}
+
+function resolveLondonNodeId(stationRef, tflName = null) {
+  const candidates = [];
+  if (tflName) candidates.push(String(tflName));
+  if (stationRef) {
+    const stn = STATION_BY_NAME.get(stationRef);
+    if (stn?.crs) candidates.push(stn.crs);
+    candidates.push(String(stationRef).replace(/^NR:/i, ''));
+  }
+  for (const raw of candidates) {
+    const upper = raw.trim().toUpperCase();
+    if (NODE_ID_RE.test(upper) && getNode(upper)) return upper;
+    const folded = foldNodeQuery(raw);
+    if (!folded) continue;
+    const exact = ALL_PICKER_NODES.find((entry) => entry.nameF === folded);
+    if (exact) return exact.item.id;
+    const stripped = folded.replace(/^london\s+/, '');
+    if (stripped && stripped !== folded) {
+      const noLondon = ALL_PICKER_NODES.find((entry) => entry.nameF === stripped);
+      if (noLondon) return noLondon.item.id;
+    }
+  }
+  return null;
+}
+
+export function syncCrossLondonFromCalculator({
+  from,
+  to,
+  fromTflName = null,
+  toTflName = null,
+  travelWindow = 'Weekday Off-Peak',
+  railcard = 'None',
+  maxWalkMin = DEFAULT_MAX_WALK_MIN,
+  ticketFormat = 'all',
+} = {}) {
+  const fromId = resolveLondonNodeId(from, fromTflName);
+  const toId = resolveLondonNodeId(to, toTflName);
+  const winStr = String(travelWindow || '');
+  crossState.window = /peak/i.test(winStr) && !/off-?peak/i.test(winStr) ? 'peak' : 'offpeak';
+  const rc = normalizeRailcardParam(railcard);
+  if (rc) crossState.railcard = rc;
+  crossState.maxWalkMin = writeWalkPref(maxWalkMin);
+  crossState.ticketMedia = ticketFormat === 'paper' ? 'paper' : 'contactless';
+
+  const matchedBoth = Boolean(fromId && toId && fromId !== toId);
+  if (matchedBoth) {
+    crossState.from = fromId;
+    crossState.to = toId;
+    recordRecentSearch();
+  }
+  initCrossLondonView();
+  syncCrossControls();
+  renderCrossRoutes();
+  return { matchedBoth, fromId, toId };
 }
 
 export function renderCrossLondonView() {

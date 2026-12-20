@@ -2025,16 +2025,18 @@ td > .empty-state {
 
 /* ---------- Unified station picker rows (TICK-P13-09) ---------- */
 .sp-option {
-  align-items: flex-start;
-  padding: 8px 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 9px 10px;
 }
 
 .sp-option-main {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
-  flex: 1 1 auto;
+  min-width: 140px;
+  flex: 1 1 160px;
 }
 
 .sp-option-title {
@@ -2043,7 +2045,8 @@ td > .empty-state {
   align-items: center;
   gap: 4px 6px;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .sp-qual {
@@ -2084,9 +2087,10 @@ td > .empty-state {
 
 .sp-option-badges {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  flex: none;
+  gap: 4px 6px;
+  flex: 0 0 auto;
   margin-left: auto;
 }
 

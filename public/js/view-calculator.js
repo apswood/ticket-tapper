@@ -216,9 +216,11 @@ function syncOptionsSummary(input) {
   const effWin = resolveEffectiveWindow(input.travelWindow);
   const winShort = effWin.replace(/^Weekday\s+/i, '');
   const win = input.travelWindow === 'Now' ? `Now (${winShort})` : winShort;
+  const fm = input.ticketFormat || 'all';
+  const fmtTxt = fm === 'eticket' ? 'E-ticket' : fm === 'paper' ? 'Paper' : fm === 'digital' ? 'Digital' : '';
   const w = clampWalkMinutes(input.maxWalkMin, DEFAULT_MAX_WALK_MIN);
   const walkTxt = w === 0 ? 'No walk' : `Walk ${w} min`;
-  el.innerHTML = `<span class="options-summary-text">${escapeHtml(`${rc} · ${win} · ${input.daysLabel} · ${walkTxt}`)}</span>`;
+  el.innerHTML = `<span class="options-summary-text">${escapeHtml([rc, win, input.daysLabel, fmtTxt, walkTxt].filter(Boolean).join(' · '))}</span>`;
 }
 
 export function syncCalculatorInputs(state, { onSyncSidebar } = {}) {
@@ -238,6 +240,8 @@ export function syncCalculatorInputs(state, { onSyncSidebar } = {}) {
   const hasBoth = Boolean(state.input.from && state.input.to);
   const submitBtn = $('btn-search-fares');
   if (submitBtn) submitBtn.disabled = !hasBoth;
+  const journeyBtn = $('btn-compare-journey');
+  if (journeyBtn) journeyBtn.disabled = !hasBoth;
   $('in-railcard').value = state.input.railcard;
   const faresRcSync = $('fares-rc-sync');
   if (faresRcSync) faresRcSync.value = state.input.railcard;
@@ -272,11 +276,9 @@ export function syncCalculatorInputs(state, { onSyncSidebar } = {}) {
 
   const advPills = $('advanced-summary-pills');
   if (advPills) {
-    const fm = state.input.ticketFormat || 'all';
     const pickedDate = parseInputValue(state.input.travelDate);
     const tags = [
       pickedDate && formatTravelDate(pickedDate),
-      fm !== 'all' && (fm === 'eticket' ? 'E-ticket' : fm === 'paper' ? 'Paper' : 'Digital'),
       state.input.avoidShortStart && 'Direct only',
       state.input.stepFree && 'Step-free pace',
     ].filter(Boolean);
