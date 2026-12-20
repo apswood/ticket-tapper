@@ -455,6 +455,8 @@ if (fs.existsSync(swPath)) {
       for (const file of walk(dir)) {
         if (path.extname(file).toLowerCase() !== ext) continue;
         const webPath = `/${path.relative(targetDir, file).split(path.sep).join('/')}`;
+        // Ticket tables load on first use and are cached by the fetch handler, so every visitor does not download them on install
+        if (/^\/js\/stack-tiers-[a-z0-9-]+(\.[0-9a-f]{8})?\.js$/.test(webPath)) continue;
         if (!precacheSet.has(webPath)) {
           fail(`Runtime asset missing from ${targetName}/sw.js PRECACHE_ASSETS: ${webPath}`);
         }

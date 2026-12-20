@@ -18,7 +18,7 @@ const DAYS = [
   { type: 'weekday', date: '2027-01-12' },
   { type: 'weekend', date: '2027-01-16' },
 ];
-const MAX_TICKETS = 4;
+const MAX_TICKETS = 3;
 const PER_JOURNEY = 24;
 // Journeys where the through fare and the split fares disagree most, plus plain ones that must not change
 const JOURNEYS = [
